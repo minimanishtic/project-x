@@ -7,3 +7,5 @@ export * from "./sentry-options";
 export * from "./caps";
 export * from "./facts";
 export * from "./preferences";
+export * from "./prefilter";
+export * from "./scoring";

@@ -88,7 +88,7 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [x] 1.4 Cost control: ledger on every call, campaign budget (pause 100%, stop 150%), DEV_MAX_LLM_USD guard
 - [x] 1.5 CV ingest (PDF lib decision, DOCX) + A1 Profile Parser (canonical CV JSON, stable bullet ids, facts)
 - [x] 1.6 A2 Preference Compiler
-- [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; prefilter; scoring math; escalation; shortlist of 15
+- [x] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; prefilter; scoring math; escalation; shortlist of 15
 - [ ] 1.8 A6 Research Analyst with citations; claims without source_url/observed_at dropped; 14-day brief cache
 - [ ] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render
 - [ ] 1.10 ATS detection; Greenhouse, Lever, Ashby adapters; careers-page and Apify fallbacks; A9 Role Matcher; roles cache

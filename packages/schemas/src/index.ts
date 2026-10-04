@@ -3,3 +3,4 @@ export * from "./gates";
 export * from "./engine";
 export * from "./cv";
 export * from "./preferences";
+export * from "./company";

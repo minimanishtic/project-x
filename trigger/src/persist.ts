@@ -1,0 +1,102 @@
+// Persistence for pipeline stages (server-side, secret key). The workflow calls these; agents never touch the DB.
+import type { AgentResult } from "@app/agents";
+import type { Db } from "@app/integrations/db";
+import type { CompanyCandidate, Json, VerifiedSignal } from "@app/schemas";
+import type { ShortlistItem } from "./stages/shortlist";
+
+function check(error: { message: string } | null, what: string): void {
+  if (error) throw new Error(`${what}: ${error.message}`);
+}
+
+/** Global cache: one row per domain, refreshed facts on re-discovery. */
+export async function upsertCompany(db: Db, c: CompanyCandidate): Promise<string> {
+  const { data, error } = await db
+    .from("companies")
+    .upsert(
+      {
+        domain: c.domain.toLowerCase(),
+        name: c.name,
+        stage: c.stage,
+        size: c.size,
+        hq_country: c.hq_country,
+        markets: c.markets,
+        careers_url: c.careers_url,
+      },
+      { onConflict: "domain" },
+    )
+    .select("id")
+    .single();
+  check(error, "upsert company");
+  return data!.id;
+}
+
+/** Inserts signals not already cached for this company (same type + source_url). */
+export async function cacheSignals(db: Db, companyId: string, signals: VerifiedSignal[]): Promise<number> {
+  if (!signals.length) return 0;
+  const { data: existing, error } = await db.from("company_signals").select("type, source_url").eq("company_id", companyId);
+  check(error, "read signals");
+  const seen = new Set((existing ?? []).map((s) => `${s.type}|${s.source_url}`));
+  const fresh = signals.filter((s) => !seen.has(`${s.type}|${s.source_url}`));
+  if (!fresh.length) return 0;
+  const { error: insErr } = await db.from("company_signals").insert(
+    fresh.map((s) => ({
+      company_id: companyId,
+      type: s.type,
+      value_json: { summary: s.summary, polarity: s.polarity },
+      source_url: s.source_url,
+      observed_at: s.observed_at,
+      weight: s.weight,
+    })),
+  );
+  check(insErr, "insert signals");
+  return fresh.length;
+}
+
+export async function saveShortlist(db: Db, campaignId: string, items: ShortlistItem[]): Promise<{ userCompanyId: string; companyId: string }[]> {
+  const out: { userCompanyId: string; companyId: string }[] = [];
+  for (const item of items) {
+    const companyId = await upsertCompany(db, item.company);
+    await cacheSignals(db, companyId, item.signals);
+    const { data, error } = await db
+      .from("user_companies")
+      .upsert(
+        {
+          campaign_id: campaignId,
+          company_id: companyId,
+          fit_score: item.fit.fit_score,
+          fit_breakdown_json: item.fit as unknown as Json,
+          why_you: item.whyYou,
+          status: "proposed",
+        },
+        { onConflict: "campaign_id,company_id" },
+      )
+      .select("id")
+      .single();
+    check(error, "save shortlist row");
+    out.push({ userCompanyId: data!.id, companyId });
+  }
+  return out;
+}
+
+/** agent_runs rows for every agent call in a stage (SPEC 11.5: prompt_version and engine_version on every output). */
+export async function recordAgentRuns(
+  db: Db,
+  ctx: { userId: string; campaignId: string | null; engineVersionId: string | null; traceId: string | null },
+  runs: AgentResult<unknown>[],
+): Promise<void> {
+  if (!runs.length) return;
+  const { error } = await db.from("agent_runs").insert(
+      runs.map((r) => ({
+        user_id: ctx.userId,
+        campaign_id: ctx.campaignId,
+        agent: r.agent,
+        prompt_version: r.promptVersion,
+        engine_version_id: ctx.engineVersionId,
+        input_hash: r.inputHash,
+        output_json: r.output as Json,
+        cost_usd: r.costUsd,
+        trace_id: ctx.traceId,
+      })),
+  );
+  check(error, "insert agent_runs");
+}
