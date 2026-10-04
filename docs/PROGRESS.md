@@ -84,8 +84,8 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 ## Phase 1 tasks
 - [x] 1.1 Engine package format: zod schema, loader (weights sum to 1.0), version registry, campaign pinning
 - [x] 1.2 engines/product (DRAFT, seeded from Gods-i learnings with source paths), INTERVIEW.md, CHANGELOG; engines/bd skeleton
-- [ ] 1.3 Agent framework: contract, budget enforcement, prompt versioning, structured outputs, critic hook
-- [ ] 1.4 Cost control: ledger on every call, campaign budget (pause 100%, stop 150%), DEV_MAX_LLM_USD guard
+- [x] 1.3 Agent framework: contract, budget enforcement, prompt versioning, structured outputs, critic hook
+- [x] 1.4 Cost control: ledger on every call, campaign budget (pause 100%, stop 150%), DEV_MAX_LLM_USD guard
 - [ ] 1.5 CV ingest (PDF lib decision, DOCX) + A1 Profile Parser (canonical CV JSON, stable bullet ids, facts)
 - [ ] 1.6 A2 Preference Compiler
 - [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; prefilter; scoring math; escalation; shortlist of 15
