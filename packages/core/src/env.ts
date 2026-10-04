@@ -78,7 +78,7 @@ export const serverEnvSchema = z.object({
 
   LANGFUSE_PUBLIC_KEY: optional,
   LANGFUSE_SECRET_KEY: optional,
-  LANGFUSE_HOST: optional,
+  LANGFUSE_BASE_URL: optional,
   SENTRY_DSN: optional,
   NEXT_PUBLIC_SENTRY_DSN: optional,
   N8N_ALERT_WEBHOOK_URL: optional,
@@ -95,7 +95,7 @@ const DEPLOYED_REQUIRED = [
   "TRIGGER_PROJECT_REF",
   "NOTIFY_FROM_EMAIL",
   "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
-  "LANGFUSE_HOST",
+  "LANGFUSE_BASE_URL",
 ] as const;
 
 export class EnvError extends Error {}

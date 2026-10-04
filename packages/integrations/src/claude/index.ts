@@ -1,0 +1,187 @@
+// Claude adapter (BUILD_PLAN 0.8). The only place the Anthropic SDK is used (ESLint enforces it).
+// Docs (accessed 2026-10-04):
+//   Structured outputs: https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+//   Models and prices:  https://platform.claude.com/docs/en/about-claude/models/overview,
+//                       https://platform.claude.com/docs/en/about-claude/pricing
+//   Prompt caching:     https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { z } from "zod";
+import { costUsd, fallbackTier, MODEL_TIERS, type ModelSpec, type ModelTier } from "@app/core";
+import { callVendor, type AdapterRuntime, type CallContext } from "../base/call";
+import { classifyHttpStatus, VendorError } from "../base/errors";
+import type { TraceHandle } from "../langfuse";
+
+export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+
+export interface StructuredRequest<S extends z.ZodType> {
+  tier: ModelTier;
+  agent: string;
+  promptVersion: string;
+  /** Stable prefix (agent prompt, engine section, user profile). Cached automatically. */
+  system: string;
+  /** Volatile content last (company context, fetched pages as quoted data). */
+  user: string;
+  schema: S;
+  maxTokens: number;
+  effort?: Effort;
+  /** Server-side web search budget for this call (SPEC 13: max 8 per company). 0 or undefined = no search. */
+  maxWebSearches?: number;
+  ctx: CallContext;
+  trace?: TraceHandle;
+}
+
+export interface StructuredResult<T> {
+  output: T;
+  model: string;
+  tier: ModelTier;
+  costUsd: number;
+  usage: Anthropic.Usage;
+  fellBack: boolean;
+}
+
+/** Called before every live LLM call. Throws to stop (DEV_MAX_LLM_USD, campaign budget). */
+export interface BudgetCheck {
+  beforeCall(ctx: CallContext): Promise<void>;
+}
+
+interface RawResult {
+  output: unknown;
+  usage: Anthropic.Usage;
+  model: string;
+}
+
+export class ClaudeAdapter {
+  private client: Anthropic | undefined;
+
+  constructor(
+    private readonly rt: AdapterRuntime,
+    private readonly apiKey: string | undefined, // NEEDS-KEY: ANTHROPIC_API_KEY
+    private readonly budget?: BudgetCheck,
+    injected?: Anthropic, // tests only
+  ) {
+    this.client = injected;
+  }
+
+  private sdk(): Anthropic {
+    // Our own retry layer handles backoff (base/retry.ts), so SDK retries are off to avoid double retrying.
+    this.client ??= new Anthropic({ apiKey: this.apiKey, maxRetries: 0, timeout: 10 * 60 * 1000 });
+    return this.client;
+  }
+
+  async structured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<StructuredResult<z.infer<S>>> {
+    try {
+      return await this.callTier(req, req.tier, false);
+    } catch (err) {
+      // SPEC 11.5: small and mid fall back one tier up after sustained retryable errors. Top never falls back.
+      const next = fallbackTier(req.tier);
+      if (next && err instanceof VendorError && err.errorClass === "retryable") {
+        return this.callTier(req, next, true);
+      }
+      throw err;
+    }
+  }
+
+  private async callTier<S extends z.ZodType>(
+    req: StructuredRequest<S>,
+    tier: ModelTier,
+    fellBack: boolean,
+  ): Promise<StructuredResult<z.infer<S>>> {
+    const spec = MODEL_TIERS[tier];
+    const format = zodOutputFormat(req.schema);
+    const params = this.buildParams(spec, req, format);
+
+    const raw = await callVendor<RawResult>(this.rt, {
+      vendor: "anthropic",
+      operation: `${req.agent}@${req.promptVersion}`,
+      request: { ...params, output_config: { ...params.output_config, format: format.schema } },
+      ctx: req.ctx,
+      requiredKey: { name: "ANTHROPIC_API_KEY", value: this.apiKey },
+      live: async () => {
+        await this.budget?.beforeCall(req.ctx);
+        const res = await this.send(params);
+        return { result: res, units: res.usage.input_tokens + res.usage.output_tokens, costUsd: costUsd(spec, res.usage) };
+      },
+    });
+
+    // Validate even replayed fixtures against today's schema, so schema drift fails loudly.
+    const parsed = req.schema.safeParse(raw.output);
+    if (!parsed.success) {
+      throw new VendorError(`Structured output failed validation for ${req.agent}: ${parsed.error.message}`, "anthropic", "needs_human");
+    }
+    const cost = costUsd(spec, raw.usage);
+    req.trace?.generation({
+      name: req.agent,
+      model: raw.model,
+      input: { system: req.system.slice(0, 2000), user: req.user.slice(0, 4000) },
+      output: parsed.data,
+      usage: {
+        input: raw.usage.input_tokens,
+        output: raw.usage.output_tokens,
+        cache_read: raw.usage.cache_read_input_tokens ?? 0,
+        cache_write: raw.usage.cache_creation_input_tokens ?? 0,
+      },
+      costUsd: cost,
+      metadata: { promptVersion: req.promptVersion, tier, fellBack },
+    });
+    return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack };
+  }
+
+  private buildParams<S extends z.ZodType>(spec: ModelSpec, req: StructuredRequest<S>, format: ReturnType<typeof zodOutputFormat<S>>) {
+    const tools: Anthropic.ToolUnion[] = req.maxWebSearches
+      ? [{ type: "web_search_20260209", name: "web_search", max_uses: req.maxWebSearches }]
+      : [];
+    return {
+      model: spec.id,
+      max_tokens: Math.min(req.maxTokens, spec.maxOutputTokens),
+      // Automatic prompt caching of the stable prefix.
+      cache_control: { type: "ephemeral" as const },
+      system: req.system,
+      messages: [{ role: "user" as const, content: req.user }],
+      ...(tools.length ? { tools } : {}),
+      ...(spec.thinking === "adaptive" ? { thinking: { type: "adaptive" as const } } : {}),
+      output_config: {
+        format,
+        ...(spec.thinking === "adaptive" ? { effort: req.effort ?? spec.defaultEffort ?? "high" } : {}),
+      },
+    };
+  }
+
+  private async send(params: ReturnType<ClaudeAdapter["buildParams"]>): Promise<RawResult> {
+    let res;
+    try {
+      res = await this.sdk().messages.parse(params as Parameters<Anthropic["messages"]["parse"]>[0]);
+    } catch (err) {
+      throw toVendorError(err);
+    }
+    if (res.stop_reason === "refusal") {
+      throw new VendorError("Claude declined the request (refusal).", "anthropic", "needs_human");
+    }
+    if (res.stop_reason === "max_tokens" || res.stop_reason === "model_context_window_exceeded") {
+      throw new VendorError(`Output truncated (${res.stop_reason}).`, "anthropic", "terminal");
+    }
+    if (res.parsed_output == null) {
+      throw new VendorError("No structured output in response.", "anthropic", "needs_human");
+    }
+    return { output: res.parsed_output, usage: res.usage, model: res.model };
+  }
+}
+
+export function toVendorError(err: unknown): VendorError {
+  if (err instanceof VendorError) return err;
+  if (err instanceof Anthropic.APIConnectionError) {
+    return new VendorError(err.message, "anthropic", "retryable");
+  }
+  if (err instanceof Anthropic.APIError && typeof err.status === "number") {
+    const retryAfter = Number(err.headers?.get?.("retry-after"));
+    return new VendorError(
+      err.message,
+      "anthropic",
+      classifyHttpStatus(err.status),
+      err.status,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : undefined,
+    );
+  }
+  // Includes AnthropicError thrown by the zod helper when the JSON does not match the schema.
+  return new VendorError(err instanceof Error ? err.message : String(err), "anthropic", "needs_human");
+}

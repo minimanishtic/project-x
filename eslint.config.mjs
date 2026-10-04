@@ -63,4 +63,8 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["**/test/**/*.ts", "**/tests/**/*.ts", "**/*.test.ts"],
+    rules: { "@typescript-eslint/no-explicit-any": "off" },
+  },
 );

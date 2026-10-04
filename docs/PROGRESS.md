@@ -49,7 +49,7 @@ Needs from Manish before next phase:
 - [ ] 0.5 RLS tests
 - [ ] 0.6 Auth: magic link, profile on first sign-in, admin helper
 - [ ] 0.7 Integration adapter base (retries, classification, rate limiter, fixture mode, cost logging)
-- [ ] 0.8 Claude adapter (structured output, Langfuse trace, cost from config/models.ts)
+- [x] 0.8 Claude adapter (structured output, Langfuse trace, cost from config/models.ts)
 - [ ] 0.9 Sentry in web and workers (with redaction)
 - [ ] 0.10 Trigger.dev config, queues, gate() helper, test workflow, gate decision route
 - [ ] 0.11 Stripe test mode: checkout, portal, webhook, subscription sync, access gate
