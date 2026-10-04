@@ -95,6 +95,7 @@ export async function recordAgentRuns(
         input_hash: r.inputHash,
         output_json: r.output as Json,
         cost_usd: r.costUsd,
+        critic_score: (r as { critic?: { score?: number } }).critic?.score ?? null,
         trace_id: ctx.traceId,
       })),
   );

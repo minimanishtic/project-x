@@ -1,0 +1,531 @@
+// Campaign workflow (BUILD_PLAN 1.14, SPEC 12, D16). Deterministic orchestration; agents stay pure.
+// Two levels: campaigns.state (cycle) and user_companies.status (one pipeline per approved company).
+import {
+  A2PreferenceCompiler,
+  A6ResearchAnalyst,
+  A7ProblemFinder,
+  A8AssignmentWriter,
+  A10CvTailor,
+  A12OutreachWriter,
+  AgentNeedsHumanError,
+  buildAssignment,
+  checkAssignment,
+  checkOutreach,
+  compileFilters,
+  criticFor,
+  finaliseBrief,
+  finaliseEmails,
+  isBriefFresh,
+  pickTemplate,
+  profileSummary,
+  runAgent,
+  runWithCritic,
+  type A12Output,
+  type A8Output,
+  type AgentContext,
+  type AgentResult,
+  type LlmClient,
+} from "@app/agents";
+import { BudgetExceededError, CYCLE_CAPS } from "@app/core";
+import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/docs";
+import { loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
+import type { Db } from "@app/integrations/db";
+import { dedupHash } from "@app/integrations/jobs";
+import type { OpsAlerter } from "@app/integrations/ops";
+import type { Tracer } from "@app/integrations/langfuse";
+import {
+  Brief,
+  CanonicalCv,
+  EngineConfig,
+  Preferences,
+  type EngineFunction,
+  type GateDecision,
+  type Json,
+  type RejectionRecord,
+} from "@app/schemas";
+import { gate, type GateNotifier, type TokenRuntime } from "./gate";
+import {
+  cacheRoles,
+  isSuppressed,
+  loadCachedBrief,
+  recordAgentRuns,
+  saveAtsDetection,
+  saveBrief,
+  saveShortlist,
+  touchesForApolloId,
+  upsertContact,
+} from "./persist";
+import { findRoles, matchRoles, type RoleSources } from "./stages/roles";
+import { runShortlist } from "./stages/shortlist";
+import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
+import { supabaseGateStore } from "./stores";
+
+export interface WorkflowDeps {
+  db: Db;
+  llm: LlmClient;
+  tokens: TokenRuntime;
+  notify: GateNotifier;
+  sources: RoleSources;
+  apollo: StakeholderDeps["apollo"];
+  storage: { upload(path: string, bytes: Uint8Array, contentType: string): Promise<void> };
+  tracer: Tracer;
+  ops: OpsAlerter;
+  appEnv: string;
+  now(): Date;
+  startCompanyPipeline(userCompanyId: string, userId: string): Promise<void>;
+}
+
+type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed";
+type CompanyStatus =
+  | "researching" | "await_g3" | "await_g4" | "enriching" | "drafting" | "await_g5" | "sending" | "tracking" | "done" | "failed" | "no_contact_available";
+
+function ok<T>(r: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
+  if (r.error) throw new Error(`${what}: ${r.error.message}`);
+  if (r.data == null) throw new Error(`${what}: not found`);
+  return r.data as NonNullable<T>;
+}
+
+async function setCampaign(db: Db, id: string, patch: { state?: CampaignState; paused_reason?: string | null; resume_state?: string | null; engine_version_id?: string; payment_token_id?: string | null; counters_json?: Json }) {
+  const { error } = await db.from("campaigns").update(patch as never).eq("id", id);
+  if (error) throw new Error(`update campaign: ${error.message}`);
+}
+
+async function setCompany(db: Db, id: string, status: CompanyStatus) {
+  const { error } = await db.from("user_companies").update({ status }).eq("id", id);
+  if (error) throw new Error(`update user_company: ${error.message}`);
+}
+
+async function audit(db: Db, userId: string, action: string, entity: string, entityId: string, after: unknown) {
+  await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action, entity, entity_id: entityId, after_json: after as Json });
+}
+
+export function engineRegistry(db: Db): EngineRegistryDb {
+  return {
+    async upsertVersion(row) {
+      const { data, error } = await db
+        .from("engine_versions")
+        .upsert({ function: row.function, semver: row.semver, status: row.status as "draft" | "released", config_json: row.config_json as never }, { onConflict: "function,semver" })
+        .select("id")
+        .single();
+      if (error) throw new Error(`register engine: ${error.message}`);
+      return { id: data.id };
+    },
+    async latestVersion(fn, statuses) {
+      const { data, error } = await db.from("engine_versions").select("id, semver, status, config_json").eq("function", fn).in("status", statuses as ("draft" | "released")[]);
+      if (error) throw new Error(`read engines: ${error.message}`);
+      const { compareSemver } = await import("@app/engines");
+      return [...(data ?? [])].sort((a, b) => compareSemver(b.semver, a.semver))[0] ?? null;
+    },
+  };
+}
+
+interface Loaded {
+  campaign: { id: string; user_id: string; engine_version_id: string | null; counters_json: Record<string, number>; state: CampaignState };
+  profile: { cv: CanonicalCv; preferences: Preferences; concierge: boolean; function: EngineFunction; email: string | null };
+}
+
+async function loadCampaign(db: Db, campaignId: string): Promise<Loaded> {
+  const c = ok(await db.from("campaigns").select("id, user_id, engine_version_id, counters_json, state").eq("id", campaignId).single(), "load campaign");
+  const p = ok(await db.from("profiles").select("cv_json, preferences_json, concierge, function, email").eq("user_id", c.user_id).single(), "load profile");
+  if (!p.cv_json) throw new Error("profile has no parsed CV yet");
+  return {
+    campaign: { ...c, counters_json: (c.counters_json ?? {}) as Record<string, number>, state: c.state as CampaignState },
+    profile: {
+      cv: CanonicalCv.parse(p.cv_json),
+      preferences: Preferences.parse(p.preferences_json),
+      concierge: p.concierge,
+      function: (p.function ?? "product") as EngineFunction,
+      email: p.email,
+    },
+  };
+}
+
+async function engineFor(deps: WorkflowDeps, loaded: Loaded): Promise<{ id: string; config: EngineConfig; templates: Record<string, string> }> {
+  const reg = engineRegistry(deps.db);
+  if (loaded.campaign.engine_version_id) {
+    const r = ok(await deps.db.from("engine_versions").select("id, config_json").eq("id", loaded.campaign.engine_version_id).single(), "load engine");
+    const stored = r.config_json as EngineConfig & { templates?: Record<string, string> };
+    return { id: r.id, config: EngineConfig.parse(stored), templates: stored.templates ?? {} };
+  }
+  // Outside production the on-disk engine is registered so a draft can be pinned (production uses released only).
+  if (deps.appEnv !== "production") await registerEngine(reg, loadEngine(loaded.profile.function));
+  const pinned = await pinEngineVersion(reg, loaded.profile.function, deps.appEnv);
+  await setCampaign(deps.db, loaded.campaign.id, { engine_version_id: pinned.id });
+  return { id: pinned.id, config: pinned.config, templates: pinned.templates };
+}
+
+async function bumpCounter(db: Db, campaignId: string, key: string, by = 1): Promise<number> {
+  const c = ok(await db.from("campaigns").select("counters_json").eq("id", campaignId).single(), "read counters");
+  const counters = { ...((c.counters_json ?? {}) as Record<string, number>) };
+  counters[key] = (counters[key] ?? 0) + by;
+  await setCampaign(db, campaignId, { counters_json: counters as Json });
+  return counters[key]!;
+}
+
+/** Stage failures: budget pauses the campaign; needs-human marks the company failed and alerts admin. */
+async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: string; userCompanyId?: string }, fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof BudgetExceededError) {
+      const { data } = await deps.db.from("campaigns").select("state").eq("id", ctx.campaignId).single();
+      await setCampaign(deps.db, ctx.campaignId, { state: "paused", paused_reason: "cost_cap", resume_state: data?.state === "paused" ? null : (data?.state ?? null) });
+      await deps.ops.send({ level: "warning", kind: "cost_over_budget", title: e.message, details: { campaignId: ctx.campaignId } });
+      return null;
+    }
+    if (e instanceof AgentNeedsHumanError) {
+      if (ctx.userCompanyId) await setCompany(deps.db, ctx.userCompanyId, "failed");
+      await audit(deps.db, ctx.userId, "stage.needs_human", "user_companies", ctx.userCompanyId ?? ctx.campaignId, { agent: e.agent, reasons: e.reasons });
+      await deps.ops.send({ level: "warning", kind: "needs_human", title: `${e.agent} needs review`, details: { reasons: e.reasons } });
+      return null;
+    }
+    throw e;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Campaign (parent run): Gate 1, payment, shortlist, Gate 2, start company pipelines.
+// ---------------------------------------------------------------------------------------------------------------
+export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promise<{ state: CampaignState; approved: string[] }> {
+  const loaded = await loadCampaign(deps.db, campaignId);
+  const { campaign, profile } = loaded;
+  const engine = await engineFor(deps, loaded);
+  const trace = deps.tracer.trace("campaign", { campaignId, userId: campaign.user_id, engineVersion: engine.id });
+  const actx: AgentContext = { llm: deps.llm, engine: engine.config, call: { userId: campaign.user_id, campaignId, step: "campaign" }, trace };
+  const gates = { tokens: deps.tokens, store: supabaseGateStore(deps.db), notify: deps.notify };
+  const recordRuns = (runs: AgentResult<unknown>[]) => recordAgentRuns(deps.db, { userId: campaign.user_id, campaignId, engineVersionId: engine.id, traceId: trace.traceId }, runs);
+
+  try {
+    // Gate 1: confirm profile, function and preferences.
+    await setCampaign(deps.db, campaignId, { state: "onboarding" });
+    const g1 = await gate(gates, { campaignId, kind: "g1", userCompanyId: null });
+    if (!g1) return { state: "paused", approved: [] };
+
+    // D18: payment after Gate 1, before shortlisting.
+    const paid = await hasActiveSubscriptionDb(deps.db, campaign.user_id, deps.now());
+    if (!paid) {
+      const token = await deps.tokens.createToken({ timeout: "30d", tags: [`campaign:${campaignId}`, "payment"], idempotencyKey: `payment:${campaignId}` });
+      await setCampaign(deps.db, campaignId, { state: "paused", paused_reason: "no_subscription", resume_state: "shortlisting", payment_token_id: token.id });
+      const res = await deps.tokens.waitForToken(token.id);
+      if (!res.ok) return { state: "paused", approved: [] };
+      await setCampaign(deps.db, campaignId, { paused_reason: null, resume_state: null, payment_token_id: null });
+    }
+
+    // Shortlist.
+    await setCampaign(deps.db, campaignId, { state: "shortlisting" });
+    const shortlisted = await guard(deps, { campaignId, userId: campaign.user_id }, async () => {
+      const rejections = await pastRejections(deps.db, campaign.user_id);
+      const a2 = rejections.length ? await runAgent(A2PreferenceCompiler, { preferences: profile.preferences, rejections }, actx) : null;
+      const filters = compileFilters({ preferences: profile.preferences, rejections }, a2?.output ?? null, engine.config);
+      await deps.db.from("profiles").update({ compiled_filters_json: filters as never }).eq("user_id", campaign.user_id);
+      const res = await runShortlist(actx, { cv: profile.cv, filters, excludeDomains: await seenDomains(deps.db, campaign.user_id), n: CYCLE_CAPS.approvedCompanies, now: deps.now() });
+      await recordRuns(a2 ? [a2, ...res.runs] : res.runs);
+      return saveShortlist(deps.db, campaignId, res.picked);
+    });
+    if (!shortlisted) return { state: "paused", approved: [] };
+
+    // Gate 2: approve or reject each company.
+    await setCampaign(deps.db, campaignId, { state: "await_g2" });
+    const g2 = await gate(gates, { campaignId, kind: "g2", userCompanyId: null, data: { userCompanyIds: shortlisted.map((s) => s.userCompanyId) } });
+    if (!g2 || g2.kind !== "g2") return { state: "paused", approved: [] };
+    const approved: string[] = [];
+    for (const d of g2.companies) {
+      if (d.approve) {
+        await setCompany(deps.db, d.userCompanyId, "researching");
+        approved.push(d.userCompanyId);
+      } else {
+        await deps.db.from("user_companies").update({ status: "rejected", rejection_reason: [d.reason ?? "other", d.note].filter(Boolean).join(": ") }).eq("id", d.userCompanyId);
+      }
+    }
+    await setCampaign(deps.db, campaignId, { state: "active" });
+    for (const id of approved) await deps.startCompanyPipeline(id, campaign.user_id);
+    return { state: "active", approved };
+  } finally {
+    trace.end();
+  }
+}
+
+async function hasActiveSubscriptionDb(db: Db, userId: string, now: Date): Promise<boolean> {
+  const { data } = await db.from("subscriptions").select("status, current_period_end").eq("user_id", userId).maybeSingle();
+  if (!data || !["active", "trialing"].includes(data.status)) return false;
+  return !data.current_period_end || Date.parse(data.current_period_end) > now.getTime();
+}
+
+async function seenDomains(db: Db, userId: string): Promise<string[]> {
+  const { data } = await db.from("user_companies").select("companies!inner(domain), campaigns!inner(user_id)").eq("campaigns.user_id", userId);
+  return (data ?? []).map((r) => (r.companies as unknown as { domain: string }).domain);
+}
+
+async function pastRejections(db: Db, userId: string): Promise<RejectionRecord[]> {
+  const { data } = await db
+    .from("user_companies")
+    .select("rejection_reason, companies!inner(name, stage), campaigns!inner(user_id)")
+    .eq("campaigns.user_id", userId)
+    .eq("status", "rejected");
+  return (data ?? []).map((r) => {
+    const c = r.companies as unknown as { name: string; stage: string | null };
+    const [reason, ...note] = (r.rejection_reason ?? "other").split(": ");
+    const known = ["wrong_stage", "wrong_industry", "wrong_location", "too_big", "too_small", "not_interested", "already_applied", "other"];
+    return {
+      company_name: c.name,
+      company_stage: (["seed", "series_a", "series_b", "series_c", "growth", "public", "gcc"].includes(c.stage ?? "") ? c.stage : null) as RejectionRecord["company_stage"],
+      company_industry: null,
+      reason: (known.includes(reason!) ? reason : "other") as RejectionRecord["reason"],
+      note: note.join(": ") || null,
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Company pipeline (child run per approved company, concurrency key = user_id).
+// ---------------------------------------------------------------------------------------------------------------
+const MAX_G3_ROUNDS = 3;
+
+export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: string): Promise<CompanyStatus | "stopped"> {
+  const uc = ok(
+    await deps.db.from("user_companies").select("id, campaign_id, company_id, status, companies!inner(id, name, domain, size, careers_url, ats_provider, ats_slug, markets, stage)").eq("id", userCompanyId).single(),
+    "load user_company",
+  );
+  const company = uc.companies as unknown as {
+    id: string; name: string; domain: string; size: string | null; careers_url: string | null; ats_provider: string; ats_slug: string | null; markets: string[]; stage: string | null;
+  };
+  const loaded = await loadCampaign(deps.db, uc.campaign_id);
+  const { campaign, profile } = loaded;
+  const engine = await engineFor(deps, loaded);
+  const userId = campaign.user_id;
+  const trace = deps.tracer.trace("company-pipeline", { userCompanyId, company: company.domain });
+  const actx: AgentContext = { llm: deps.llm, engine: engine.config, call: { userId, campaignId: campaign.id, step: "company" }, trace };
+  const gates = { tokens: deps.tokens, store: supabaseGateStore(deps.db), notify: deps.notify };
+  const runs: AgentResult<unknown>[] = [];
+  const ctx = { campaignId: campaign.id, userId, userCompanyId };
+  const filters = compileFilters({ preferences: profile.preferences, rejections: [] }, null, engine.config);
+  const summary = profileSummary(profile.cv, filters);
+  const release = !profile.concierge; // SPEC 4.3: concierge drafts go to admin QA first
+
+  try {
+    // Research (cached brief, 14 days).
+    await setCompany(deps.db, userCompanyId, "researching");
+    const brief = await guard(deps, ctx, async () => {
+      const cached = await loadCachedBrief(deps.db, company.id);
+      if (cached.brief && isBriefFresh(cached.refreshedAt, deps.now())) return Brief.parse(cached.brief);
+      const r = await runAgent(
+        A6ResearchAnalyst,
+        { company: candidateOf(company), as_of: deps.now().toISOString().slice(0, 10), function: profile.function },
+        { ...actx, call: { ...actx.call, step: "research" } },
+      );
+      runs.push(r);
+      const b = finaliseBrief(r.output, company.domain, deps.now());
+      await saveBrief(deps.db, company.id, b, deps.now());
+      return b;
+    });
+    if (!brief) return "stopped";
+
+    // Problems.
+    const problems = await guard(deps, ctx, async () => {
+      const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, { ...actx, call: { ...actx.call, step: "problems" } });
+      runs.push(r);
+      const saved = [];
+      for (const p of r.output.problems) {
+        const evidence = brief.claims.filter((c) => p.evidence_claim_ids.includes(c.id));
+        const ps = ok(
+          await deps.db.from("problem_statements").insert({ company_id: company.id, function: profile.function, statement: p.statement, evidence_json: evidence as never }).select("id").single(),
+          "save problem",
+        );
+        await deps.db.from("user_problem_fits").insert({ user_company_id: userCompanyId, problem_statement_id: ps.id, matching_win_id: p.matching_win_id });
+        saved.push({ id: ps.id, problem: p });
+      }
+      return saved;
+    });
+    if (!problems) return "stopped";
+
+    // Assignment + Gate 3 (pick a problem, approve). Up to 3 rounds.
+    let chosen = problems[0]!;
+    let approvedAssignment = false;
+    for (let round = 1; round <= MAX_G3_ROUNDS && !approvedAssignment; round++) {
+      const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief, chosen, engine, profile, round, release, runs }));
+      if (!done) return "stopped";
+      await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId);
+      await setCompany(deps.db, userCompanyId, "await_g3");
+      const g3 = await gate(gates, { campaignId: campaign.id, kind: "g3", userCompanyId, data: { round }, round });
+      if (!g3 || g3.kind !== "g3") return "stopped";
+      const pick = problems.find((p) => p.id === g3.problemStatementId) ?? chosen;
+      approvedAssignment = g3.approve && pick.id === chosen.id;
+      chosen = pick;
+      if (round === MAX_G3_ROUNDS && !approvedAssignment) {
+        await audit(deps.db, userId, "gate.g3.rounds_exhausted", "user_companies", userCompanyId, { rounds: round });
+      }
+    }
+
+    // Roles + tailored CVs + Gate 4.
+    const roleIds = await guard(deps, ctx, async () => {
+      const found = await findRoles(deps.sources, { name: company.name, domain: company.domain, careers_url: company.careers_url, ats_provider: company.ats_provider as never, ats_slug: company.ats_slug, markets: company.markets as ("US" | "IN")[] }, filters.target_lanes, actx.call);
+      if (found.detected) await saveAtsDetection(deps.db, company.id, found.detected.provider, found.detected.slug);
+      const m = await matchRoles({ ...actx, call: { ...actx.call, step: "roles" } }, { jobs: found.jobs, cv: profile.cv, filters, preferences: profile.preferences, maxScored: 10, keep: 3 });
+      runs.push(...m.runs);
+      const cached = await cacheRoles(deps.db, company.id, m.matched.map((x) => ({ ...x.job, dedup_hash: dedupHash(x.job) })));
+      const out: string[] = [];
+      for (const x of m.matched) {
+        const roleId = cached.get(dedupHash(x.job));
+        if (!roleId) continue;
+        if ((await bumpCounter(deps.db, campaign.id, "tailored_cvs")) > CYCLE_CAPS.tailoredCvs) break;
+        const t = await runAgent(
+          A10CvTailor,
+          { cv: profile.cv, role: { title: x.job.title, company: company.name, description: x.job.description }, jd_keywords: [], company_tier: brief.company_tier },
+          { ...actx, call: { ...actx.call, step: "cv" } },
+        );
+        runs.push(t);
+        const { factLock } = await import("@app/core");
+        const lock = factLock(profile.cv, t.output);
+        if (lock.errors.length) throw new AgentNeedsHumanError("A10", lock.errors);
+        const layout = cvLayout(profile.cv, t.output, [profile.cv.location, profile.email].filter(Boolean).join(" | "));
+        const base = `${userId}/cvs/${roleId}/v1`;
+        await deps.storage.upload(`${base}.pdf`, await renderCvPdf(layout), "application/pdf");
+        await deps.storage.upload(`${base}.docx`, await renderCvDocx(layout), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+        await deps.db.from("tailored_cvs").upsert(
+          { user_id: userId, role_id: roleId, version: 1, cv_json: t.output as never, fact_map_json: lock.factMap as never, pdf_path: `${base}.pdf`, docx_path: `${base}.docx`, status: release ? "ready" : "admin_review", released_to_user: release },
+          { onConflict: "user_id,role_id,version" },
+        );
+        out.push(roleId);
+      }
+      return out;
+    });
+    if (!roleIds) return "stopped";
+    await setCompany(deps.db, userCompanyId, "await_g4");
+    const g4 = await gate(gates, { campaignId: campaign.id, kind: "g4", userCompanyId, data: { roleIds } });
+    if (!g4 || g4.kind !== "g4") return "stopped";
+
+    // Stakeholders.
+    await setCompany(deps.db, userCompanyId, "enriching");
+    const contacts = await guard(deps, ctx, async () => {
+      const used = (await loadCampaign(deps.db, campaign.id)).campaign.counters_json.contacts ?? 0;
+      const r = await mapStakeholders(
+        { ...actx, call: { ...actx.call, step: "stakeholders" } },
+        { apollo: deps.apollo, touches: (id) => touchesForApolloId(deps.db, id, deps.now()), suppressed: (e) => isSuppressed(deps.db, e) },
+        { company: { name: company.name, domain: company.domain, size: company.size }, cycleContactsRemaining: CYCLE_CAPS.enrichedContacts - used, now: deps.now() },
+      );
+      runs.push(...r.runs);
+      const saved = [];
+      for (const c of r.contacts) saved.push({ id: await upsertContact(deps.db, company.id, c), contact: c });
+      if (saved.length) await bumpCounter(deps.db, campaign.id, "contacts", saved.length);
+      return { saved, none: r.noContactAvailable };
+    });
+    if (!contacts) return "stopped";
+    if (contacts.none) {
+      // D20: no contact available this cycle; the user is offered a replacement company that does not count toward 15.
+      await setCompany(deps.db, userCompanyId, "no_contact_available");
+      await bumpCounter(deps.db, campaign.id, "replacements_offered");
+      return "no_contact_available";
+    }
+
+    // Outreach drafts with the critic gate.
+    await setCompany(deps.db, userCompanyId, "drafting");
+    const assignment = ok(await deps.db.from("assignments").select("body_json").eq("user_company_id", userCompanyId).order("version", { ascending: false }).limit(1).single(), "load assignment");
+    const body = assignment.body_json as { slots: { title: string; matching_win: string } };
+    const drafted = await guard(deps, ctx, async () => {
+      for (const { id: contactId, contact } of contacts.saved) {
+        const angle = engine.config.outreach_angles[0]!;
+        const input = {
+          sender_name: profile.cv.name,
+          company_name: company.name,
+          contact: { first_name: contact.name.split(" ")[0] ?? contact.name, title: contact.title },
+          angle: { id: angle.id, description: angle.description, template: engine.templates[angle.id] ?? "" },
+          problem: chosen.problem.statement,
+          assignment_title: body.slots.title,
+          claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
+          matching_win: body.slots.matching_win,
+        };
+        const critic = criticFor({ ...actx, call: { ...actx.call, step: "critic" } }, "email", JSON.stringify({ problem: input.problem, claims: input.claims }), (d) => JSON.stringify(d), (d) => checkOutreach(input, d as A12Output, engine.config), runs);
+        const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
+        runs.push(r);
+        const mail = finaliseEmails(r.output, profile.cv.name);
+        const timing = engine.config.outreach_timing;
+        const rows = [
+          { kind: "initial" as const, body: mail.initial, eligible_at: null },
+          { kind: "follow_up_1" as const, body: mail.follow_up_1, eligible_at: addBusinessDays(deps.now(), timing.follow_up_1_business_days).toISOString() },
+          { kind: "follow_up_2" as const, body: mail.follow_up_2, eligible_at: addBusinessDays(deps.now(), timing.follow_up_2_business_days).toISOString() },
+        ];
+        for (const row of rows) {
+          const { error } = await deps.db.from("outreach_messages").upsert(
+            { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, subject: row.kind === "initial" ? mail.subject : `Re: ${mail.subject}`, body: row.body, eligible_at: row.eligible_at, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: r.output.claim_ids_used },
+            { onConflict: "user_company_id,contact_id,kind" },
+          );
+          if (error) throw new Error(`save outreach: ${error.message}`);
+        }
+      }
+      return true;
+    });
+    if (!drafted) return "stopped";
+
+    // Gate 5: approve, edit or skip each email.
+    await setCompany(deps.db, userCompanyId, "await_g5");
+    const g5 = await gate(gates, { campaignId: campaign.id, kind: "g5", userCompanyId });
+    if (!g5 || g5.kind !== "g5") return "stopped";
+    await applyG5(deps.db, userCompanyId, g5);
+
+    // Sending: copy-to-send until Phase 4 (SPEC 4.3); approved messages wait for the user's "mark sent".
+    await setCompany(deps.db, userCompanyId, "tracking");
+    return "tracking";
+  } finally {
+    await recordAgentRuns(deps.db, { userId, campaignId: campaign.id, engineVersionId: engine.id, traceId: trace.traceId }, runs);
+    trace.end();
+  }
+}
+
+async function writeAssignment(
+  deps: WorkflowDeps,
+  actx: AgentContext,
+  a: {
+    userId: string; userCompanyId: string; companyName: string; brief: Brief; chosen: { id: string; problem: { statement: string; evidence_claim_ids: string[]; matching_win_id: string; why_credible: string } };
+    engine: { id: string; config: EngineConfig; templates: Record<string, string> }; profile: Loaded["profile"]; round: number; release: boolean; runs: AgentResult<unknown>[];
+  },
+): Promise<true> {
+  const win = a.profile.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === a.chosen.problem.matching_win_id);
+  const tpl = pickTemplate(a.engine.config, a.round - 1);
+  const input = { company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
+  const critic = criticFor({ ...actx, call: { ...actx.call, step: "critic" } }, "assignment", JSON.stringify({ problem: input.problem, claims: a.brief.claims }), (d) => JSON.stringify((d as A8Output).slots), (d) => checkAssignment(input, d as A8Output), a.runs);
+  const r = await runWithCritic(A8AssignmentWriter, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
+  a.runs.push(r);
+  const body = buildAssignment(input, r.output);
+  const { data: latest } = await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle();
+  const version = (latest?.version ?? 0) + 1;
+  // Idempotency key render:{doc_id}:{version} is the storage path.
+  const path = `${a.userId}/assignments/${a.userCompanyId}/v${version}.pdf`;
+  await deps.storage.upload(path, await renderAssignmentPdf(body, { candidateName: a.profile.cv.name, companyName: a.companyName }), "application/pdf");
+  await deps.db.from("assignments").update({ status: "superseded" }).eq("user_company_id", a.userCompanyId).neq("status", "approved");
+  const { error } = await deps.db.from("assignments").insert({
+    user_company_id: a.userCompanyId, version, template_id: tpl.id, body_json: body as never, file_path: path,
+    status: a.release ? "ready" : "admin_review", released_to_user: a.release, prompt_version: r.promptVersion, engine_version_id: a.engine.id,
+  });
+  if (error) throw new Error(`save assignment: ${error.message}`);
+  return true;
+}
+
+async function applyG5(db: Db, userCompanyId: string, g5: Extract<GateDecision, { kind: "g5" }>): Promise<void> {
+  for (const m of g5.messages) {
+    const status = m.action === "approve" ? "approved" : "skipped";
+    await db.from("outreach_messages").update({ status }).eq("id", m.messageId).eq("user_company_id", userCompanyId);
+    // Follow-ups for a skipped contact are cancelled too.
+    if (status === "skipped") {
+      const { data } = await db.from("outreach_messages").select("contact_id").eq("id", m.messageId).single();
+      if (data) await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", userCompanyId).eq("contact_id", data.contact_id).neq("kind", "initial");
+    }
+  }
+}
+
+function candidateOf(c: { name: string; domain: string; stage: string | null; size: string | null; careers_url: string | null; markets: string[] }) {
+  return {
+    name: c.name, domain: c.domain, stage: (c.stage as never) ?? null, industry: "unknown", hq_country: null, markets: c.markets as ("US" | "IN")[],
+    size: c.size, careers_url: c.careers_url, description: "", product_surface_urls: [`https://${c.domain}`], discovery_source: "cache",
+  };
+}
+
+export function addBusinessDays(from: Date, days: number): Date {
+  const d = new Date(from);
+  let added = 0;
+  while (added < days) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) added++;
+  }
+  return d;
+}

@@ -112,6 +112,15 @@ describe("Stripe checkout and webhooks", () => {
     expect(await hasActiveSubscription(db, userId, new Date(Date.now() + 60 * 86400 * 1000))).toBe(false);
   });
 
+  it("resumes a campaign waiting for payment when the subscription activates (D18)", async () => {
+    const c = await pgc.query(`insert into campaigns (user_id, state, paused_reason, payment_token_id) values ($1, 'paused', 'no_subscription', 'waitpoint_pay_1') returning id`, [userId]);
+    const completeToken = vi.fn(async () => {});
+    const event = signed(adapter, { id: "evt_test_resume_1", object: "event", type: "customer.subscription.updated", data: { object: { id: subId } } });
+    await handleStripeEvent({ db, retrieveSubscription: async () => subscription("active"), completeToken }, event);
+    expect(completeToken).toHaveBeenCalledWith("waitpoint_pay_1", expect.objectContaining({ paid: true }));
+    await pgc.query(`delete from campaigns where id = $1`, [c.rows[0].id]);
+  });
+
   it("refuses a live Stripe key outside production", async () => {
     const live = new StripeAdapter({ secretKey: "sk_live_x", webhookSecret: WEBHOOK_SECRET, priceId: "p", appEnv: "staging" });
     await expect(live.createCheckoutSession({ userId, email: null, customerId: null, successUrl: "s", cancelUrl: "c" })).rejects.toThrow(

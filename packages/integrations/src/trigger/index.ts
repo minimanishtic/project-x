@@ -20,3 +20,11 @@ export function triggerCompleteToken(secretKey: string | undefined): CompleteTok
     await wait.completeToken(tokenId, output);
   };
 }
+
+/** Starts the campaign workflow (task id "campaign"), idempotent per campaign. */
+export async function triggerCampaignRun(secretKey: string | undefined, campaignId: string, userId: string): Promise<string> {
+  ensureConfigured(secretKey);
+  const { tasks } = await import("@trigger.dev/sdk");
+  const handle = await tasks.trigger("campaign", { campaignId }, { idempotencyKey: `campaign:${campaignId}`, tags: [`user:${userId}`] });
+  return handle.id;
+}

@@ -33,7 +33,7 @@ export class GateScopeError extends Error {}
 
 export async function gate(
   deps: GateDeps,
-  input: { campaignId: string; kind: GateKind; userCompanyId: string | null; data?: unknown },
+  input: { campaignId: string; kind: GateKind; userCompanyId: string | null; data?: unknown; round?: number },
 ): Promise<GateDecision | null> {
   const isCompanyGate = COMPANY_GATES.includes(input.kind);
   if (isCompanyGate !== (input.userCompanyId !== null)) {
@@ -43,9 +43,10 @@ export async function gate(
   const token = await deps.tokens.createToken({
     timeout: GATE_TIMEOUT,
     tags: [`campaign:${input.campaignId}`, `gate:${input.kind}`],
-    idempotencyKey: `gate:${input.campaignId}:${input.kind}:${input.userCompanyId ?? "campaign"}`,
+    // A re-opened gate (e.g. Gate 3 after a rejected draft) needs its own token: round is part of the key.
+    idempotencyKey: `gate:${input.campaignId}:${input.kind}:${input.userCompanyId ?? "campaign"}${input.round && input.round > 1 ? `:r${input.round}` : ""}`,
   });
-  await deps.store.openGate({ ...input, tokenId: token.id });
+  await deps.store.openGate({ campaignId: input.campaignId, userCompanyId: input.userCompanyId, kind: input.kind, data: input.data, tokenId: token.id });
   await deps.notify.gateReady(input);
 
   const res = await deps.tokens.waitForToken(token.id);

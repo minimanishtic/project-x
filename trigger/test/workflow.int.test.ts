@@ -1,0 +1,204 @@
+// Phase 1 end-to-end (headless): the full campaign on the real local DB with the offline demo model.
+// Live run with real vendors: NEEDS-KEY ANTHROPIC_API_KEY, APIFY_TOKEN, APOLLO_API_KEY (task 1.17).
+import { createClient } from "@supabase/supabase-js";
+import type pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { DemoLlm } from "@app/agents";
+import { MemoryTracer } from "@app/integrations/langfuse";
+import type { JobPosting } from "@app/integrations/jobs";
+import type { Database, Preferences } from "@app/schemas";
+import { decideGate } from "../../apps/web/lib/gates";
+import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
+import { runCampaign, runCompanyPipeline, type WorkflowDeps } from "../src/workflow";
+import { MemoryTokens } from "./memory-tokens";
+import { SYNTHETIC_CV } from "./synthetic";
+
+let pgc: pg.Client;
+let db: ReturnType<typeof createClient<Database>>;
+const users: string[] = [];
+const uploads = new Map<string, number>();
+
+const prefs: Preferences = {
+  target_markets: ["US", "IN"],
+  locations: { preferred: ["Remote"], relocation_ok: [], excluded_onsite: [] },
+  remote: "any",
+  seniority_levels: ["senior_ic", "manager", "senior_manager"],
+  min_years_required: 6,
+  company_stages: ["series_a", "series_b", "series_c"],
+  industries_in: ["fintech"],
+  industries_out: [],
+  role_families_out: [],
+  target_lanes: ["product"],
+  salary_floor: null,
+  notes: "",
+};
+
+function deps(tokens: MemoryTokens, over: Partial<WorkflowDeps> = {}): WorkflowDeps & { pipelines: Promise<unknown>[] } {
+  const pipelines: Promise<unknown>[] = [];
+  const job = (company: string): JobPosting => ({
+    source: "greenhouse", source_job_id: `${company}-1`, title: "Senior Product Manager", company, url: `https://jobs.example/${encodeURIComponent(company)}/1`,
+    location: "Remote", country: "US", remote: true, posted_at: "2026-09-20T00:00:00Z", description: "Own onboarding. 8+ years of experience.",
+  });
+  const d: WorkflowDeps & { pipelines: Promise<unknown>[] } = {
+    db,
+    llm: new DemoLlm(),
+    tokens,
+    notify: { gateReady: async () => {} },
+    sources: {
+      ats: { jobs: vi.fn(async (_p: string, _s: string, company: string) => [job(company)]) } as never,
+      careers: { read: vi.fn(async () => ({ html: '<a href="https://jobs.lever.co/demo">Jobs</a>', jobs: [] })) } as never,
+      apify: { search: vi.fn(async () => []) } as never,
+    },
+    apollo: {
+      searchPeople: vi.fn(async ({ domain }: { domain: string }) => [
+        { apollo_id: `${domain}-vp`, first_name: "Vee", title: "VP Product" },
+        { apollo_id: `${domain}-head`, first_name: "Hal", title: "Head of Product" },
+      ]),
+      enrich: vi.fn(async (ids: string[]) => ids.map((id) => ({ apollo_id: id, name: `${id} Person`, title: "VP Product", email: `${id.replace(/[^a-z0-9]/gi, "")}@example.com`, email_status: "verified" as const }))),
+    },
+    storage: { upload: async (path, bytes) => void uploads.set(path, bytes.byteLength) },
+    tracer: new MemoryTracer(),
+    ops: { send: vi.fn(async () => ({ delivered: false })) },
+    appEnv: "local",
+    now: () => new Date("2026-10-04T00:00:00Z"),
+    startCompanyPipeline: async (id) => void pipelines.push(runCompanyPipeline(d, id)),
+    pipelines,
+    ...over,
+  };
+  return d;
+}
+
+async function waitingGate(kind: string, campaignId: string, userCompanyId?: string): Promise<{ id: string; token_id: string }> {
+  for (let i = 0; i < 400; i++) {
+    const q = userCompanyId
+      ? await pgc.query(`select id, token_id from gates where campaign_id=$1 and kind=$2 and user_company_id=$3 and status='waiting'`, [campaignId, kind, userCompanyId])
+      : await pgc.query(`select id, token_id from gates where campaign_id=$1 and kind=$2 and status='waiting'`, [campaignId, kind]);
+    if (q.rows[0]) return q.rows[0];
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  throw new Error(`gate ${kind} never opened`);
+}
+
+async function newUser(label: string, paid: boolean, concierge = false): Promise<{ userId: string; campaignId: string }> {
+  const userId = await createUser(pgc, label);
+  users.push(userId);
+  await pgc.query(`update profiles set cv_json=$2, preferences_json=$3, function='product', concierge=$4 where user_id=$1`, [userId, SYNTHETIC_CV, prefs, concierge]);
+  if (paid) await pgc.query(`insert into subscriptions (user_id, status, current_period_end) values ($1, 'active', now() + interval '30 days')`, [userId]);
+  const c = await pgc.query(`insert into campaigns (user_id, state) values ($1, 'draft') returning id`, [userId]);
+  return { userId, campaignId: c.rows[0].id };
+}
+
+beforeAll(async () => {
+  pgc = await connect();
+  const k = localKeys();
+  db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
+});
+afterAll(async () => {
+  await pgc.query(`delete from auth.users where id = any($1)`, [users]);
+  await pgc.query(`delete from companies where domain like '%.example'`);
+  await pgc.end();
+});
+
+describe("campaign workflow (headless, demo model)", () => {
+  it("runs a full cycle through all five gates for approved companies", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("wf", true);
+    const d = deps(tokens);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+
+    const campaign = runCampaign(d, campaignId);
+    expect((await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true })).status).toBe(200);
+
+    const g2 = await waitingGate("g2", campaignId);
+    const shortlist = await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc`, [campaignId]);
+    expect(shortlist.rows.length).toBe(15);
+    const [a, b, ...rest] = shortlist.rows.map((r) => r.id as string);
+    const g2res = await decide(g2.id, {
+      kind: "g2",
+      companies: [{ userCompanyId: a!, approve: true }, { userCompanyId: b!, approve: true }, ...rest.map((id) => ({ userCompanyId: id, approve: false, reason: "wrong_industry" }))],
+    });
+    expect(g2res.status).toBe(200);
+    expect(await campaign).toEqual({ state: "active", approved: [a, b] });
+
+    for (const uc of [a!, b!]) {
+      const g3 = await waitingGate("g3", campaignId, uc);
+      const sel = await pgc.query(`select selected_problem_id from user_companies where id=$1`, [uc]);
+      await decide(g3.id, { kind: "g3", problemStatementId: sel.rows[0].selected_problem_id, assignmentVersion: 1, approve: true });
+      const g4 = await waitingGate("g4", campaignId, uc);
+      const roles = await pgc.query(`select r.id from tailored_cvs t join roles r on r.id=t.role_id where t.user_id=$1`, [userId]);
+      await decide(g4.id, { kind: "g4", roleIds: roles.rows.map((r) => r.id), cvApproved: true });
+      const g5 = await waitingGate("g5", campaignId, uc);
+      const msgs = await pgc.query(`select id from outreach_messages where user_company_id=$1 and kind='initial'`, [uc]);
+      await decide(g5.id, { kind: "g5", messages: msgs.rows.map((m, i) => ({ messageId: m.id, action: i === 0 ? "approve" : "skip" })) });
+    }
+    const results = await Promise.all(d.pipelines);
+    expect(results).toEqual(["tracking", "tracking"]);
+
+    // Outputs persisted with provenance and guardrails.
+    const st = await pgc.query(`select status, count(*)::int n from user_companies where campaign_id=$1 group by status order by status`, [campaignId]);
+    expect(st.rows).toEqual([{ status: "rejected", n: 13 }, { status: "tracking", n: 2 }]);
+    const asg = await pgc.query(`select file_path, body_json from assignments where user_company_id = any($1)`, [[a, b]]);
+    expect(asg.rows).toHaveLength(2);
+    for (const r of asg.rows) {
+      expect(uploads.get(r.file_path)).toBeGreaterThan(1000);
+      expect(r.body_json.citations.every((c: { source_url: string; observed_at: string }) => c.source_url && c.observed_at)).toBe(true);
+    }
+    const cvs = await pgc.query(`select fact_map_json, pdf_path, docx_path from tailored_cvs where user_id=$1`, [userId]);
+    expect(cvs.rows.length).toBeGreaterThan(0);
+    expect(Object.keys(cvs.rows[0].fact_map_json).length).toBeGreaterThan(0);
+    const mail = await pgc.query(`select kind, status, body from outreach_messages where user_company_id=$1 order by kind`, [a]);
+    expect(mail.rows.every((m) => m.body.includes("I will not write again"))).toBe(true);
+    expect(mail.rows.map((m) => m.status)).toEqual(expect.arrayContaining(["approved", "skipped", "cancelled"]));
+    const runs = await pgc.query(`select distinct agent from agent_runs where campaign_id=$1 order by agent`, [campaignId]);
+    expect(runs.rows.map((r) => r.agent)).toEqual(expect.arrayContaining(["A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13"]));
+    const brief = await pgc.query(`select brief_json from companies c join user_companies uc on uc.company_id=c.id where uc.id=$1`, [a]);
+    expect(brief.rows[0].brief_json.claims.every((c: { source_url: string; observed_at: string }) => c.source_url.startsWith("https://") && c.observed_at)).toBe(true);
+    const camp = await pgc.query(`select state, engine_version_id, counters_json from campaigns where id=$1`, [campaignId]);
+    expect(camp.rows[0].state).toBe("active");
+    expect(camp.rows[0].engine_version_id).not.toBeNull();
+  }, 120_000);
+
+  it("waits for payment after Gate 1 and resumes when the subscription activates (D18)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("unpaid", false);
+    const d = deps(tokens);
+    const run = runCampaign(d, campaignId);
+    await decideGate({ db, completeToken: tokens.complete }, userId, (await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    let c = { rows: [] as { state: string; paused_reason: string; payment_token_id: string }[] };
+    for (let i = 0; i < 200 && c.rows[0]?.paused_reason !== "no_subscription"; i++) {
+      c = await pgc.query(`select state, paused_reason, payment_token_id from campaigns where id=$1`, [campaignId]);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    expect(c.rows[0]).toMatchObject({ state: "paused", paused_reason: "no_subscription" });
+    await tokens.complete(c.rows[0]!.payment_token_id, { paid: true });
+    await waitingGate("g2", campaignId);
+    const after = await pgc.query(`select state, paused_reason from campaigns where id=$1`, [campaignId]);
+    expect(after.rows[0]).toEqual({ state: "await_g2", paused_reason: null });
+    tokens.timeout((await waitingGate("g2", campaignId)).token_id);
+    await run;
+  }, 60_000);
+
+  it("marks a company no_contact_available and offers a replacement when nobody is reachable (D20)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("nocontact", true, true);
+    const d = deps(tokens, { apollo: { searchPeople: vi.fn(async () => []), enrich: vi.fn(async () => []) } });
+    const run = runCampaign(d, campaignId);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0].id;
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first, reason: id === first ? undefined : "other" })) });
+    await run;
+    const g3 = await waitingGate("g3", campaignId, first);
+    // Concierge user: the assignment is held for admin QA (not visible to the user yet).
+    const held = await pgc.query(`select released_to_user, status from assignments where user_company_id=$1`, [first]);
+    expect(held.rows[0]).toEqual({ released_to_user: false, status: "admin_review" });
+    const sel = await pgc.query(`select selected_problem_id from user_companies where id=$1`, [first]);
+    await decide(g3.id, { kind: "g3", problemStatementId: sel.rows[0].selected_problem_id, assignmentVersion: 1, approve: true });
+    await decide((await waitingGate("g4", campaignId, first)).id, { kind: "g4", roleIds: [], cvApproved: true });
+    expect(await Promise.all(d.pipelines)).toEqual(["no_contact_available"]);
+    const c = await pgc.query(`select counters_json from campaigns where id=$1`, [campaignId]);
+    expect(c.rows[0].counters_json.replacements_offered).toBe(1);
+  }, 60_000);
+});

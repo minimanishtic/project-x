@@ -1,0 +1,49 @@
+// Builds WorkflowDeps from the environment for Trigger.dev workers.
+import { DemoLlm, assertDemoAllowed, type LlmClient } from "@app/agents";
+import { serverEnv, type ServerEnv } from "@app/core/env";
+import { FixtureStore } from "@app/integrations/base";
+import { ApolloAdapter } from "@app/integrations/apollo";
+import { createBudgetCheck } from "@app/integrations/budget";
+import { ClaudeAdapter } from "@app/integrations/claude";
+import { DbLedger, createServiceClient, dbSpendSource, type Db } from "@app/integrations/db";
+import { ApifyJobs, AtsFeeds, CareersPage } from "@app/integrations/jobs";
+import { createTracer } from "@app/integrations/langfuse";
+import { createOpsAlerter } from "@app/integrations/ops";
+import { dbRunCounter } from "./persist";
+import { triggerTokens } from "./runtime";
+import type { WorkflowDeps } from "./workflow";
+
+/** LLM: the Claude adapter; the offline demo model only when LLM_MODE=demo and APP_ENV=local. */
+export function llmFor(env: ServerEnv, db: Db, rt: ConstructorParameters<typeof ClaudeAdapter>[0]): LlmClient {
+  if (process.env.LLM_MODE === "demo") {
+    assertDemoAllowed(env.APP_ENV);
+    return new DemoLlm();
+  }
+  const budget = createBudgetCheck({ appEnv: env.APP_ENV, devMaxLlmUsd: env.DEV_MAX_LLM_USD, spend: dbSpendSource(db) });
+  return new ClaudeAdapter(rt, env.ANTHROPIC_API_KEY, budget); // NEEDS-KEY: ANTHROPIC_API_KEY for live calls
+}
+
+export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeline"]): WorkflowDeps {
+  const env = serverEnv();
+  const db = createServiceClient(env);
+  const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) };
+  return {
+    db,
+    llm: llmFor(env, db, rt),
+    tokens: triggerTokens,
+    notify: { gateReady: async () => {} }, // Resend gate emails arrive in Phase 2 (task 2.6)
+    sources: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
+    apollo: new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
+    storage: {
+      async upload(path, bytes, contentType) {
+        const { error } = await db.storage.from("generated").upload(path, bytes, { contentType, upsert: true });
+        if (error) throw new Error(`storage upload ${path}: ${error.message}`);
+      },
+    },
+    tracer: createTracer(env),
+    ops: createOpsAlerter({ webhookUrl: env.N8N_ALERT_WEBHOOK_URL, appEnv: env.APP_ENV }),
+    appEnv: env.APP_ENV,
+    now: () => new Date(),
+    startCompanyPipeline,
+  };
+}

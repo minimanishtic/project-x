@@ -15,6 +15,8 @@ export async function hasActiveSubscription(db: Db, userId: string, now = new Da
 export interface BillingDeps {
   db: Db;
   retrieveSubscription: (id: string) => Promise<Stripe.Subscription>;
+  /** Resumes campaigns waiting for payment (D18). Optional so billing works before Trigger.dev is configured. */
+  completeToken?: (tokenId: string, output: unknown) => Promise<void>;
 }
 
 const SUBSCRIPTION_EVENTS = new Set([
@@ -40,7 +42,9 @@ export async function handleStripeEvent(deps: BillingDeps, event: Stripe.Event):
     // Events can arrive out of order: the current subscription from the API is the source of truth.
     const sub = await deps.retrieveSubscription(subscriptionId);
     const userId = userIdOf(event) ?? (sub.metadata?.userId as string | undefined) ?? null;
-    await upsertSubscription(deps.db, { ...snapshotFromSubscription(sub), userId });
+    const snap = { ...snapshotFromSubscription(sub), userId };
+    await upsertSubscription(deps.db, snap);
+    if (ACTIVE.has(snap.status) && deps.completeToken) await resumeUnpaidCampaigns(deps.db, deps.completeToken, snap);
     return "processed";
   } catch (e) {
     // Let Stripe retry: remove the dedupe marker so the retry is processed.
@@ -91,4 +95,15 @@ async function upsertSubscription(db: Db, s: SubscriptionSnapshot): Promise<void
     { onConflict: "user_id" },
   );
   if (error) throw new Error(`subscription upsert failed: ${error.message}`);
+}
+
+async function resumeUnpaidCampaigns(db: Db, completeToken: NonNullable<BillingDeps["completeToken"]>, s: SubscriptionSnapshot): Promise<void> {
+  let userId = s.userId;
+  if (!userId) {
+    const { data } = await db.from("subscriptions").select("user_id").eq("stripe_subscription_id", s.stripeSubscriptionId).maybeSingle();
+    userId = data?.user_id ?? null;
+  }
+  if (!userId) return;
+  const { data } = await db.from("campaigns").select("id, payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
+  for (const c of data ?? []) await completeToken(c.payment_token_id!, { paid: true, subscription: s.stripeSubscriptionId });
 }

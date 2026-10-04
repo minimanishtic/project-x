@@ -126,13 +126,13 @@ isOneToOne: false
                   ]
                 },"campaigns": {
                   Row: {
-                    "budget_usd": number,"caps_json": NonNullable<Json>,"counters_json": NonNullable<Json>,"created_at": string,"cycle_end": string | null,"cycle_start": string,"engine_version_id": string | null,"id": string,"paused_reason": string | null,"resume_state": string | null,"run_id": string | null,"state": string,"updated_at": string,"user_id": string
+                    "budget_usd": number,"caps_json": NonNullable<Json>,"counters_json": NonNullable<Json>,"created_at": string,"cycle_end": string | null,"cycle_start": string,"engine_version_id": string | null,"id": string,"paused_reason": string | null,"payment_token_id": string | null,"resume_state": string | null,"run_id": string | null,"state": string,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id": string
+                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id"?: string
+                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -285,13 +285,13 @@ isOneToOne: false
                   ]
                 },"outreach_messages": {
                   Row: {
-                    "body": string,"contact_id": string,"created_at": string,"eligible_at": string | null,"followup_confirmed_at": string | null,"gmail_message_id": string | null,"id": string,"idempotency_key": string | null,"kind": string,"released_to_user": boolean,"reply_marked_at": string | null,"reply_type": string | null,"scheduled_at": string | null,"sent_at": string | null,"status": string,"subject": string | null,"thread_ref": string | null,"updated_at": string,"user_company_id": string
+                    "body": string,"claim_ids": (string)[],"contact_id": string,"created_at": string,"eligible_at": string | null,"followup_confirmed_at": string | null,"gmail_message_id": string | null,"id": string,"idempotency_key": string | null,"kind": string,"released_to_user": boolean,"reply_marked_at": string | null,"reply_type": string | null,"scheduled_at": string | null,"sent_at": string | null,"status": string,"subject": string | null,"thread_ref": string | null,"updated_at": string,"user_company_id": string
                   }
                   Insert: {
-                    "body": string,"contact_id": string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind": string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id": string
+                    "body": string,"claim_ids"?: (string)[],"contact_id": string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind": string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id": string
                   }
                   Update: {
-                    "body"?: string,"contact_id"?: string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind"?: string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id"?: string
+                    "body"?: string,"claim_ids"?: (string)[],"contact_id"?: string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind"?: string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id"?: string
                   }
                   Relationships: [
                     {
@@ -438,13 +438,13 @@ isOneToOne: false
                   ]
                 },"user_companies": {
                   Row: {
-                    "campaign_id": string,"company_id": string,"created_at": string,"fit_breakdown_json": Json | null,"fit_score": number | null,"id": string,"is_replacement": boolean,"rejection_reason": string | null,"status": string,"updated_at": string,"why_you": string | null
+                    "campaign_id": string,"company_id": string,"created_at": string,"fit_breakdown_json": Json | null,"fit_score": number | null,"id": string,"is_replacement": boolean,"rejection_reason": string | null,"selected_problem_id": string | null,"status": string,"updated_at": string,"why_you": string | null
                   }
                   Insert: {
-                    "campaign_id": string,"company_id": string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
+                    "campaign_id": string,"company_id": string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
                   }
                   Update: {
-                    "campaign_id"?: string,"company_id"?: string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
+                    "campaign_id"?: string,"company_id"?: string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
                   }
                   Relationships: [
                     {
@@ -458,6 +458,12 @@ isOneToOne: false
       columns: ["company_id"]
 isOneToOne: false
       referencedRelation: "companies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "user_companies_selected_problem_id_fkey"
+      columns: ["selected_problem_id"]
+isOneToOne: false
+      referencedRelation: "problem_statements"
       referencedColumns: ["id"]
     }
                   ]

@@ -1,7 +1,7 @@
 // A13 Critic (SPEC 9.2, 9.3): gates every draft before a human sees it. Code rules first, then an LLM review.
 // Small tier for emails, mid tier for assignments.
 import { z } from "zod";
-import { quoted, runAgent, type AgentContext, type AgentDef, type CriticVerdict } from "./framework";
+import { quoted, runAgent, type AgentContext, type AgentDef, type AgentResult, type CriticVerdict } from "./framework";
 
 export const A13Input = z.object({
   kind: z.enum(["assignment", "email"]),
@@ -41,12 +41,15 @@ export function criticFor(
   context: string,
   render: (draft: unknown) => string,
   codeChecks: (draft: unknown) => string[] = () => [],
+  /** Receives every A13 run so the workflow can record it in agent_runs. */
+  sink?: AgentResult<unknown>[],
 ): (draft: unknown) => Promise<CriticVerdict & { costUsd: number }> {
   return async (draft) => {
     const codeReasons = codeChecks(draft);
     if (codeReasons.length) return { pass: false, reasons: codeReasons, costUsd: 0 };
     const def = kind === "assignment" ? { ...A13Critic, tier: "mid" as const } : A13Critic;
     const r = await runAgent(def, { kind, draft: render(draft), context }, actx);
+    sink?.push(r);
     return { pass: r.output.pass && r.output.score >= 6, reasons: r.output.reasons, score: r.output.score, costUsd: r.costUsd };
   };
 }
