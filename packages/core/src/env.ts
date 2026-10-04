@@ -1,0 +1,139 @@
+import { z } from "zod";
+
+// Validated environment for web and workers (BUILD_PLAN 0.3).
+// Local and preview: vendor keys are optional; adapters fall back to fixtures and report NEEDS-KEY.
+// Staging and production: every key is required, so a misconfigured deploy fails at boot, not mid-campaign.
+
+const appEnv = z.enum(["local", "preview", "staging", "production"]);
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v && v.trim() !== "" ? v : undefined));
+const usd = z.coerce.number().positive();
+const bool = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((v) => v === "true");
+const csv = z
+  .string()
+  .optional()
+  .transform((v) =>
+    (v ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+export const VENDOR_KEYS = [
+  "SUPABASE_SECRET_KEY",
+  "TRIGGER_SECRET_KEY",
+  "ANTHROPIC_API_KEY",
+  "APIFY_TOKEN",
+  "APOLLO_API_KEY",
+  "STRIPE_SECRET_KEY",
+  "STRIPE_WEBHOOK_SECRET",
+  "STRIPE_PRICE_ID_MONTHLY",
+  "RESEND_API_KEY",
+  "LANGFUSE_PUBLIC_KEY",
+  "LANGFUSE_SECRET_KEY",
+  "SENTRY_DSN",
+  "GOOGLE_OAUTH_CLIENT_ID",
+  "GOOGLE_OAUTH_CLIENT_SECRET",
+] as const;
+export type VendorKey = (typeof VENDOR_KEYS)[number];
+
+export const serverEnvSchema = z.object({
+  APP_ENV: appEnv.default("local"),
+  NEXT_PUBLIC_APP_URL: z.url().default("http://localhost:3000"),
+
+  NEXT_PUBLIC_SUPABASE_URL: z.url().default("http://127.0.0.1:54321"),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optional,
+  SUPABASE_SECRET_KEY: optional,
+  SUPABASE_DB_URL: z.string().default("postgresql://postgres:postgres@127.0.0.1:54322/postgres"),
+
+  TRIGGER_PROJECT_REF: optional,
+  TRIGGER_SECRET_KEY: optional,
+
+  ANTHROPIC_API_KEY: optional,
+  DEV_MAX_LLM_USD: usd.default(5),
+  CAMPAIGN_BUDGET_USD: usd.default(30),
+
+  APIFY_TOKEN: optional,
+  APIFY_WEBHOOK_SECRET: optional,
+  APOLLO_API_KEY: optional,
+  APOLLO_WEBHOOK_SECRET: optional,
+
+  GOOGLE_OAUTH_CLIENT_ID: optional,
+  GOOGLE_OAUTH_CLIENT_SECRET: optional,
+  GOOGLE_OAUTH_REDIRECT_URI: optional,
+
+  RESEND_API_KEY: optional,
+  NOTIFY_FROM_EMAIL: optional,
+  EMAIL_ALLOWLIST: csv,
+
+  STRIPE_SECRET_KEY: optional,
+  STRIPE_WEBHOOK_SECRET: optional,
+  STRIPE_PRICE_ID_MONTHLY: optional,
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optional,
+
+  LANGFUSE_PUBLIC_KEY: optional,
+  LANGFUSE_SECRET_KEY: optional,
+  LANGFUSE_HOST: optional,
+  SENTRY_DSN: optional,
+  NEXT_PUBLIC_SENTRY_DSN: optional,
+  N8N_ALERT_WEBHOOK_URL: optional,
+
+  FIXTURE_MODE: z.enum(["record", "replay", "off"]).default("replay"),
+  CONCIERGE_DEFAULT: bool.default(true),
+  GLOBAL_SEND_PAUSE: bool,
+});
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+const DEPLOYED_REQUIRED = [
+  ...VENDOR_KEYS.filter((k) => !k.startsWith("GOOGLE_OAUTH")), // Google OAuth is Phase 4 and optional until then
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "TRIGGER_PROJECT_REF",
+  "NOTIFY_FROM_EMAIL",
+  "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+  "LANGFUSE_HOST",
+] as const;
+
+export class EnvError extends Error {}
+
+export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
+  const result = serverEnvSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    throw new EnvError(`Invalid environment: ${issues}`);
+  }
+  const env = result.data;
+  if (env.APP_ENV === "staging" || env.APP_ENV === "production") {
+    const missing = DEPLOYED_REQUIRED.filter((k) => !env[k]);
+    if (missing.length > 0) {
+      throw new EnvError(`Missing required variables for ${env.APP_ENV}: ${missing.join(", ")}`);
+    }
+    if (env.FIXTURE_MODE !== "off") {
+      throw new EnvError(`FIXTURE_MODE must be "off" in ${env.APP_ENV}`);
+    }
+  }
+  return env;
+}
+
+let cached: ServerEnv | undefined;
+/** Server-side env, parsed once. Never import this from client components. */
+export function serverEnv(): ServerEnv {
+  cached ??= parseServerEnv(process.env);
+  return cached;
+}
+
+/** Test helper: clear the cached env. */
+export function resetEnvCache(): void {
+  cached = undefined;
+}
+
+/** Thrown by adapters when a live call is needed but its key is not configured. */
+export class NeedsKeyError extends Error {
+  constructor(public readonly key: VendorKey | string) {
+    super(`NEEDS-KEY: ${key} is not set. Add it to .env.local, or run with FIXTURE_MODE=replay.`);
+  }
+}

@@ -44,7 +44,7 @@ Needs from Manish before next phase:
 ## Phase 0 tasks
 - [x] 0.1 Monorepo (pnpm, TS strict, Node 24, PRODUCT_NAME, ESLint, Prettier, Vitest, scripts)
 - [x] 0.2 GitHub Actions CI (pnpm verify)
-- [ ] 0.3 packages/core env.ts (zod env, fail fast), .env.example complete
+- [x] 0.3 packages/core env.ts (zod env, fail fast), .env.example complete
 - [ ] 0.4 Supabase init, migrations (SPEC 7), RLS, buckets, dev seed, DB types
 - [ ] 0.5 RLS tests
 - [ ] 0.6 Auth: magic link, profile on first sign-in, admin helper
