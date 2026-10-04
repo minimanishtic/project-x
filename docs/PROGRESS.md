@@ -55,4 +55,4 @@ Needs from Manish before next phase:
 - [ ] 0.11 Stripe test mode: checkout, portal, webhook, subscription sync, access gate
 - [ ] 0.12 Marketing and legal shell pages
 - [ ] 0.13 /admin shell behind admin role
-- [ ] 0.14 Ops alert helper (n8n webhook)
+- [x] 0.14 Ops alert helper (n8n webhook)

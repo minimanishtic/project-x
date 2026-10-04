@@ -48,7 +48,7 @@ describe("ClaudeAdapter", () => {
     const client = fakeClient((p) => ok(p.model as string));
     await new ClaudeAdapter(r, "key", undefined, client).structured(req("small"));
     await new ClaudeAdapter(r, "key", undefined, client).structured({ ...req("top"), effort: "high" });
-    const [small, top] = client.messages.parse.mock.calls.map((c) => c[0] as Record<string, any>);
+    const [small, top] = client.messages.parse.mock.calls.map((c) => c[0] as Record<string, any>) as [Record<string, any>, Record<string, any>];
     expect(small.thinking).toBeUndefined();
     expect(small.output_config.effort).toBeUndefined();
     expect(top.thinking).toEqual({ type: "adaptive" });
