@@ -1,0 +1,16 @@
+# OS
+.DS_Store
+
+# Env (only .env.example is committed)
+.env*
+!.env.example
+
+# Dependencies and builds
+node_modules/
+.next/
+dist/
+coverage/
+.turbo/
+
+# Claude Code local settings
+.claude/settings.local.json

@@ -1,0 +1,50 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(pnpm install *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm remove *)",
+      "Bash(pnpm run *)",
+      "Bash(pnpm verify *)",
+      "Bash(pnpm test *)",
+      "Bash(pnpm typecheck *)",
+      "Bash(pnpm lint *)",
+      "Bash(pnpm build *)",
+      "Bash(pnpm evals *)",
+      "Bash(pnpm dev *)",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git branch *)",
+      "Bash(git tag *)",
+      "Bash(git clone *)",
+      "Bash(supabase init *)",
+      "Bash(supabase start *)",
+      "Bash(supabase stop *)",
+      "Bash(supabase status *)",
+      "Bash(supabase db reset *)",
+      "Bash(supabase migration *)",
+      "Bash(supabase test *)",
+      "Bash(supabase gen *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr *)",
+      "Bash(supabase link *)",
+      "Bash(supabase db push *)",
+      "Bash(vercel *)"
+    ],
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Read(.env*)",
+      "Read(!.env.example)",
+      "Edit(.env*)",
+      "Edit(!.env.example)"
+    ]
+  }
+}

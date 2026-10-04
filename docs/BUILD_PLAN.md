@@ -1,0 +1,254 @@
+# BUILD PLAN: Targeted Job Search Agent V1
+
+Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order of work.
+
+## How this plan runs
+
+- Seven phases: **A, 0, 1, 2, 3, 4, 5**, then an ongoing loop (6).
+- Within a phase, work autonomously through the task list. Do not stop for routine choices; log them in DECISIONS.md.
+- At the end of every phase: run the exit checks, write the phase report in PROGRESS.md, push branch `phase-<id>`, open a PR to `main` if `gh` is available, then **STOP**. Manish merging the PR (or saying "approved" in chat) is the approval to start the next phase.
+- If blocked by a missing key, account or decision: finish every task that does not depend on it, list the blocker under "Needs from Manish", and stop at the phase end as usual.
+- Stop early only for: a destructive or irreversible action, a security problem, or a contradiction between SPEC and reality that changes the design.
+
+## Definition of done (every task)
+1. Code follows CLAUDE.md invariants.
+2. Tests written and passing; vendor calls use fixtures.
+3. `pnpm verify` green.
+4. `.env.example` updated for any new variable.
+5. Committed with a conventional message.
+6. PROGRESS.md task line ticked.
+
+## Branches and commits
+- `main` is protected by convention: Claude Code never commits to it directly after Phase A.
+- One branch per phase: `phase-0`, `phase-1`, ... Small commits. Tag `phase-<id>-done` on the last commit.
+
+---
+
+## Phase A: Gods-i audit and setup (read-only analysis, no product code)
+
+**Goal:** know exactly what to reuse from Gods-i, what is missing from the SPEC, and confirm the language (D5).
+
+**Inputs from Manish:** Gods-i GitHub URL with latest code pushed; GitHub access via `gh`.
+
+**Tasks**
+- [ ] A.1 Initialise this repo: `git init` if needed, commit the kit files (CLAUDE.md, docs/) as the first commit on `main`. Create empty `docs/PROGRESS.md` and `docs/QUESTIONS.md`.
+- [ ] A.2 Fresh clone of Gods-i into `../_reference/gods-i` (sibling folder, outside this repo). Never use Manish's working copy. Record the commit SHA audited.
+- [ ] A.3 Inventory: language(s), frameworks, folder structure, entry points, dependencies with versions, size (files, LOC), tests present and how to run them.
+- [ ] A.4 Run only what is safe: install dependencies and run tests that make no network or paid API calls. If a test needs keys or network, list it and do not run it. Never execute scripts that call Anthropic, Apify, Apollo, Gmail or any paid service.
+- [ ] A.5 Map every meaningful component to SPEC sections: model routing, prompts, agent definitions, Apify actor IDs and input configs, job-board parsing, company research, scoring, CV handling, outreach drafting, Langfuse setup, data storage, config, any HITL logic.
+- [ ] A.6 Extract founder learnings: rules, heuristics, guardrails, prompt instructions and checklists in Gods-i that reflect Manish's manual job search. These are candidate content for `engines/product` and `engines/bd`. List each with path and a one-line summary. Do not copy them into engines yet.
+- [ ] A.7 Find unknowns: things Gods-i does that the SPEC does not mention. For each: what it does, whether V1 needs it, recommendation.
+- [ ] A.8 Risk scan: single-user assumptions (hardcoded IDs, local files, no tenancy); secrets in code or git history (report file and commit only, never print values); any LinkedIn profile scraping; licence issues in dependencies; actors or endpoints whose terms look risky.
+- [ ] A.9 D5 recommendation: TypeScript end to end (SPEC default) vs Python backend variant. Base it on where the reusable value sits and the porting cost. If recommending Python, list exactly which SPEC sections change.
+- [ ] A.10 Write `docs/GODS_I_AUDIT.md` using the template below.
+- [ ] A.11 Propose edits to SPEC and BUILD_PLAN as a list in the audit (section 9). Do not edit SPEC or BUILD_PLAN yet.
+
+**GODS_I_AUDIT.md template**
+```
+# Gods-i audit (commit <sha>, <date>)
+1. Summary (max 6 lines): stack, maturity, overall reuse verdict, D5 recommendation
+2. Inventory (table: area | path | tech | notes)
+3. Reuse matrix (table: component | path | what it does | verdict: PORT AS-IS / PORT WITH CHANGES / REWRITE / DROP | reason | SPEC section | effort S/M/L)
+4. Unknowns: in Gods-i, not in SPEC (table: item | path | what it does | needed in V1? | recommendation)
+5. Not needed for V1 (list with reason)
+6. Risks found (table: risk | evidence path/commit | severity | fix)
+7. Founder learnings to migrate into engines (table: rule or heuristic | path | target engine section)
+8. Tests: what ran, results (quote real output), what was skipped and why
+9. Proposed changes to SPEC / BUILD_PLAN
+10. Questions for Manish
+```
+
+**Exit checks**
+- `docs/GODS_I_AUDIT.md` exists and every template section is filled (write "none found" where empty).
+- `git -C ../_reference/gods-i status --porcelain` prints nothing (reference untouched).
+- No product code written.
+
+**STOP.** Manish reviews the audit, answers questions, confirms D5 and approves SPEC edits.
+
+---
+
+## Phase 0: Foundations
+
+**Goal:** a deployable skeleton where a user can sign up and pay in test mode, data is isolated per user, and a workflow can pause at a gate and resume.
+
+**Inputs from Manish (see SETUP_CHECKLIST.md):** GitHub remote; Supabase staging project keys; Docker running for local Supabase; Trigger.dev project and keys; Stripe test keys and a $99/month test price; Sentry DSN; Langfuse keys; optional n8n webhook URL.
+
+**Tasks**
+- [ ] 0.1 Monorepo per SPEC 5.3: pnpm workspaces, TypeScript strict, ESLint, Prettier, Vitest. Scripts: `dev`, `build`, `typecheck`, `lint`, `test`, `test:rls`, `evals`, `verify` (typecheck + lint + test + test:rls).
+- [ ] 0.2 GitHub Actions: run `pnpm verify` on every PR (RLS tests against Supabase local in CI if feasible; otherwise against a staging branch DB; log the choice in DECISIONS.md).
+- [ ] 0.3 `packages/core/env.ts`: zod-validated env for web and workers; fail fast on missing vars. Complete `.env.example`.
+- [ ] 0.4 Supabase: `supabase init`; migrations for every table in SPEC 7 with constraints and indexes; RLS policies; storage buckets; dev-only seed script. Generate DB types into `packages/schemas`.
+- [ ] 0.5 RLS tests in `supabase/tests`: user B gets zero rows from every per-user table owned by user A; anon gets nothing; global cache tables return nothing to clients.
+- [ ] 0.6 Auth: Google sign-in and email magic link; profile row created on first sign-in; `role` column with admin check helper (server side).
+- [ ] 0.7 Integration adapter base in `packages/integrations/base`: retries with exponential backoff and jitter, error classification (retryable, terminal), rate limiter, fixture mode (`FIXTURE_MODE=record|replay|off`), cost logging to usage_ledger.
+- [ ] 0.8 Claude adapter: one structured-output call using a zod-generated schema, Langfuse trace, cost computed from the model price table in config. Read the current Anthropic docs first.
+- [ ] 0.9 Sentry in web and workers.
+- [ ] 0.10 Trigger.dev: project config, queues from SPEC 12.4 defined, `gate()` helper per SPEC 12.3 (read current v4 docs first), a test workflow that pauses at a gate, and `POST /api/gates/:gateId/decision` that completes the token.
+- [ ] 0.11 Stripe test mode: Checkout session for the $99 price, Customer Portal link, webhook handler with signature check and processed_events dedupe, subscriptions table sync, access gate (no active subscription means no campaign start).
+- [ ] 0.12 Marketing and legal shell: `/`, `/pricing`, `/terms`, `/privacy` with placeholder copy marked `DRAFT: needs founder/legal copy`. Terms must include "no placement or interview guarantee". These pages are needed for Google verification.
+- [ ] 0.13 `/admin` shell behind admin role.
+- [ ] 0.14 Ops alert helper: posts to `N8N_ALERT_WEBHOOK_URL`; no-op with a log line if unset.
+
+**Exit checks**
+- `pnpm verify` green locally and in CI.
+- RLS isolation tests pass.
+- Integration test: sign up, Stripe test checkout, webhook marks subscription active.
+- Integration test: workflow pauses at gate, API route completes it, workflow resumes.
+- Sentry receives a test error; Langfuse receives a test trace (paste evidence in report).
+
+**STOP.** Manish deploys to Vercel staging, connects the domain when decided (D7), and submits Google OAuth verification once legal pages are live.
+
+---
+
+## Phase 1: Engine and agents, headless
+
+**Goal:** the full pipeline runs end to end for one user from the admin console, with real outputs good enough to show a paying user.
+
+**Inputs from Manish:** Anthropic API key with a spend limit; Apify token; Apollo API key (plan with API access, terms confirmed); his own CV; answers to `engines/product/INTERVIEW.md` (can arrive during the phase; build with DRAFT content until then).
+
+**Tasks**
+- [ ] 1.1 Engine package format: zod schema for engine.yaml (SPEC 10.2), loader with validation (weights sum to 1.0), version registry in `engine_versions`, campaign pinning.
+- [ ] 1.2 `engines/product`: engine.yaml (status: draft), templates, `INTERVIEW.md` (SPEC 10.4), CHANGELOG. Seed DRAFT content from the founder learnings found in Phase A, each marked with its Gods-i source path. Same skeleton for `engines/bd` (content left as DRAFT).
+- [ ] 1.3 Agent framework in `packages/agents`: contract (SPEC 9.1), budget enforcement, prompt versioning, structured outputs via the Claude adapter, critic hook.
+- [ ] 1.4 Cost control: usage_ledger writes on every vendor call; per-campaign budget check before each LLM step (pause at 100%, stop at 150%); `DEV_MAX_LLM_USD` guard for dev and staging runs.
+- [ ] 1.5 CV ingest + A1 Profile Parser: PDF and DOCX text extraction, canonical CV JSON with stable bullet ids and extracted facts.
+- [ ] 1.6 A2 Preference Compiler.
+- [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; scoring math in `packages/core` (code applies weights); shortlist of top 15 after hard filters; global companies and company_signals cache.
+- [ ] 1.8 A6 Research Analyst with citations; brief cached 14 days; claims without source_url and observed_at dropped.
+- [ ] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render.
+- [ ] 1.10 A9 Role Matcher with Apify job actors (reuse actor configs from Gods-i where the audit approved); roles cache.
+- [ ] 1.11 A10 CV Tailor + fact-lock validator in `packages/core` + PDF and DOCX render. Adversarial tests: invented metric, invented employer, changed dates, inflated title must all fail.
+- [ ] 1.12 A11 Stakeholder Mapper with Apollo (read current Apollo docs; verified emails only); contacts cache 90 days.
+- [ ] 1.13 A12 Outreach Writer (email + 2 follow-ups, opt-out line); A13 Critic on every draft.
+- [ ] 1.14 Campaign workflow: all stages and gates wired per SPEC 12; company pipeline child runs with user_id concurrency key; state machine persisted on campaigns.
+- [ ] 1.15 Admin console: start a campaign for any user, view each stage's output with sources, decide gates on the user's behalf, edit drafts (override), retry failed steps, see cost per campaign.
+- [ ] 1.16 Eval runner: `pnpm evals --function product` over `engines/product/evals/v1` (create 10 synthetic profiles marked DRAFT for Manish to replace or approve); automated checks (hard filters respected, citations present, fact-lock passes, word limits); a markdown report with outputs laid out for blind rating; a CSV for practitioner scores.
+- [ ] 1.17 Record fixtures from one live run so CI and later phases replay without spend.
+
+**Exit checks**
+- One live headless run on Manish's profile: 15-company shortlist with fit breakdowns and sourced signals, briefs, 3 problems per company, assignments (PDF), matched roles, tailored CVs (PDF + DOCX), contacts, email drafts with follow-ups. Paste summary counts and 2 sample outputs in the report.
+- Every research claim has source_url and observed_at (automated check over the run).
+- Fact-lock adversarial tests pass.
+- Measured cost of the run vs the $30 budget, broken down by vendor.
+- Eval report generated.
+
+**STOP.** Manish rates outputs (target: 7/10 or better on 80% of items) and fills or corrects engine content.
+
+---
+
+## Phase 2: Concierge launch (start charging)
+
+**Goal:** real users can pay, approve at all 5 gates in the browser, and send outreach themselves (copy-to-send). Founder QA sits in front of every user-facing draft.
+
+**Inputs from Manish:** product name and domain (D7); final Terms and Privacy copy; Resend key and verified sending domain; Stripe live keys when ready to charge.
+
+**Tasks**
+- [ ] 2.1 User-facing gate pages, functional and mobile-friendly (shadcn defaults are fine): onboarding (Gate 1), shortlist with reject reason chips (Gate 2), company workspace with problem choice and assignment edit (Gate 3), roles and CV approval (Gate 4), outreach queue (Gate 5).
+- [ ] 2.2 Concierge flag per user: drafts land in the admin QA queue first; admin releases them to the user.
+- [ ] 2.3 Copy-to-send: copy subject and body, download assignment PDF, "Mark as sent" (writes sent_at, contact_touches).
+- [ ] 2.4 Collision control and suppression enforced when drafting contacts (SPEC 15).
+- [ ] 2.5 Reply capture and follow-up pre-confirmation in the pipeline screen; follow-up drafts shown for manual send.
+- [ ] 2.6 Resend: gate-ready emails, daily digest, gate reminders and timeouts per SPEC 4.2.
+- [ ] 2.7 Minimal dashboard: cycle usage, pending gates, reply rate with completeness.
+- [ ] 2.8 Billing: live/test switch by env; cancel flow with reason captured to events.
+- [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply.
+- [ ] 2.10 Mini load test: 10 synthetic users through a full cycle with fixtures; record SLO results.
+
+**Exit checks**
+- e2e passes on staging.
+- Concierge hold verified: a user never sees a draft before admin release.
+- Mini load test: no lost runs, no cross-user data, gate resume under 10 minutes.
+
+**STOP.** Manish onboards and charges the first users while Phase 3 continues.
+
+---
+
+## Phase 3: Self-serve product
+
+**Goal:** a user can go from sign-up to Gate 5 without founder help, and the experience feels finished.
+
+**Tasks**
+- [ ] 3.1 Onboarding wizard polish: parsed profile editing, function picker (released engines only), preferences, progress saving.
+- [ ] 3.2 Shortlist cards: fit breakdown per criterion, top 3 signals with source and date, one-line "why you", batch approve.
+- [ ] 3.3 Tiptap editors for assignments and emails; every edit saved as a diff for the feedback loop.
+- [ ] 3.4 CV diff view with fact-lock markers.
+- [ ] 3.5 Per-company stage tracker and live status (Trigger.dev Realtime per current docs, or 10-second polling fallback).
+- [ ] 3.6 "Defend it" checklist on each assignment.
+- [ ] 3.7 Settings: preferences, billing portal, data export, account deletion (completes within 7 days).
+- [ ] 3.8 Empty, loading, error and retrying states everywhere; mobile QA on gates.
+- [ ] 3.9 Events instrumentation for every metric in SPEC 18.
+
+**Exit checks**
+- e2e: full self-serve cycle with concierge flag off.
+- Lighthouse mobile LCP measured on key pages (report the number against the 2.5s target).
+- Export and deletion tested.
+
+**STOP.**
+
+---
+
+## Phase 4: Automated outreach (Gmail send-only)
+
+**Goal:** approved emails send from the user's own Gmail, spaced and capped, with zero duplicates.
+
+**Inputs from Manish:** Google Cloud OAuth client with consent screen requesting `gmail.send` only; verification status; allowlisted test mailboxes.
+
+**Tasks**
+- [ ] 4.1 OAuth connect flow (`gmail.send` only), refresh token stored in Supabase Vault, mailbox status tracking. Read current Google docs first.
+- [ ] 4.2 Send queue per mailbox: concurrency 1, daily cap 10, spaced across the recipient's business hours (timezone from company HQ, fallback to user's timezone).
+- [ ] 4.3 Idempotent sends keyed `send:{message_id}`; assignment PDF attached; opt-out line.
+- [ ] 4.4 Follow-ups in the same thread (verify the Gmail approach in docs before building); follow-ups send only after the user's "no reply yet" confirmation; cancelled on reply mark.
+- [ ] 4.5 401 handling: pause that mailbox, email a reconnect link, keep drafts.
+- [ ] 4.6 Global "pause all sends" admin switch; bounce marking adds to suppression.
+- [ ] 4.7 Copy-to-send remains available per user as a fallback.
+- [ ] 4.8 `EMAIL_ALLOWLIST` enforced outside production (test proves non-allowlisted addresses are skipped).
+
+**Exit checks**
+- 20 real sends from Manish's mailbox to allowlisted addresses on staging.
+- Forced-retry test: zero duplicate sends.
+- Revoked-token test: sends pause, user notified.
+
+**STOP.**
+
+---
+
+## Phase 5: Hardening for 100 users
+
+**Goal:** prove the system holds 100 concurrent users.
+
+**Tasks**
+- [ ] 5.1 Load test: 100 synthetic users (10 with live Claude calls under a spend cap, 90 on fixtures with realistic latency), full cycle, Gmail to a sink.
+- [ ] 5.2 Tune queue limits one variable at a time; record each run in PROGRESS.md.
+- [ ] 5.3 Alerts from SPEC 17 wired to n8n/Slack; test each fires.
+- [ ] 5.4 Runbooks in `docs/runbooks/` (SPEC 17 list).
+- [ ] 5.5 Reconcile usage_ledger against vendor dashboards for the load test window.
+- [ ] 5.6 Security pass: RLS review, secret scan of repo history, dependency audit, admin route checks.
+- [ ] 5.7 Backup and restore drill on staging.
+- [ ] 5.8 BD engine release if Product engine passed evals (D1): fill engine content from Manish's input, eval, release.
+
+**Exit checks**
+- Load test meets every SLO in SPEC 2: zero lost runs, zero duplicate sends, no cross-user access, cost per live user within budget.
+- Every alert fired once in test.
+
+**STOP.** Production launch is Manish's call.
+
+---
+
+## Phase 6: Ongoing loop (after launch)
+- Weekly: review rejection clusters, edit diffs, reply rates by template and angle; ship one engine change at a time behind evals.
+- Monthly: practitioner blind review of 20 outputs per function; business review (activation, churn reasons, margin).
+- New function checklist: 3 practitioner interviews, engine.yaml, 2 templates, 10-profile eval set, passing score, stakeholder titles checked against Apollo.
+
+---
+
+## Inputs from Manish by phase (summary)
+
+| Phase | Needed |
+|---|---|
+| A | Gods-i repo URL, latest code pushed |
+| 0 | GitHub remote, Supabase staging, Docker, Trigger.dev, Stripe test + price, Sentry, Langfuse, n8n URL (optional) |
+| 1 | Anthropic key + spend limit, Apify token, Apollo key + terms check, his CV, INTERVIEW.md answers |
+| 2 | Name + domain (D7), final legal copy, Resend + DNS, Stripe live keys |
+| 3 | Feedback on UX from first users |
+| 4 | Google OAuth client (`gmail.send`), verification status, test mailboxes |
+| 5 | Approval for live-call spend in load test, BD engine input |
