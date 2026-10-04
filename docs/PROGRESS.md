@@ -56,3 +56,27 @@ Needs from Manish before next phase:
 - [x] 0.12 Marketing and legal shell pages
 - [x] 0.13 /admin shell behind admin role
 - [x] 0.14 Ops alert helper (n8n webhook)
+
+## Phase 0 report: 2026-10-04
+Status: complete (live-service checks pending keys, listed below)
+Built:
+- pnpm monorepo, TS 6.0.3 strict, Node 24 pinned (`.nvmrc`, `engines`), ESLint rules enforcing vendor-SDK and Claude-adapter boundaries, Vitest unit + DB projects, `pnpm verify` (root `package.json`, `eslint.config.mjs`, `vitest.config.ts`).
+- CI: `.github/workflows/verify.yml` (Supabase local stack in Actions, verify, build).
+- Env: `packages/core/src/env.ts` (zod, fail-fast for staging/production, `NeedsKeyError`).
+- Database: `supabase/migrations/20261004000000_core_schema.sql` (25 tables per SPEC 7 v0.4, RLS forced on all, SELECT-only client grants, concierge hold via `released_to_user`, gate scope constraint), buckets in `supabase/config.toml`, `supabase/seed.sql`, types in `packages/schemas/src/db.generated.ts`.
+- Auth: magic link (`apps/web/app/login`, `apps/web/app/auth/callback`, `apps/web/proxy.ts`, `apps/web/lib/auth.ts`).
+- Adapters: base (`packages/integrations/src/base`), Claude (`.../claude`, models from live docs in `packages/core/src/models.ts`), Langfuse (`.../langfuse`), Stripe (`.../stripe`), Trigger.dev (`.../trigger`), DB + ledger (`.../db`), ops alerts (`.../ops`), redaction (`packages/core/src/redaction.ts`, ported from gods-i).
+- Workflow: `trigger/trigger.config.ts`, limits (`trigger/src/limits.ts`), `gate()` (`trigger/src/gate.ts`), test task `gate-demo`, decision API `apps/web/app/api/gates/[gateId]/decision`.
+- Billing: checkout, portal, webhook (`apps/web/app/api/billing/*`, `apps/web/app/api/webhooks/stripe`, `apps/web/lib/billing.ts`).
+- Sentry web + workers with redaction; marketing/legal shell (DRAFT copy); `/admin` shell; `scripts/smoke-observability.ts`.
+Exit checks:
+- `pnpm verify` locally: unit `Test Files 8 passed (8) / Tests 44 passed (44)`; DB/integration `Test Files 4 passed (4) / Tests 80 passed (80)`; typecheck and lint clean. In CI: not verified (no GitHub remote yet; build/v1 is pushed once at the end, D32).
+- RLS isolation: 65 tests in `supabase/tests/rls.test.ts` pass (user B sees zero of A's rows in 15 per-user tables; anon sees nothing; 10 global tables denied to clients; column-level profile writes; concierge hold).
+- Sign up + Stripe checkout + webhook marks subscription active: `apps/web/test/billing.int.test.ts` 8/8 pass. Sign-up drives the real local GoTrue + Mailpit magic link (`supabase/tests/auth.test.ts`). Stripe API responses are hand-authored from the docs; signatures are generated and verified with stripe-node. Live test-mode run: NEEDS-KEY.
+- Workflow pauses at gate, API completes it, workflow resumes: `trigger/test/gate-flow.int.test.ts` 6/6 pass against the real DB and decision service, with an in-memory stand-in for Trigger.dev waitpoints. Live run of `gate-demo` on Trigger.dev: NEEDS-KEY.
+- Sentry test error and Langfuse test trace: not verified. `pnpm smoke:observability` printed `NEEDS-KEY: SENTRY_DSN, LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY. Nothing sent.`
+- Extra: `next build` succeeds (14 routes + proxy). Smoke against local Supabase: public pages 200; `/app` and `/admin` 307 to `/login?next=...`; `/auth/callback` without code 307 to `/auth/error`; gate API unauthenticated 401; Stripe webhook unsigned 400.
+Deviations from SPEC/PLAN: D40 to D55 (tooling versions, RLS access model, model IDs from live docs, Sentry privacy settings, Trigger.dev limit API, notFound for admin). Live-service checks deferred to keys per autopilot rules.
+Open questions: Q15 (Haiku 4.5 retirement date).
+Cost so far: $0 LLM, $0 vendor (no keys; fixtures and mocks only).
+Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID_MONTHLY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY; TRIGGER_PROJECT_REF, TRIGGER_SECRET_KEY; SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN; LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL; ANTHROPIC_API_KEY; Supabase staging keys; GitHub remote; Stripe CLI for local webhook forwarding.
