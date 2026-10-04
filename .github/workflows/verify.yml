@@ -28,5 +28,9 @@ jobs:
       # RLS tests run against the Supabase local stack (Docker is available on GitHub runners). D45.
       - run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
       - run: pnpm verify
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
       - if: always()
         run: pnpm exec supabase stop --no-backup

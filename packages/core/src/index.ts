@@ -3,3 +3,4 @@ export * from "./idempotency";
 export * from "./env";
 export * from "./models";
 export * from "./redaction";
+export * from "./sentry-options";
