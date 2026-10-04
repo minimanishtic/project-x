@@ -1,0 +1,137 @@
+{
+ "id": "p05",
+ "draft": true,
+ "note": "DRAFT: synthetic profile, needs founder review or replacement",
+ "cv": {
+  "name": "Sara Kim",
+  "headline": "Senior PM, Growth",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Test Apps LLC",
+    "title": "Senior Product Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Owned retention and improved 30-day retention by 9 points.",
+      "category": "product",
+      "metrics": [],
+      "ats_keywords": [
+       "retention"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Led a team of 5 across product and design for retention.",
+      "category": "team_leadership",
+      "metrics": [],
+      "ats_keywords": [
+       "team"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Test Earlier Co",
+    "title": "Product Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Ran weekly experiments on activation and shipped 14 tests in one year.",
+      "category": "growth",
+      "metrics": [],
+      "ats_keywords": [
+       "experimentation"
+      ],
+      "weight": 0.8
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Product strategy",
+   "Experimentation",
+   "SQL"
+  ],
+  "awards": [],
+  "industries": [
+   "consumer apps"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 8,
+  "facts": {
+   "employers": [],
+   "titles": [],
+   "dates": [],
+   "numbers": []
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_a",
+   "series_b"
+  ],
+  "industries_in": [
+   "consumer apps"
+  ],
+  "industries_out": [
+   "Gambling"
+  ],
+  "role_families_out": [
+   "Sales Executive"
+  ],
+  "target_lanes": [
+   "product"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [
+   "Gambling"
+  ],
+  "stages": [
+   "series_a",
+   "series_b"
+  ],
+  "min_companies": 10
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "id": "p07",
+ "draft": true,
+ "note": "DRAFT: synthetic profile, needs founder review or replacement",
+ "cv": {
+  "name": "Elena Ruiz",
+  "headline": "Head of Product",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Fictive Secure Corp",
+    "title": "Head of Product",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Owned enterprise onboarding and shortened enterprise time to value from 60 days to 21 days.",
+      "category": "product",
+      "metrics": [],
+      "ats_keywords": [
+       "enterprise"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Led a team of 5 across product and design for enterprise onboarding.",
+      "category": "team_leadership",
+      "metrics": [],
+      "ats_keywords": [
+       "team"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Fictive Earlier Co",
+    "title": "Product Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Ran weekly experiments on activation and shipped 14 tests in one year.",
+      "category": "growth",
+      "metrics": [],
+      "ats_keywords": [
+       "experimentation"
+      ],
+      "weight": 0.8
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Product strategy",
+   "Experimentation",
+   "SQL"
+  ],
+  "awards": [],
+  "industries": [
+   "security software"
+  ],
+  "seniority": "head",
+  "years_experience": 15,
+  "facts": {
+   "employers": [],
+   "titles": [],
+   "dates": [],
+   "numbers": []
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "head",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 11,
+  "company_stages": [
+   "series_c",
+   "growth",
+   "public"
+  ],
+  "industries_in": [
+   "security software"
+  ],
+  "industries_out": [
+   "Forex trading"
+  ],
+  "role_families_out": [
+   "Sales Executive"
+  ],
+  "target_lanes": [
+   "product"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [
+   "Forex trading"
+  ],
+  "stages": [
+   "series_c",
+   "growth",
+   "public"
+  ],
+  "min_companies": 10
+ }
+}

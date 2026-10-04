@@ -5,6 +5,10 @@
   "type": "module",
   "dependencies": {
     "@app/core": "workspace:*",
-    "@app/schemas": "workspace:*"
+    "@app/schemas": "workspace:*",
+    "@app/agents": "workspace:*",
+    "@app/engines": "workspace:*",
+    "@app/integrations": "workspace:*",
+    "zod": "4.6.5"
   }
 }

@@ -117,12 +117,24 @@ importers:
 
   evals:
     dependencies:
+      '@app/agents':
+        specifier: workspace:*
+        version: link:../packages/agents
       '@app/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@app/engines':
+        specifier: workspace:*
+        version: link:../packages/engines
+      '@app/integrations':
+        specifier: workspace:*
+        version: link:../packages/integrations
       '@app/schemas':
         specifier: workspace:*
         version: link:../packages/schemas
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
 
   packages/agents:
     dependencies:

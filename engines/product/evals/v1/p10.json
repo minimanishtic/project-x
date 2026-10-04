@@ -1,0 +1,139 @@
+{
+ "id": "p10",
+ "draft": true,
+ "note": "DRAFT: synthetic profile, needs founder review or replacement",
+ "cv": {
+  "name": "Neha Kulkarni",
+  "headline": "Product Manager, Platform",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Demo Lending Ltd",
+    "title": "Product Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Owned underwriting workflow and cut loan decision time from 3 days to 4 hours.",
+      "category": "product",
+      "metrics": [],
+      "ats_keywords": [
+       "underwriting"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Led a team of 5 across product and design for underwriting workflow.",
+      "category": "team_leadership",
+      "metrics": [],
+      "ats_keywords": [
+       "team"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Demo Earlier Co",
+    "title": "Product Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Ran weekly experiments on activation and shipped 14 tests in one year.",
+      "category": "growth",
+      "metrics": [],
+      "ats_keywords": [
+       "experimentation"
+      ],
+      "weight": 0.8
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Product strategy",
+   "Experimentation",
+   "SQL"
+  ],
+  "awards": [],
+  "industries": [
+   "fintech lending"
+  ],
+  "seniority": "manager",
+  "years_experience": 9,
+  "facts": {
+   "employers": [],
+   "titles": [],
+   "dates": [],
+   "numbers": []
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "IN",
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "manager",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_b",
+   "series_c"
+  ],
+  "industries_in": [
+   "fintech lending"
+  ],
+  "industries_out": [
+   "Multi-level marketing"
+  ],
+  "role_families_out": [
+   "Sales Executive"
+  ],
+  "target_lanes": [
+   "product"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "IN",
+   "US"
+  ],
+  "excluded_industries": [
+   "Multi-level marketing"
+  ],
+  "stages": [
+   "series_b",
+   "series_c"
+  ],
+  "min_companies": 10
+ }
+}

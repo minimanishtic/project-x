@@ -1,0 +1,137 @@
+{
+ "id": "p04",
+ "draft": true,
+ "note": "DRAFT: synthetic profile, needs founder review or replacement",
+ "cv": {
+  "name": "Dev Patel",
+  "headline": "Director of Product",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Placeholder Health",
+    "title": "Director of Product",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Owned care onboarding and cut patient onboarding time from 12 minutes to 5 minutes.",
+      "category": "product",
+      "metrics": [],
+      "ats_keywords": [
+       "care"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Led a team of 5 across product and design for care onboarding.",
+      "category": "team_leadership",
+      "metrics": [],
+      "ats_keywords": [
+       "team"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Placeholder Earlier Co",
+    "title": "Product Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Ran weekly experiments on activation and shipped 14 tests in one year.",
+      "category": "growth",
+      "metrics": [],
+      "ats_keywords": [
+       "experimentation"
+      ],
+      "weight": 0.8
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Product strategy",
+   "Experimentation",
+   "SQL"
+  ],
+  "awards": [],
+  "industries": [
+   "healthtech"
+  ],
+  "seniority": "director",
+  "years_experience": 14,
+  "facts": {
+   "employers": [],
+   "titles": [],
+   "dates": [],
+   "numbers": []
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US",
+   "IN"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "director",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 10,
+  "company_stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "industries_in": [
+   "healthtech"
+  ],
+  "industries_out": [],
+  "role_families_out": [
+   "Sales Executive"
+  ],
+  "target_lanes": [
+   "product"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US",
+   "IN"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "min_companies": 10
+ }
+}

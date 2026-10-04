@@ -119,3 +119,18 @@ export function toCanonicalCv(o: A1Output): CanonicalCv {
 function unique<T>(xs: T[]): T[] {
   return [...new Set(xs)];
 }
+
+/** Recomputes metrics and facts from the bullets (keeps ids). Used for stored or synthetic CVs. */
+export function withFacts(cv: CanonicalCv): CanonicalCv {
+  const roles = cv.roles.map((r) => ({ ...r, bullets: r.bullets.map((b) => ({ ...b, metrics: extractNumbers(b.text) })) }));
+  return CanonicalCv.parse({
+    ...cv,
+    roles,
+    facts: {
+      employers: unique(roles.map((r) => r.employer)),
+      titles: unique(roles.map((r) => r.title)),
+      dates: unique(roles.flatMap((r) => [r.start, r.end]).filter((d): d is string => !!d)),
+      numbers: unique(roles.flatMap((r) => r.bullets.flatMap((b) => b.metrics)).map(normaliseNumber)),
+    },
+  });
+}
