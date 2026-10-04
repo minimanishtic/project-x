@@ -14,3 +14,11 @@ coverage/
 
 # Claude Code local settings
 .claude/settings.local.json
+*.tsbuildinfo
+next-env.d.ts
+.trigger/
+supabase/.temp/
+supabase/.branches/
+test-results/
+playwright-report/
+evals/reports/*.local.*

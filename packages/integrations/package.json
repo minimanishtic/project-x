@@ -1,0 +1,8 @@
+{
+  "name": "@app/integrations",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./base": "./src/base/index.ts", "./claude": "./src/claude/index.ts", "./stripe": "./src/stripe/index.ts", "./langfuse": "./src/langfuse/index.ts", "./ops": "./src/ops/index.ts", "./db": "./src/db/index.ts" },
+  "dependencies": { "@app/core": "workspace:*", "@app/schemas": "workspace:*", "zod": "4.6.5" }
+}

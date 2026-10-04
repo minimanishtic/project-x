@@ -37,3 +37,22 @@ Needs from Manish before next phase:
 - Machine: start Docker Desktop; install Stripe CLI; upgrade Supabase CLI (2.90.0 installed, 2.119.0 available); move to Node 24 LTS (20.20.2 installed; pinned via .nvmrc and package.json engines in Phase 0).
 - Accounts and keys (SETUP_CHECKLIST "During Phase A"): empty private GitHub repo for project-x (added as origin); Supabase staging project (URL, publishable key, secret key, DB connection string); Trigger.dev project (ref, dev/staging secret keys); Stripe test mode product + $99/month price (price ID, test keys); Sentry Next.js project DSN; Langfuse project (public key, secret key, host); optional n8n webhook URL.
 - If Q2 = yes: Google OAuth client for Supabase Google sign-in.
+
+## Autopilot log
+- 2026-10-04: Autopilot approved (D33). Branch `build/v1`. Phase A decisions applied (commit 9d805a8). Node 24.21.0 installed via nvm; Docker running.
+
+## Phase 0 tasks
+- [x] 0.1 Monorepo (pnpm, TS strict, Node 24, PRODUCT_NAME, ESLint, Prettier, Vitest, scripts)
+- [ ] 0.2 GitHub Actions CI (pnpm verify)
+- [ ] 0.3 packages/core env.ts (zod env, fail fast), .env.example complete
+- [ ] 0.4 Supabase init, migrations (SPEC 7), RLS, buckets, dev seed, DB types
+- [ ] 0.5 RLS tests
+- [ ] 0.6 Auth: magic link, profile on first sign-in, admin helper
+- [ ] 0.7 Integration adapter base (retries, classification, rate limiter, fixture mode, cost logging)
+- [ ] 0.8 Claude adapter (structured output, Langfuse trace, cost from config/models.ts)
+- [ ] 0.9 Sentry in web and workers (with redaction)
+- [ ] 0.10 Trigger.dev config, queues, gate() helper, test workflow, gate decision route
+- [ ] 0.11 Stripe test mode: checkout, portal, webhook, subscription sync, access gate
+- [ ] 0.12 Marketing and legal shell pages
+- [ ] 0.13 /admin shell behind admin role
+- [ ] 0.14 Ops alert helper (n8n webhook)

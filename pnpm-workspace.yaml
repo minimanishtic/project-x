@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - trigger
+  - evals
+onlyBuiltDependencies:
+  - supabase
+  - esbuild
+  - sharp

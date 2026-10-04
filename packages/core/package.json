@@ -1,0 +1,8 @@
+{
+  "name": "@app/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./env": "./src/env.ts", "./config": "./src/config.ts" },
+  "dependencies": { "@app/schemas": "workspace:*", "zod": "4.6.5" }
+}

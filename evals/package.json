@@ -1,0 +1,10 @@
+{
+  "name": "@app/evals",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@app/core": "workspace:*",
+    "@app/schemas": "workspace:*"
+  }
+}
