@@ -39,3 +39,20 @@ export async function liveSpendUsd(db: Db, vendor: string, campaignId?: string):
   if (error) throw new Error(`usage_ledger read failed: ${error.message}`);
   return (data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
 }
+
+/** Ledger-backed spend source for the budget guards. */
+export function dbSpendSource(db: Db) {
+  return {
+    liveLlmSpendUsd: () => liveSpendUsd(db, "anthropic"),
+    async campaignSpendUsd(campaignId: string) {
+      const { data, error } = await db.from("usage_ledger").select("cost_usd").eq("campaign_id", campaignId).eq("is_fixture", false);
+      if (error) throw new Error(`usage_ledger read failed: ${error.message}`);
+      return (data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
+    },
+    async campaignBudgetUsd(campaignId: string) {
+      const { data, error } = await db.from("campaigns").select("budget_usd").eq("id", campaignId).single();
+      if (error) throw new Error(`campaign read failed: ${error.message}`);
+      return Number(data.budget_usd);
+    },
+  };
+}

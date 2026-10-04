@@ -3,6 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@app/core": "workspace:*", "@app/schemas": "workspace:*", "@app/integrations": "workspace:*", "zod": "4.6.5" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@app/core": "workspace:*",
+    "@app/schemas": "workspace:*",
+    "@app/integrations": "workspace:*",
+    "zod": "4.6.5",
+    "@app/engines": "workspace:*"
+  }
 }

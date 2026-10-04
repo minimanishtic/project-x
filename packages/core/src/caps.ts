@@ -1,0 +1,42 @@
+// Cost caps (SPEC 2, 11.5, 16). Pure decisions; the guards that read the ledger live in packages/integrations.
+export type BudgetState = "ok" | "pause" | "stop";
+
+/** 100% of budget pauses the campaign and alerts admin; 150% is a hard stop. */
+export function budgetState(spentUsd: number, budgetUsd: number): BudgetState {
+  if (budgetUsd <= 0) return "stop";
+  if (spentUsd >= budgetUsd * 1.5) return "stop";
+  if (spentUsd >= budgetUsd) return "pause";
+  return "ok";
+}
+
+export class BudgetExceededError extends Error {
+  constructor(
+    public readonly scope: "dev" | "campaign",
+    public readonly state: Exclude<BudgetState, "ok">,
+    public readonly spentUsd: number,
+    public readonly limitUsd: number,
+    public readonly campaignId: string | null = null,
+  ) {
+    super(
+      scope === "dev"
+        ? `DEV_MAX_LLM_USD reached: live LLM spend $${spentUsd.toFixed(4)} of $${limitUsd.toFixed(2)}. Finish on fixtures.`
+        : `Campaign ${campaignId} at ${Math.round((spentUsd / limitUsd) * 100)}% of its $${limitUsd} budget (${state}).`,
+    );
+    this.name = "BudgetExceededError";
+  }
+}
+
+/** Per-cycle caps (SPEC 16, D17). */
+export const CYCLE_CAPS = {
+  approvedCompanies: 15,
+  candidateCompanies: 40,
+  assignments: 15,
+  tailoredCvs: 10,
+  enrichedContacts: 45,
+  contactsPerCompanyMin: 2,
+  contactsPerCompanyMax: 3,
+  initialEmails: 45,
+  followUpsPerContact: 2,
+  sendsPerMailboxPerDay: 10,
+  webSearchesPerCompany: 8,
+} as const;

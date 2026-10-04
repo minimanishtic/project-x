@@ -129,6 +129,9 @@ importers:
       '@app/core':
         specifier: workspace:*
         version: link:../core
+      '@app/engines':
+        specifier: workspace:*
+        version: link:../engines
       '@app/integrations':
         specifier: workspace:*
         version: link:../integrations

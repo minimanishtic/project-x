@@ -10,7 +10,8 @@
     "./langfuse": "./src/langfuse/index.ts",
     "./ops": "./src/ops/index.ts",
     "./db": "./src/db/index.ts",
-    "./trigger": "./src/trigger/index.ts"
+    "./trigger": "./src/trigger/index.ts",
+    "./budget": "./src/budget.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.131.0",
