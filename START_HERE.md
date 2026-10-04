@@ -12,9 +12,9 @@ Build in a **new, separate project folder**. Claude Code clones Gods-i fresh int
 
 ## Folder layout
 ```
-~/code/
+~/Projects/
   _reference/            <- empty at start; Claude Code clones Gods-i here in Phase A
-  <new-repo>/            <- this kit goes here
+  project-x/             <- this kit goes here
     CLAUDE.md
     .env.example
     .claude/settings.json
@@ -27,8 +27,8 @@ Build in a **new, separate project folder**. Claude Code clones Gods-i fresh int
 
 ## Steps
 1. Push the latest Gods-i code to GitHub (no secrets committed).
-2. `mkdir -p ~/code/_reference ~/code/<new-repo>` and copy the kit files into `<new-repo>` with the layout above (keep the hidden `.claude` folder).
-3. Open `~/code/<new-repo>` in Cursor.
+2. `mkdir -p ~/Projects/_reference ~/Projects/project-x` and copy the kit files into `project-x` with the layout above (keep the hidden `.claude` folder).
+3. Open `~/Projects/project-x` in Cursor.
 4. In Cursor's terminal: `claude --add-dir ../_reference`
    (`--add-dir` gives Claude Code file access to a folder outside the working directory: code.claude.com/docs/en/permissions, "Working directories".)
 5. Paste the prompt from `KICKOFF_PROMPT.md` with the Gods-i GitHub URL filled in.

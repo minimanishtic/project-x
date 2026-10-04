@@ -99,6 +99,7 @@ D5 impact: of the PORT rows, the language-neutral ones (actor IDs, input quirks,
 | Secrets in current tree | None real. Fake keys in `tests/test_redaction.py:27-113`; local Langfuse dev defaults (DB password, NEXTAUTH_SECRET, SALT) in `observability/docker-compose.yml:23,43-45` | Low | Do not port; env vars only |
 | Secrets in git history | None found across all 32 commits (`git log -p --all` pattern scan; no `.env`, `*.pem`, `credentials*.json` ever added). `.env.example` holds blank keys plus a personal email default (`.env.example:33,49`) | Low | Keep `.env*` ignored; secret scan in Phase 5.6 |
 | Local extras | `extras:` both paths scanned; one pattern hit (`docs/superpowers/plans/2026-05-22-actioned-jobs-page.md:391`) is a variable name, not a secret | None | n/a |
+| Keys to rotate | None: no real third-party API key (Anthropic, Apify, Tavily, Langfuse cloud, Sentry, Supabase, Slack, Canva) was found in code or in any of the 32 commits. The only credentials present are the self-hosted Langfuse defaults in `observability/docker-compose.yml:23,43-45` (service: local Langfuse Docker stack: its Postgres password, NEXTAUTH_SECRET, SALT). Rotate them only if that stack ever ran on a reachable host such as the VPS (not verified) | Low | Change those values on any running instance; they are not ported |
 | Narrow `.gitignore` | `.gitignore:1-2` covers `.env`, `.env.local` only | Low | Our repo uses `.env*` + `!.env.example` (done in A.1) |
 | PII committed (CV text, contact line, phone) | `master_cv/bullet_pool.yaml`, `master_cv/cv_master.md:26`, `master_cv/canva_template_map.yaml:254` | Medium (repo is PRIVATE per `gh repo view`) | Keep private; never copy into our fixtures |
 | No RLS | `db/migrations/001_initial_schema.sql:11-12` | High if ported | RLS invariant already in CLAUDE.md |
@@ -184,7 +185,7 @@ Not applied. Each needs approval and a DECISIONS.md row.
 3. SPEC 11: add borderline escalation (re-score on the next tier only within a band around thresholds) for A5 and A9.
 4. SPEC 10.3: add calibration method (thresholds from score percentiles on a sample) and shadow mode for a new engine version.
 5. SPEC 13 (Apify): primary + backup actor per source with a canary check and per-source daily run caps; seed actor IDs and input quirks from `config/apify_actors.yaml` and `scrapers/_actor_inputs.py`, re-verified against current actor docs.
-6. SPEC 11.1: replace model table with current IDs and prices confirmed in Phase 0 (Gods-i's 4.6/4.7 IDs are outdated).
+6. SPEC 11.1 + BUILD_PLAN 0.8 (revised per Q7): in task 0.8, read the current Claude models and pricing pages and fill the routing config from them; verify whether Sonnet 5.5 exists alongside Sonnet 5. Mapping: Small = Haiku 4.5, Mid = latest Sonnet, Top = latest Opus. No Fable models in V1. Prices live in config with the doc URL and access date. (Gods-i's 4.6/4.7 IDs are outdated.)
 7. SPEC 14 / 9.3 fact-lock: add the Gods-i rules explicitly: select-by-id, numeric-token equality, allowed vs forbidden edits, length budget enforced in code.
 8. SPEC 7: add canonical CV bullet fields (category, metrics, evidence, ats_keywords, weight) from the bullet pool schema.
 9. SPEC 4.1 / 19: add an application status lifecycle (applied, interviewing, offer, not pursuing, rejected) to /app/pipeline.
@@ -192,7 +193,20 @@ Not applied. Each needs approval and a DECISIONS.md row.
 11. SPEC 13: decide target geographies and job boards (India boards vs global; ATS feeds); see Q-A1, Q-A2.
 12. BUILD_PLAN 1.2: list the section 7 rows as the seed DRAFT content for `engines/product`; INTERVIEW.md adds outreach tone and banned phrases (none exist in Gods-i).
 13. BUILD_PLAN 1.16: reuse the calibration-harness idea (A/B prompt versions on cached inputs) in the eval runner.
-14. BUILD_PLAN Phase A text: Phase A ends local on `main` (no remote yet); see QUESTIONS Q10.
+14. BUILD_PLAN "How this plan runs" + Phase 0 (revised per Q10): Phase A is the exception and commits locally to `main`. Phase 0 starts by adding the GitHub remote, pushing `main`, then working on branch `phase-0`.
+
+From the answers to the kickoff gaps (QUESTIONS Q1 to Q13, answered 2026-10-04):
+
+15. DECISIONS D3 (Q1): new row superseding D3: "Gmail API with gmail.send only; Google verification submitted once D7 and legal pages are live; approval required before Phase 4 reaches real users." Verification is decoupled from Phase 0; concierge users never connect Gmail. SETUP_CHECKLIST "End of Phase 0 / before Phase 2" Google verification item reworded to match. D7 stays pending.
+16. BUILD_PLAN 0.6 + SPEC 6 + SETUP_CHECKLIST (Q2): Phase 0 ships email magic link only. Google sign-in moves to Phase 2 (new task, once the domain exists). SETUP_CHECKLIST gets "Google OAuth client for Supabase Auth" under "Before Phase 2". Phase 0 exit check "sign up" uses magic link.
+17. BUILD_PLAN Phase 0 inputs + SETUP_CHECKLIST + BUILD_PLAN input summary (Q3): Anthropic key with a Console spend limit moves from "Before Phase 1" to Phase 0 inputs; task 0.8 is tested live (plus a recorded fixture).
+18. SPEC 12.2 + SPEC 7 + BUILD_PLAN 1.14 (Q4): two-level state machine. Campaign state: `draft > onboarding > shortlisting > await_g2 > active > closed`, any state to `paused`. Per-company state on `user_companies.status`: `researching > await_g3 > await_g4 > enriching > drafting > await_g5 > sending > tracking > done`, any step to `failed`. Gates 3 to 5 are per user_company (`gates.user_company_id` required for g3 to g5). SPEC 12.3 gate helper and 4.1 table updated to match.
+19. SPEC 4.1 stage 6 + A11 + 16 (Q5): 2 to 3 contacts per company; hard cap 45 per cycle (unchanged).
+20. SPEC 4.1 / 19 / 8 (Q6): payment happens after Gate 1 and before shortlisting. CV parsing and profile confirmation are free. No active subscription means no campaign start (already SPEC 8 / BUILD_PLAN 0.11). `/onboarding/[step]` order: CV, confirm profile, function, preferences (Gate 1), pay.
+21. SPEC 15 + A11 + 19 (Q8): collision fallback. If a contact is blocked by collision control, A11 moves to the next title in the engine stakeholder map. If no contact is available, the company is marked "no contact available this cycle" and the user is offered a replacement company that does not count toward the 15. Both collision rules stay as written. Needs a status value for this on user_companies and a replacement counter in `campaigns.counters_json`.
+22. SPEC 7 (Q9): `problem_statements` is a global cache table (server-only, RLS on, no client policies), unique on (company_id, function). Per-user selection lives in `user_problem_fits` (owner-only RLS). Users see statements only through server-side projection. Replace "Global base" with "Global cache".
+23. SPEC 6 + BUILD_PLAN 1.5 (Q13): PDF text extraction library is chosen in Phase 1 and logged in DECISIONS.md. Requirements: text-layer PDFs only, scanned PDFs rejected with a clear message, works in the D5 language.
+24. START_HERE.md (Q14): paths updated to `~/Projects/project-x` and `~/Projects/_reference`. Applied 2026-10-04 (not SPEC or BUILD_PLAN).
 
 ## 10. Questions for Manish
 - Q-A1: Which geographies does V1 serve (India only, India + remote global, or global)? This decides whether Naukri and Indeed IN actors port.
