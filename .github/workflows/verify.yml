@@ -26,7 +26,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # RLS tests run against the Supabase local stack (Docker is available on GitHub runners). D45.
-      - run: pnpm exec supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+      - run: pnpm exec supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
       - run: pnpm verify
       - if: always()
         run: pnpm exec supabase stop --no-backup
