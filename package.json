@@ -18,10 +18,12 @@
     "verify": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:rls",
     "db:start": "supabase start",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > packages/schemas/src/db.generated.ts"
+    "db:types": "supabase gen types typescript --local > packages/schemas/src/db.generated.ts",
+    "env:local": "tsx scripts/print-local-env.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@supabase/supabase-js": "2.117.2",
     "@types/node": "24.19.1",
     "@types/pg": "8.23.1",
     "eslint": "10.12.0",

@@ -52,3 +52,24 @@ export async function visibleCount(db: pg.Client, sql: string, params: unknown[]
     throw e;
   }
 }
+
+import { execFileSync } from "node:child_process";
+
+export interface LocalKeys {
+  apiUrl: string;
+  publishableKey: string;
+  secretKey: string;
+  mailpitUrl: string;
+}
+
+/** Keys of the LOCAL Supabase stack, read from `supabase status` (never from .env files). */
+export function localKeys(): LocalKeys {
+  const out = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], { encoding: "utf8" });
+  const j = JSON.parse(out.slice(out.indexOf("{"))) as Record<string, string>;
+  return {
+    apiUrl: j.API_URL!,
+    publishableKey: j.PUBLISHABLE_KEY!,
+    secretKey: j.SECRET_KEY!,
+    mailpitUrl: j.MAILPIT_URL ?? "http://127.0.0.1:54324",
+  };
+}

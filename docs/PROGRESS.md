@@ -47,7 +47,7 @@ Needs from Manish before next phase:
 - [x] 0.3 packages/core env.ts (zod env, fail fast), .env.example complete
 - [x] 0.4 Supabase init, migrations (SPEC 7), RLS, buckets, dev seed, DB types
 - [x] 0.5 RLS tests
-- [ ] 0.6 Auth: magic link, profile on first sign-in, admin helper
+- [x] 0.6 Auth: magic link, profile on first sign-in, admin helper
 - [ ] 0.7 Integration adapter base (retries, classification, rate limiter, fixture mode, cost logging)
 - [x] 0.8 Claude adapter (structured output, Langfuse trace, cost from config/models.ts)
 - [ ] 0.9 Sentry in web and workers (with redaction)
