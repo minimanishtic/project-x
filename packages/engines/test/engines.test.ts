@@ -1,0 +1,93 @@
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, cpSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { parse, stringify } from "yaml";
+import { EngineConfig } from "@app/schemas";
+import { compareSemver, draftCount, EngineValidationError, enginesRoot, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "../src";
+
+function mutated(mutate: (y: any) => void): string {
+  const root = mkdtempSync(join(tmpdir(), "eng-"));
+  cpSync(join(enginesRoot(), "product"), join(root, "product"), { recursive: true });
+  const f = join(root, "product", "engine.yaml");
+  const y = parse(readFileSync(f, "utf8"));
+  mutate(y);
+  writeFileSync(f, stringify(y));
+  return root;
+}
+
+describe("engine loader", () => {
+  it("loads the product and bd engines with their templates", () => {
+    const p = loadEngine("product");
+    expect(p.config.status).toBe("draft");
+    expect(Object.keys(p.templates)).toEqual(
+      expect.arrayContaining(["teardown_3_fixes", "metric_tree_hypothesis", "first_90_days_opener", "lead_with_problem", "lead_with_shared_context"]),
+    );
+    expect(loadEngine("bd").config.function).toBe("bd");
+  });
+
+  it("every product engine item names its source", () => {
+    const e = loadEngine("product").config;
+    const items = [...e.selection_rubric.criteria, ...e.role_rubric.criteria, ...e.signals, ...e.stakeholder_map, ...e.outreach_angles];
+    expect(items.every((i) => typeof i.source === "string" && i.source.length > 0)).toBe(true);
+    expect(draftCount(e)).toBeGreaterThan(0);
+  });
+
+  it("rejects criteria weights that do not sum to 1.0", () => {
+    const root = mutated((y) => (y.selection_rubric.criteria[0].weight = 0.5));
+    expect(() => loadEngine("product", root)).toThrow(/criteria weights sum to/);
+  });
+
+  it("rejects role rubric and signal weights that do not sum to 1.0", () => {
+    expect(() => loadEngine("product", mutated((y) => (y.role_rubric.criteria[0].weight = 0.1)))).toThrow(/role criteria weights/);
+    expect(() => loadEngine("product", mutated((y) => (y.signals[0].weight = 0.9)))).toThrow(/signal weights/);
+  });
+
+  it("rejects an unknown hard filter id and a missing template", () => {
+    expect(() => loadEngine("product", mutated((y) => y.selection_rubric.hard_filters.push({ id: "made_up", description: "x" })))).toThrow(
+      EngineValidationError,
+    );
+    expect(() => loadEngine("product", mutated((y) => (y.assignment_templates[0].file = "templates/nope.md")))).toThrow(/missing template/);
+  });
+
+  it("refuses to mark an engine released while DRAFT items remain", () => {
+    expect(() => loadEngine("product", mutated((y) => (y.status = "released")))).toThrow(/DRAFT items/);
+  });
+});
+
+describe("version registry and pinning", () => {
+  function memDb(): EngineRegistryDb & { rows: any[] } {
+    const rows: any[] = [];
+    return {
+      rows,
+      async upsertVersion(r) {
+        const ex = rows.find((x) => x.function === r.function && x.semver === r.semver);
+        if (ex) return Object.assign(ex, r);
+        const row = { id: `id-${rows.length + 1}`, ...r };
+        rows.push(row);
+        return row;
+      },
+      async latestVersion(fn, statuses) {
+        const c = rows.filter((x) => x.function === fn && statuses.includes(x.status)).sort((a, b) => compareSemver(b.semver, a.semver));
+        return c[0] ?? null;
+      },
+    };
+  }
+
+  it("registers idempotently and pins drafts outside production only", async () => {
+    const db = memDb();
+    const e = loadEngine("product");
+    const id1 = await registerEngine(db, e);
+    const id2 = await registerEngine(db, e);
+    expect(id1).toBe(id2);
+    const pinned = await pinEngineVersion(db, "product", "staging");
+    expect(pinned.semver).toBe("0.1.0");
+    expect(EngineConfig.safeParse(pinned.config).success).toBe(true);
+    expect(pinned.templates.teardown_3_fixes).toContain("{{problem_statement}}");
+    await expect(pinEngineVersion(db, "product", "production")).rejects.toThrow(/No released engine/);
+  });
+
+  it("orders semver numerically and pre-releases first", () => {
+    expect(["0.10.0", "0.2.0", "0.2.0-rc.1", "1.0.0"].sort(compareSemver)).toEqual(["0.2.0-rc.1", "0.2.0", "0.10.0", "1.0.0"]);
+  });
+});

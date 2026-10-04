@@ -82,8 +82,8 @@ Cost so far: $0 LLM, $0 vendor (no keys; fixtures and mocks only).
 Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID_MONTHLY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY; TRIGGER_PROJECT_REF, TRIGGER_SECRET_KEY; SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN; LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL; ANTHROPIC_API_KEY; Supabase staging keys; GitHub remote; Stripe CLI for local webhook forwarding.
 
 ## Phase 1 tasks
-- [ ] 1.1 Engine package format: zod schema, loader (weights sum to 1.0), version registry, campaign pinning
-- [ ] 1.2 engines/product (DRAFT, seeded from Gods-i learnings with source paths), INTERVIEW.md, CHANGELOG; engines/bd skeleton
+- [x] 1.1 Engine package format: zod schema, loader (weights sum to 1.0), version registry, campaign pinning
+- [x] 1.2 engines/product (DRAFT, seeded from Gods-i learnings with source paths), INTERVIEW.md, CHANGELOG; engines/bd skeleton
 - [ ] 1.3 Agent framework: contract, budget enforcement, prompt versioning, structured outputs, critic hook
 - [ ] 1.4 Cost control: ledger on every call, campaign budget (pause 100%, stop 150%), DEV_MAX_LLM_USD guard
 - [ ] 1.5 CV ingest (PDF lib decision, DOCX) + A1 Profile Parser (canonical CV JSON, stable bullet ids, facts)

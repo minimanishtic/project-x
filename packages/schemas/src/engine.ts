@@ -1,0 +1,168 @@
+import { z } from "zod";
+
+// Engine package schema (SPEC 10.2). An engine is versioned data, not code.
+// Every content item may carry `source` (e.g. "gods-i:agents/prefilter.py:9-14") and `draft: true`
+// until the founder approves it (CLAUDE.md: never invent practitioner knowledge).
+
+export const EngineFunction = z.enum(["product", "bd", "sales", "marketing", "project_management", "hr"]);
+export type EngineFunction = z.infer<typeof EngineFunction>;
+
+const Provenance = {
+  source: z.string().optional(),
+  draft: z.boolean().default(true),
+};
+
+const Semver = z.string().regex(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/, "semver like 0.1.0");
+
+export const HardFilter = z.object({
+  /** Implemented in code (packages/core/src/prefilter.ts); unknown ids fail validation in the loader. */
+  id: z.enum([
+    "placeholder_posting",
+    "excluded_industry",
+    "excluded_role_family",
+    "junior_by_title",
+    "junior_by_experience",
+    "onsite_excluded_city",
+    "stage_in_preferences",
+    "market_in_preferences",
+    "has_public_product_surface",
+  ]),
+  description: z.string(),
+  ...Provenance,
+});
+
+export const Criterion = z.object({
+  id: z.string().regex(/^[a-z_]+$/),
+  weight: z.number().gt(0).lte(1),
+  judge: z.enum(["llm", "code"]),
+  description: z.string(),
+  /** Scoring guidance given to the LLM judge, one line each. */
+  guidance: z.array(z.string()).default([]),
+  ...Provenance,
+});
+
+export const Signal = z.object({
+  type: z.string().regex(/^[a-z_]+$/),
+  window_days: z.number().int().positive(),
+  weight: z.number().gt(0).lte(1),
+  description: z.string(),
+  polarity: z.enum(["positive", "negative"]).default("positive"),
+  ...Provenance,
+});
+
+export const GuidanceItem = z.object({ text: z.string(), ...Provenance });
+
+export const AssignmentTemplateRef = z.object({
+  id: z.string().regex(/^[a-z0-9_]+$/),
+  file: z.string(),
+  description: z.string(),
+  ...Provenance,
+});
+
+export const StakeholderTitle = z.object({
+  title: z.string(),
+  priority: z.number().int().positive(),
+  ...Provenance,
+});
+
+export const OutreachAngle = z.object({
+  id: z.string().regex(/^[a-z_]+$/),
+  description: z.string(),
+  file: z.string(),
+  ...Provenance,
+});
+
+export const EngineConfig = z
+  .object({
+    function: EngineFunction,
+    version: Semver,
+    status: z.enum(["draft", "released"]),
+    selection_rubric: z.object({
+      hard_filters: z.array(HardFilter),
+      criteria: z.array(Criterion).min(1),
+      /** Score cut-offs on 0-100. Calibrated from score percentiles (D25); shadow mode until calibrated. */
+      thresholds: z.object({
+        approve: z.number().min(0).max(100),
+        review: z.number().min(0).max(100),
+        calibrated: z.boolean(),
+        method: z.string(),
+      }),
+      escalation_band: z.number().min(0).max(30),
+      principles: z.array(GuidanceItem).default([]),
+    }),
+    /** A9 Role Matcher scores open roles at approved companies (Gods-i scored jobs with this shape). */
+    role_rubric: z.object({
+      criteria: z.array(Criterion).min(1),
+      thresholds: z.object({
+        approve: z.number().min(0).max(100),
+        review: z.number().min(0).max(100),
+        calibrated: z.boolean(),
+        method: z.string(),
+      }),
+      escalation_band: z.number().min(0).max(30),
+      principles: z.array(GuidanceItem).default([]),
+    }),
+    prefilter: z.object({
+      placeholder_title_patterns: z.array(z.string()),
+      junior_title_tokens: z.array(z.string()),
+      /** Defaults merged with the user's own exclusions. */
+      default_excluded_industries: z.array(z.string()),
+      default_excluded_role_families: z.array(z.string()),
+      jd_head_chars: z.number().int().positive(),
+      ...Provenance,
+    }),
+    signals: z.array(Signal).min(1),
+    company_tiers: z.array(z.object({ id: z.string(), description: z.string(), ...Provenance })),
+    problem_playbook: z.object({
+      sources: z.array(z.string()),
+      credible_if: z.array(z.string()),
+      guidance: z.array(GuidanceItem),
+    }),
+    assignment_templates: z.array(AssignmentTemplateRef).min(1),
+    stakeholder_map: z.array(StakeholderTitle).min(1),
+    outreach_angles: z.array(OutreachAngle).min(1),
+    outreach_timing: z.object({
+      follow_up_1_business_days: z.number().int().positive(),
+      follow_up_2_business_days: z.number().int().positive(),
+      ...Provenance,
+    }),
+    critic_rules: z.object({
+      max_words_email: z.number().int().positive(),
+      max_words_follow_up: z.number().int().positive(),
+      banned_phrases: z.array(z.string()),
+      rules: z.array(GuidanceItem),
+    }),
+    cv_rules: z.object({
+      allowed_edits: z.array(GuidanceItem),
+      forbidden_edits: z.array(GuidanceItem),
+      selection: z.array(GuidanceItem),
+      format: z.array(GuidanceItem),
+    }),
+    research_rules: z.array(GuidanceItem),
+  })
+  .superRefine((e, ctx) => {
+    const sum = (xs: { weight: number }[]) => Math.round(xs.reduce((s, x) => s + x.weight, 0) * 1000) / 1000;
+    const c = sum(e.selection_rubric.criteria);
+    if (c !== 1) ctx.addIssue({ code: "custom", path: ["selection_rubric", "criteria"], message: `criteria weights sum to ${c}, not 1.0` });
+    const r = sum(e.role_rubric.criteria);
+    if (r !== 1) ctx.addIssue({ code: "custom", path: ["role_rubric", "criteria"], message: `role criteria weights sum to ${r}, not 1.0` });
+    const positive = e.signals.filter((s) => s.polarity === "positive");
+    const s = sum(positive);
+    if (s !== 1) ctx.addIssue({ code: "custom", path: ["signals"], message: `positive signal weights sum to ${s}, not 1.0` });
+    if (e.selection_rubric.thresholds.review > e.selection_rubric.thresholds.approve) {
+      ctx.addIssue({ code: "custom", path: ["selection_rubric", "thresholds"], message: "review threshold must not exceed approve" });
+    }
+    const ids = e.selection_rubric.criteria.map((x) => x.id);
+    if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", path: ["selection_rubric", "criteria"], message: "duplicate criterion id" });
+    if (e.status === "released") {
+      const drafts = [
+        ...e.selection_rubric.criteria,
+        ...e.signals,
+        ...e.stakeholder_map,
+        ...e.outreach_angles,
+        ...e.critic_rules.rules,
+      ].filter((x) => x.draft);
+      if (drafts.length) ctx.addIssue({ code: "custom", path: ["status"], message: `released engine still has ${drafts.length} DRAFT items` });
+    }
+  });
+export type EngineConfig = z.infer<typeof EngineConfig>;
