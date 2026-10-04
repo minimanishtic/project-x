@@ -100,3 +100,15 @@ export async function recordAgentRuns(
   );
   check(error, "insert agent_runs");
 }
+
+/** Brief cache on the global companies row (SPEC 7, 14-day TTL). */
+export async function loadCachedBrief(db: Db, companyId: string): Promise<{ brief: unknown; refreshedAt: string | null }> {
+  const { data, error } = await db.from("companies").select("brief_json, brief_refreshed_at").eq("id", companyId).single();
+  check(error, "read brief");
+  return { brief: data!.brief_json, refreshedAt: data!.brief_refreshed_at };
+}
+
+export async function saveBrief(db: Db, companyId: string, brief: unknown, at: Date): Promise<void> {
+  const { error } = await db.from("companies").update({ brief_json: brief as Json, brief_refreshed_at: at.toISOString() }).eq("id", companyId);
+  check(error, "save brief");
+}

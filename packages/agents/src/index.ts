@@ -6,3 +6,4 @@ export * from "./profile-summary";
 export * from "./a3-company-scout";
 export * from "./a4-signal-analyst";
 export * from "./a5-fit-scorer";
+export * from "./a6-research-analyst";

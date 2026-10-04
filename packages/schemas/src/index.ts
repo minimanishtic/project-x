@@ -4,3 +4,4 @@ export * from "./engine";
 export * from "./cv";
 export * from "./preferences";
 export * from "./company";
+export * from "./brief";
