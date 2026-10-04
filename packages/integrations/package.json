@@ -21,6 +21,7 @@
     "@opentelemetry/sdk-node": "0.222.0",
     "@supabase/supabase-js": "2.117.2",
     "@trigger.dev/sdk": "4.7.2",
+    "stripe": "23.0.0",
     "zod": "4.6.5"
   }
 }

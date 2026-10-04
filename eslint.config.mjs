@@ -65,6 +65,7 @@ export default tseslint.config(
   },
   {
     files: ["**/test/**/*.ts", "**/tests/**/*.ts", "**/*.test.ts"],
-    rules: { "@typescript-eslint/no-explicit-any": "off" },
+    // Tests may use vendor SDK helpers directly (e.g. Stripe signature generation); production code may not.
+    rules: { "@typescript-eslint/no-explicit-any": "off", "no-restricted-imports": "off" },
   },
 );
