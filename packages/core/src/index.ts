@@ -9,3 +9,4 @@ export * from "./facts";
 export * from "./preferences";
 export * from "./prefilter";
 export * from "./scoring";
+export * from "./factlock";

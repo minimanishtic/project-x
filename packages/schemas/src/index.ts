@@ -6,3 +6,4 @@ export * from "./preferences";
 export * from "./company";
 export * from "./brief";
 export * from "./assignment";
+export * from "./tailored";
