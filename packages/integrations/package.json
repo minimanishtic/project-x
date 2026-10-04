@@ -11,7 +11,8 @@
     "./ops": "./src/ops/index.ts",
     "./db": "./src/db/index.ts",
     "./trigger": "./src/trigger/index.ts",
-    "./budget": "./src/budget.ts"
+    "./budget": "./src/budget.ts",
+    "./jobs": "./src/jobs/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.131.0",

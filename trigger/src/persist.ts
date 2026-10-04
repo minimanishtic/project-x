@@ -112,3 +112,60 @@ export async function saveBrief(db: Db, companyId: string, brief: unknown, at: D
   const { error } = await db.from("companies").update({ brief_json: brief as Json, brief_refreshed_at: at.toISOString() }).eq("id", companyId);
   check(error, "save brief");
 }
+
+/** Roles cache (SPEC 7): one row per dedup hash (ported Gods-i recipe). Returns role ids by hash. */
+export async function cacheRoles(
+  db: Db,
+  companyId: string,
+  jobs: { source: string; source_job_id: string | null; title: string; url: string; location: string | null; country: string | null; remote: boolean | null; posted_at: string | null; description: string; dedup_hash: string }[],
+): Promise<Map<string, string>> {
+  const ids = new Map<string, string>();
+  if (!jobs.length) return ids;
+  const { data, error } = await db
+    .from("roles")
+    .upsert(
+      jobs.map((j) => ({
+        company_id: companyId,
+        title: j.title,
+        url: j.url,
+        location: j.location,
+        country: j.country,
+        remote: j.remote,
+        posted_at: j.posted_at && !Number.isNaN(Date.parse(j.posted_at)) ? new Date(j.posted_at).toISOString() : null,
+        source: j.source,
+        source_job_id: j.source_job_id,
+        dedup_hash: j.dedup_hash,
+        raw_json: { description: j.description.slice(0, 20_000) },
+      })),
+      { onConflict: "dedup_hash" },
+    )
+    .select("id, dedup_hash");
+  check(error, "cache roles");
+  for (const r of data ?? []) ids.set(r.dedup_hash, r.id);
+  return ids;
+}
+
+export async function saveAtsDetection(db: Db, companyId: string, provider: string, slug: string | null): Promise<void> {
+  const { error } = await db.from("companies").update({ ats_provider: provider as never, ats_slug: slug }).eq("id", companyId);
+  check(error, "save ats detection");
+}
+
+/** Apify daily run counter from the ledger (D26): counts today's live runs per source. */
+export function dbRunCounter(db: Db) {
+  return {
+    async increment(source: string): Promise<number> {
+      const since = new Date();
+      since.setUTCHours(0, 0, 0, 0);
+      const { count, error } = await db
+        .from("usage_ledger")
+        .select("id", { count: "exact", head: true })
+        .eq("vendor", "apify")
+        .eq("step", `run:${source}`)
+        .gte("created_at", since.toISOString());
+      check(error, "count apify runs");
+      const { error: e2 } = await db.from("usage_ledger").insert({ vendor: "apify", step: `run:${source}`, units: 0, cost_usd: 0 });
+      check(e2, "record apify run");
+      return (count ?? 0) + 1;
+    },
+  };
+}

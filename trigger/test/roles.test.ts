@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from "vitest";
+import { ScriptedLlm } from "@app/agents";
+import { loadEngine } from "@app/engines";
+import type { JobPosting } from "@app/integrations/jobs";
+import type { Preferences } from "@app/schemas";
+import { findRoles, matchRoles, relevantTitle, type RoleSources } from "../src/stages/roles";
+import { FILTERS, SYNTHETIC_CV } from "./synthetic";
+
+const engine = loadEngine("product").config;
+const ctx = { userId: "u", campaignId: "c", step: "roles" };
+const job = (title: string, o: Partial<JobPosting> = {}): JobPosting => ({
+  source: "greenhouse", source_job_id: title, title, company: "Acme", url: `https://x.test/${encodeURIComponent(title)}`,
+  location: "Bengaluru", country: "IN", remote: false, posted_at: null, description: "Own the onboarding funnel. 8+ years.", ...o,
+});
+const prefs: Preferences = {
+  target_markets: ["IN"], locations: { preferred: ["Bengaluru"], relocation_ok: [], excluded_onsite: ["Delhi"] }, remote: "remote_or_hybrid",
+  seniority_levels: ["senior_ic", "manager"], min_years_required: 6, company_stages: ["series_b"], industries_in: [], industries_out: [],
+  role_families_out: [], target_lanes: ["product"], salary_floor: null, notes: "",
+};
+const company = { name: "Acme", domain: "acme.test", careers_url: "https://acme.test/careers", ats_provider: "unknown" as const, ats_slug: null, markets: ["IN" as const] };
+
+function sources(o: { html?: string; atsJobs?: JobPosting[]; pageJobs?: JobPosting[]; apifyJobs?: JobPosting[] }): RoleSources & { spies: { ats: ReturnType<typeof vi.fn>; careers: ReturnType<typeof vi.fn>; apify: ReturnType<typeof vi.fn> } } {
+  const spies = {
+    ats: vi.fn(async () => o.atsJobs ?? []),
+    careers: vi.fn(async () => ({ html: o.html ?? "", jobs: o.pageJobs ?? [] })),
+    apify: vi.fn(async () => o.apifyJobs ?? []),
+  };
+  return { ats: { jobs: spies.ats } as never, careers: { read: spies.careers } as never, apify: { search: spies.apify } as never, spies };
+}
+
+describe("findRoles", () => {
+  it("detects the ATS from the careers page and uses its feed", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Senior Product Manager")] });
+    const r = await findRoles(s, company, ["product"], ctx);
+    expect(r).toMatchObject({ via: "ats", detected: { provider: "lever", slug: "acme" } });
+    expect(s.spies.apify).not.toHaveBeenCalled();
+  });
+
+  it("uses careers page links when there is no known ATS", async () => {
+    const s = sources({ pageJobs: [job("Product Lead", { source: "careers_page" })] });
+    expect((await findRoles(s, company, ["product"], ctx)).via).toBe("careers_page");
+  });
+
+  it("falls back to Apify (Naukri and Google Jobs for India) and keeps this company's postings only", async () => {
+    const s = sources({ apifyJobs: [job("Senior Product Manager", { source: "apify_naukri" }), job("PM", { company: "Other Corp" })] });
+    const r = await findRoles(s, company, ["product"], ctx);
+    expect(r.via).toBe("apify");
+    expect(r.jobs.every((j) => j.company === "Acme")).toBe(true);
+    expect(s.spies.apify.mock.calls.map((c) => c[0])).toEqual(["apify_naukri", "apify_google_jobs"]);
+  });
+});
+
+describe("matchRoles", () => {
+  it("prefilters, scores relevant titles, applies the role rubric in code, keeps the best", async () => {
+    const jobs = [job("Senior Product Manager"), job("Product Intern"), job("Product Manager, Growth", { location: "Delhi" }), job("Office Manager")];
+    const llm = new ScriptedLlm({
+      A9: (req) => ({
+        scores: engine.role_rubric.criteria.map((c) => ({ criterion_id: c.id, score: /Senior/.test(req.user) ? 92 : 40, reason: "r" })),
+        deal_breakers: [],
+        summary: "fit",
+      }),
+    });
+    const r = await matchRoles({ llm, engine, call: ctx }, { jobs, cv: SYNTHETIC_CV, filters: FILTERS, preferences: prefs, maxScored: 10, keep: 3 });
+    expect(r.rejected.map((x) => x.rule).sort()).toEqual(["junior_by_title", "onsite_excluded_city"]);
+    expect(llm.requests.filter((q) => q.agent === "A9")).toHaveLength(1); // only the relevant, passing title
+    expect(r.matched).toHaveLength(1);
+    expect(r.matched[0]).toMatchObject({ job: { title: "Senior Product Manager" }, fit: { fit_score: 92, band: "approve" } });
+  });
+
+  it("matches lane words in titles", () => {
+    expect(relevantTitle("Head of Product", ["product"])).toBe(true);
+    expect(relevantTitle("Program Manager", ["program_mgmt"])).toBe(false);
+  });
+});

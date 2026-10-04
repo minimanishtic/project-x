@@ -1,0 +1,135 @@
+// Stage 4: roles at an approved company (SPEC 4.1, D14). ATS feed first, then careers page, then Apify.
+import { A9RoleMatcher, profileSummary, runAgent, type AgentContext, type AgentResult } from "@app/agents";
+import { band, isBorderline, prefilterRole, weightedScore } from "@app/core";
+import { detectAts, type ApifyJobs, type AtsFeeds, type AtsProvider, type CareersPage, type JobPosting } from "@app/integrations/jobs";
+import type { CallContext } from "@app/integrations/base";
+import type { CanonicalCv, CompiledFilters, FitBreakdown, Preferences } from "@app/schemas";
+
+export interface RoleSources {
+  ats: AtsFeeds;
+  careers: CareersPage;
+  apify: ApifyJobs;
+}
+
+export interface CompanyRef {
+  name: string;
+  domain: string;
+  careers_url: string | null;
+  ats_provider: AtsProvider | "other" | "unknown";
+  ats_slug: string | null;
+  markets: ("US" | "IN")[];
+}
+
+export interface FoundRoles {
+  jobs: JobPosting[];
+  via: "ats" | "careers_page" | "apify" | "none";
+  detected: { provider: AtsProvider; slug: string } | null;
+}
+
+/** Title relevance before any LLM spend: target-lane words or engine stakeholder words in the title. */
+export function relevantTitle(title: string, lanes: string[]): boolean {
+  const t = title.toLowerCase();
+  return lanes.some((l) => t.includes(l.toLowerCase().replace(/_/g, " ")));
+}
+
+export async function findRoles(src: RoleSources, company: CompanyRef, lanes: string[], ctx: CallContext): Promise<FoundRoles> {
+  let detected: FoundRoles["detected"] =
+    company.ats_slug && (company.ats_provider === "greenhouse" || company.ats_provider === "lever" || company.ats_provider === "ashby")
+      ? { provider: company.ats_provider, slug: company.ats_slug }
+      : null;
+  let pageJobs: JobPosting[] = [];
+  if (!detected && company.careers_url) {
+    try {
+      const page = await src.careers.read(company.careers_url, company.name, ctx);
+      detected = detectAts(company.careers_url, page.html);
+      pageJobs = page.jobs;
+    } catch {
+      /* careers page unreachable: fall through to Apify */
+    }
+  }
+  if (detected) {
+    const jobs = await src.ats.jobs(detected.provider, detected.slug, company.name, ctx);
+    if (jobs.some((j) => relevantTitle(j.title, lanes))) return { jobs, via: "ats", detected };
+    if (jobs.length) return { jobs, via: "ats", detected };
+  }
+  if (pageJobs.some((j) => relevantTitle(j.title, lanes))) return { jobs: pageJobs, via: "careers_page", detected };
+
+  const fallback: JobPosting[] = [];
+  const query = `"${company.name}" ${lanes[0] ?? ""}`.trim();
+  for (const country of company.markets.length ? company.markets : (["US"] as const)) {
+    const boards = country === "IN" ? (["apify_naukri", "apify_google_jobs"] as const) : (["apify_indeed", "apify_google_jobs"] as const);
+    for (const b of boards) {
+      try {
+        fallback.push(...(await src.apify.search(b, { query, country, maxItems: 20, company: company.name }, ctx)));
+      } catch {
+        /* one board failing does not stop the others */
+      }
+    }
+  }
+  // Aggregator results can belong to other companies; keep this company's postings only.
+  const mine = fallback.filter((j) => j.company.toLowerCase().includes(company.name.toLowerCase().split(" ")[0]!));
+  return { jobs: mine, via: mine.length ? "apify" : "none", detected };
+}
+
+export interface MatchedRole {
+  job: JobPosting;
+  fit: FitBreakdown;
+  dealBreakers: string[];
+  summary: string;
+}
+
+export async function matchRoles(
+  actx: AgentContext,
+  input: { jobs: JobPosting[]; cv: CanonicalCv; filters: CompiledFilters; preferences: Preferences; maxScored: number; keep: number },
+): Promise<{ matched: MatchedRole[]; rejected: { job: JobPosting; rule: string }[]; runs: AgentResult<unknown>[] }> {
+  const engine = actx.engine;
+  const runs: AgentResult<unknown>[] = [];
+  const rejected: { job: JobPosting; rule: string }[] = [];
+  const passed = input.jobs.filter((j) => {
+    const r = prefilterRole({ title: j.title, company: j.company, location: j.location, description: j.description }, input.filters, engine);
+    if (r.decision === "reject") rejected.push({ job: j, rule: r.rule });
+    return r.decision === "pass";
+  });
+  const relevant = passed.filter((j) => relevantTitle(j.title, input.filters.target_lanes));
+  const toScore = (relevant.length ? relevant : passed).slice(0, input.maxScored);
+
+  const profile = profileSummary(input.cv, input.filters);
+  const keywords = [...new Set(input.cv.roles.flatMap((r) => r.bullets.flatMap((b) => b.ats_keywords)).concat(input.cv.skills))];
+  const preferences = {
+    seniority_levels: input.filters.seniority_levels,
+    allow_c_level: input.filters.allow_c_level,
+    preferred_locations: input.preferences.locations.preferred,
+    relocation_ok: input.preferences.locations.relocation_ok,
+    excluded_onsite: input.preferences.locations.excluded_onsite,
+    remote: input.preferences.remote,
+  };
+  const weights = Object.fromEntries(engine.role_rubric.criteria.map((c) => [c.id, c.weight]));
+  const t = engine.role_rubric.thresholds;
+  const matched: MatchedRole[] = [];
+  for (const job of toScore) {
+    const roleInput = { role: { title: job.title, company: job.company, location: job.location, remote: job.remote, description: job.description }, profile, preferences, cv_keywords: keywords };
+    let r = await runAgent(A9RoleMatcher, roleInput, actx);
+    runs.push(r);
+    let score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
+    let escalated = false;
+    if (isBorderline(score, t, engine.role_rubric.escalation_band)) {
+      r = await runAgent({ ...A9RoleMatcher, tier: "mid" }, roleInput, actx);
+      runs.push(r);
+      score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
+      escalated = true;
+    }
+    matched.push({
+      job,
+      fit: {
+        criteria: r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score, weight: weights[s.criterion_id] ?? 0, judge: "llm" as const, reason: s.reason })),
+        fit_score: score,
+        escalated,
+        band: band(score, t),
+      },
+      dealBreakers: r.output.deal_breakers,
+      summary: r.output.summary,
+    });
+  }
+  matched.sort((a, b) => b.fit.fit_score - a.fit.fit_score);
+  return { matched: matched.filter((m) => m.fit.band !== "below").slice(0, input.keep), rejected, runs };
+}

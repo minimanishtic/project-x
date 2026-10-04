@@ -91,7 +91,7 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [x] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; prefilter; scoring math; escalation; shortlist of 15
 - [x] 1.8 A6 Research Analyst with citations; claims without source_url/observed_at dropped; 14-day brief cache
 - [x] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render
-- [ ] 1.10 ATS detection; Greenhouse, Lever, Ashby adapters; careers-page and Apify fallbacks; A9 Role Matcher; roles cache
+- [x] 1.10 ATS detection; Greenhouse, Lever, Ashby adapters; careers-page and Apify fallbacks; A9 Role Matcher; roles cache
 - [ ] 1.11 A10 CV Tailor + fact-lock validator + PDF/DOCX render; adversarial tests
 - [ ] 1.12 A11 Stakeholder Mapper with Apollo; collision control, next-title fallback, replacement offer
 - [ ] 1.13 A12 Outreach Writer (email + 2 follow-ups, opt-out line); A13 Critic
