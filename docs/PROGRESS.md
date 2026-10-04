@@ -122,3 +122,17 @@ Deviations from SPEC/PLAN: D56 to D67 (role rubric, release guard, unpdf, A1 sou
 Open questions: Q15 (Haiku 4.5 retirement), Q16 (lane words), Q17 (pycache in reference clone).
 Cost so far: $0 LLM, $0 vendor.
 Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit and DEV_MAX_LLM_USD set; your CV file path and a preferences JSON for `pnpm live-run`; APIFY_TOKEN and APOLLO_API_KEY (and the Apollo terms check) for the full workflow; answers to engines/product/INTERVIEW.md; ratings of the eval CSV after the live run.
+
+## Phase 2 tasks
+- [ ] 2.0 Local in-process runner (APP_ENV=local, no Trigger key) and demo A1 so the product runs end to end in a browser
+- [ ] 2.1 User-facing gate pages: onboarding (Gate 1), shortlist (Gate 2), company workspace (Gate 3), roles and CV (Gate 4), outreach queue (Gate 5)
+- [ ] 2.2 Concierge: admin QA queue; drafts hidden until admin release
+- [ ] 2.3 Copy-to-send: copy subject and body, download assignment PDF, mark as sent (sent_at, contact_touches)
+- [ ] 2.4 Collision control and suppression enforced when drafting contacts
+- [ ] 2.5 Reply capture and follow-up pre-confirmation; follow-up drafts for manual send
+- [ ] 2.6 Resend: gate-ready emails, daily digest, reminders and timeouts (SPEC 4.2), allowlist outside production
+- [ ] 2.7 Dashboard: cycle usage, pending gates, reply rate with completeness
+- [ ] 2.8 Billing live/test by env; cancel flow with reason captured to events
+- [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply
+- [ ] 2.10 Mini load test: 10 synthetic users, full cycle on fixtures, SLO results
+- [ ] 2.11 Google sign-in through Supabase Auth (NEEDS-KEY: Google OAuth client)
