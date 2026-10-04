@@ -10,3 +10,4 @@ export * from "./preferences";
 export * from "./prefilter";
 export * from "./scoring";
 export * from "./factlock";
+export * from "./collision";

@@ -93,7 +93,7 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [x] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render
 - [x] 1.10 ATS detection; Greenhouse, Lever, Ashby adapters; careers-page and Apify fallbacks; A9 Role Matcher; roles cache
 - [x] 1.11 A10 CV Tailor + fact-lock validator + PDF/DOCX render; adversarial tests
-- [ ] 1.12 A11 Stakeholder Mapper with Apollo; collision control, next-title fallback, replacement offer
+- [x] 1.12 A11 Stakeholder Mapper with Apollo; collision control, next-title fallback, replacement offer
 - [ ] 1.13 A12 Outreach Writer (email + 2 follow-ups, opt-out line); A13 Critic
 - [ ] 1.14 Campaign workflow: stages, gates, company child runs, two-level state machine
 - [ ] 1.15 Admin console: start campaign, stage outputs with sources, decide gates, edit drafts, retry, cost

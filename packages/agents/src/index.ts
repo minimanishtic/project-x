@@ -11,3 +11,4 @@ export * from "./a7-problem-finder";
 export * from "./a8-assignment-writer";
 export * from "./a9-role-matcher";
 export * from "./a10-cv-tailor";
+export * from "./a11-stakeholder-mapper";

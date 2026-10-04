@@ -169,3 +169,56 @@ export function dbRunCounter(db: Db) {
     },
   };
 }
+
+export const CONTACT_CACHE_DAYS = 90; // SPEC 13
+
+/** Contacts are a global cache keyed by the Apollo id (source_ref). Emails never leave the server before Gate 5. */
+export async function upsertContact(
+  db: Db,
+  companyId: string,
+  c: { apollo_id: string; name: string; title: string; email: string | null; email_status: string },
+): Promise<string> {
+  const { data: existing } = await db.from("contacts").select("id").eq("source", "apollo").eq("source_ref", c.apollo_id).maybeSingle();
+  const row = {
+    company_id: companyId,
+    name: c.name,
+    title: c.title,
+    email: c.email,
+    email_status: c.email_status as "verified" | "unverified" | "unavailable",
+    source: "apollo",
+    source_ref: c.apollo_id,
+    enriched_at: new Date().toISOString(),
+  };
+  if (existing) {
+    const { error } = await db.from("contacts").update(row).eq("id", existing.id);
+    check(error, "update contact");
+    return existing.id;
+  }
+  const { data, error } = await db.from("contacts").insert(row).select("id").single();
+  check(error, "insert contact");
+  return data!.id;
+}
+
+export async function touchesForApolloId(db: Db, apolloId: string, now: Date): Promise<{ lastTouchedAt: string | null; usersThisWeek: number }> {
+  const { data: c } = await db.from("contacts").select("id").eq("source", "apollo").eq("source_ref", apolloId).maybeSingle();
+  if (!c) return { lastTouchedAt: null, usersThisWeek: 0 };
+  const { data, error } = await db.from("contact_touches").select("user_id, touched_at").eq("contact_id", c.id).order("touched_at", { ascending: false });
+  check(error, "read touches");
+  const weekAgo = now.getTime() - 7 * 86_400_000;
+  return {
+    lastTouchedAt: data?.[0]?.touched_at ?? null,
+    usersThisWeek: new Set((data ?? []).filter((t) => Date.parse(t.touched_at) >= weekAgo).map((t) => t.user_id)).size,
+  };
+}
+
+export async function isSuppressed(db: Db, email: string): Promise<boolean> {
+  const { data, error } = await db.from("suppression_list").select("id").eq("email", email.toLowerCase()).maybeSingle();
+  check(error, "read suppression list");
+  return !!data;
+}
+
+/** Recorded when a message is sent or marked sent (collision control counts real outreach). */
+export async function recordTouch(db: Db, contactId: string, userId: string, companyId: string): Promise<void> {
+  const { error } = await db.from("contact_touches").insert({ contact_id: contactId, user_id: userId, company_id: companyId });
+  check(error, "record touch");
+}
