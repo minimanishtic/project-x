@@ -10,11 +10,17 @@ These rules are always in force. Details live in `docs/`. Keep this file short.
 - `docs/QUESTIONS.md`: open questions for Manish (create it if missing).
 - If code and docs disagree, stop that task, log it in QUESTIONS.md, and move to another task. Never silently pick.
 
-## Working loop
-1. Work only on the current phase in BUILD_PLAN.md. Never start the next phase without Manish's explicit approval in chat.
-2. At phase start, turn the phase's task list into your task list.
-3. For each task: implement, write tests, run `pnpm verify` (from Phase 0 onward), commit (small, conventional message).
-4. At phase end: run the phase exit checks, write the phase report in PROGRESS.md (template below), tag `phase-<id>-done`, then STOP and wait.
+## Working loop (AUTOPILOT, approved by Manish 2026-10-04; replaces the per-phase STOP)
+1. Run Phases 0, 1, 2, 3, 4, 5 in order without waiting for Manish. All work on branch `build/v1`; small conventional commits; push once at the very end.
+2. At phase start, turn the phase's task list into the task list in PROGRESS.md. Tick each task in PROGRESS.md as soon as it is done, so a new session resumes from the first unticked task.
+3. For each task: implement, write tests, run `pnpm verify`, commit.
+4. At phase end: run the exit checks. Pass: write the phase report in PROGRESS.md (template below), tag `phase-<id>-done`, continue. Fail: fix and re-run up to 3 times, then log the blocker in PROGRESS.md, continue with every task that does not depend on it, and return to it later.
+5. Missing key or account: build against fixtures or mocks, mark the code `// NEEDS-KEY: <VAR>`, add it to "Needs from Manish", keep going. Never stop for a missing key.
+6. Engine content: seed DRAFT content from the Gods-i founder learnings (docs/GODS_I_AUDIT.md section 7), run evals, write the eval report. Do not wait for ratings.
+7. `DEV_MAX_LLM_USD` is the total LLM budget for the whole build. If reached, finish everything that runs on fixtures, then stop.
+8. Hard stops only. Stop and ask before: anything touching production (deploys, migrations, live data); Stripe live mode or any real charge; any email to an address outside `EMAIL_ALLOWLIST`; deleting data or files outside this repo; a security problem (exposed secret, cross-user data access); a SPEC contradiction that would change the data model or the money flow.
+9. Final report (when Phase 5 is done or the budget runs out), in PROGRESS.md: (a) what works end to end with commands, (b) what is stubbed and which key or decision unlocks it, (c) every "auto" decision, (d) eval results and sample outputs to rate, (e) manual steps left (Google verification, legal copy, Apollo terms, live Stripe).
+10. Decisions made without Manish are logged in DECISIONS.md with status "auto".
 
 ## Zero-assumption rules
 - Before calling any vendor API or SDK (Trigger.dev, Anthropic, Supabase, Apollo, Gmail, Stripe, Resend, Apify, Langfuse, Sentry), read its current official docs. Never write API calls from memory. Put the doc URL in a comment above any non-obvious call.

@@ -2,13 +2,14 @@
 
 Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order of work.
 
-## How this plan runs
+## How this plan runs (AUTOPILOT since 2026-10-04)
 
-- Seven phases: **A, 0, 1, 2, 3, 4, 5**, then an ongoing loop (6).
-- Within a phase, work autonomously through the task list. Do not stop for routine choices; log them in DECISIONS.md.
-- At the end of every phase: run the exit checks, write the phase report in PROGRESS.md, push branch `phase-<id>`, open a PR to `main` if `gh` is available, then **STOP**. Manish merging the PR (or saying "approved" in chat) is the approval to start the next phase.
-- If blocked by a missing key, account or decision: finish every task that does not depend on it, list the blocker under "Needs from Manish", and stop at the phase end as usual.
-- Stop early only for: a destructive or irreversible action, a security problem, or a contradiction between SPEC and reality that changes the design.
+- Seven phases: **A, 0, 1, 2, 3, 4, 5**, then an ongoing loop (6). Phase A ran with a human stop and committed locally to `main` (the only exception).
+- From Phase 0 on, phases run back to back without waiting for Manish, on one branch `build/v1`, pushed once at the very end. The autopilot rules in CLAUDE.md "Working loop" are authoritative.
+- At the end of every phase: run the exit checks. If they pass, write the phase report in PROGRESS.md, tag `phase-<id>-done`, continue. If they fail, fix and re-run up to 3 times, then log the blocker, continue with tasks that do not depend on it, and return later.
+- Missing key, account or decision: build on fixtures or mocks, mark `// NEEDS-KEY: <VAR>` or `// DECISION-NEEDED: <q>`, list it under "Needs from Manish", keep going.
+- Hard stops only: production, Stripe live mode or real charges, email outside `EMAIL_ALLOWLIST`, deleting data or files outside the repo, a security problem, a SPEC contradiction that changes the data model or money flow.
+- Where a phase's "STOP" line below conflicts with these rules, these rules win.
 
 ## Definition of done (every task)
 1. Code follows CLAUDE.md invariants.
@@ -20,7 +21,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 ## Branches and commits
 - `main` is protected by convention: Claude Code never commits to it directly after Phase A.
-- One branch per phase: `phase-0`, `phase-1`, ... Small commits. Tag `phase-<id>-done` on the last commit.
+- Autopilot: one branch `build/v1` for Phases 0 to 5. Small commits. Tag `phase-<id>-done` on the last commit of each phase. Push once at the end.
 
 ---
 
