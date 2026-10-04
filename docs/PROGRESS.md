@@ -99,3 +99,26 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [x] 1.15 Admin console: start campaign, stage outputs with sources, decide gates, edit drafts, retry, cost
 - [x] 1.16 Eval runner, 10 synthetic DRAFT profiles, automated checks, report, CSV, calibration mode
 - [ ] 1.17 Record fixtures from one live run. BLOCKED (NEEDS-KEY: ANTHROPIC_API_KEY; APIFY_TOKEN and APOLLO_API_KEY for the full workflow run). Tooling done: `pnpm live-run`
+
+## Phase 1 report: 2026-10-05
+Status: complete for everything that runs without keys; the live-run exit checks are blocked on keys (task 1.17).
+Built:
+- Engine format and registry (`packages/schemas/src/engine.ts`, `packages/engines`), Product engine 0.1.0 DRAFT seeded from Gods-i with source notes (`engines/product/engine.yaml`, templates, INTERVIEW.md, CHANGELOG), BD skeleton (`engines/bd`).
+- Agent framework with code checks, one retry, critic hook, input budgets, prompt versions (`packages/agents/src/framework.ts`); budget guards (`packages/core/src/caps.ts`, `packages/integrations/src/budget.ts`).
+- Agents A1 to A13 (`packages/agents/src/a*.ts`); deterministic prefilter ported from Gods-i (`packages/core/src/prefilter.ts`); scoring math, escalation, calibration (`packages/core/src/scoring.ts`); fact-lock (`packages/core/src/factlock.ts`); collision control (`packages/core/src/collision.ts`).
+- CV ingest (unpdf, mammoth) and rendering: assignment PDF, CV PDF + DOCX (`packages/docs`).
+- Job sources: Greenhouse, Lever, Ashby feeds, careers page, Apify fallback without LinkedIn (`packages/integrations/src/jobs`); Apollo (`packages/integrations/src/apollo`).
+- Workflow: `campaign` and `company-pipeline` Trigger.dev tasks over all five gates with payment wait, concierge hold, no-contact replacement (`trigger/src/workflow.ts`, `trigger/src/tasks/campaign.ts`); campaign start API (`apps/web/app/api/campaigns`).
+- Admin console (`apps/web/app/admin`): start cycles, stage outputs with sources, decide gates on behalf, edit and release drafts, retry, cost per campaign.
+- Evals (`evals/src`, `pnpm evals`), 10 synthetic DRAFT profiles; live-run tooling (`pnpm live-run`).
+Exit checks:
+- One live headless run on Manish's profile: NOT VERIFIED (NEEDS-KEY: ANTHROPIC_API_KEY; full workflow also APIFY_TOKEN, APOLLO_API_KEY). Substitute evidence: `trigger/test/workflow.int.test.ts` runs a full cycle on the real local DB with the offline demo model through Gates 1 to 5 (`Tests 3 passed (3)`): 15-company shortlist, 2 approved companies to `tracking`, cited briefs, 3 problems each, assignment PDFs, tailored CVs with fact maps, contacts, emails with follow-ups and opt-out line, agent_runs for A3 to A13.
+- Every research claim has source_url and observed_at: demo eval `brief claims cited 20/20`, `signals all sourced 10/10`; code drops unsourced claims (`packages/agents/test/a6.test.ts`).
+- Fact-lock adversarial tests: `packages/core/test/factlock.test.ts` `Tests 9 passed (9)` (invented metric, invented employer, changed dates, inflated title, merged/cross-role bullets, new achievements, invented skills all fail); the eval runner test shows an inflated metric stops the run for human review.
+- Measured cost vs the $30 budget: NOT VERIFIED (no live calls; LLM spend $0). Estimate from SPEC 11.4 stands until the live run.
+- Eval report generated: `pnpm evals --function product --mode demo` printed `eval product (demo): 190/190 checks passed, 70 items to rate, 0 pipeline errors`. Demo outputs are not rateable for quality.
+- `pnpm verify`: unit `Tests 149 passed (149)`, DB/integration `Tests 91 passed (91)`.
+Deviations from SPEC/PLAN: D56 to D67 (role rubric, release guard, unpdf, A1 source verification, job sources, Apify cost estimate, fact-lock rules, Apollo flow, workflow shape, demo model, eval runner, recordings git-ignored).
+Open questions: Q15 (Haiku 4.5 retirement), Q16 (lane words), Q17 (pycache in reference clone).
+Cost so far: $0 LLM, $0 vendor.
+Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit and DEV_MAX_LLM_USD set; your CV file path and a preferences JSON for `pnpm live-run`; APIFY_TOKEN and APOLLO_API_KEY (and the Apollo terms check) for the full workflow; answers to engines/product/INTERVIEW.md; ratings of the eval CSV after the live run.
