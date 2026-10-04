@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
-import { triggerCompleteToken } from "@app/integrations/trigger";
 import { getUser } from "@/lib/auth";
 import { decideGate } from "@/lib/gates";
+import { runner } from "@/lib/runner";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gateId: string }> }) {
   const user = await getUser();
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const env = serverEnv();
   const res = await decideGate(
-    { db: createServiceClient(env), completeToken: triggerCompleteToken(env.TRIGGER_SECRET_KEY) },
+    { db: createServiceClient(env), completeToken: runner.completeToken() },
     user.id,
     gateId,
     body,

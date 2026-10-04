@@ -95,7 +95,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id = any($1)`, [users]);
-  await pgc.query(`delete from companies where domain like '%.example'`);
+  await pgc.query(`delete from companies c where domain like '%.example' and not exists (select 1 from user_companies uc where uc.company_id = c.id)`);
   await pgc.end();
 });
 

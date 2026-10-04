@@ -2,9 +2,9 @@
 import { NextResponse } from "next/server";
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
-import { triggerCampaignRun } from "@app/integrations/trigger";
 import { getUser } from "@/lib/auth";
 import { hasActiveSubscription } from "@/lib/billing";
+import { runner } from "@/lib/runner";
 
 export async function POST() {
   const user = await getUser();
@@ -19,7 +19,7 @@ export async function POST() {
   if (!(await hasActiveSubscription(db, user.id))) return NextResponse.json({ error: "Start your subscription first." }, { status: 402 });
   const { data: c, error } = await db.from("campaigns").insert({ user_id: user.id, state: "draft", budget_usd: env.CAMPAIGN_BUDGET_USD }).select("id").single();
   if (error || !c) return NextResponse.json({ error: "Could not create the cycle." }, { status: 500 });
-  const runId = await triggerCampaignRun(env.TRIGGER_SECRET_KEY, c.id, user.id);
+  const runId = await runner.startCampaign(c.id, user.id);
   await db.from("campaigns").update({ run_id: runId }).eq("id", c.id);
   return NextResponse.json({ campaignId: c.id, runId }, { status: 201 });
 }

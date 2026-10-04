@@ -2,8 +2,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
-import { triggerCompleteToken } from "@app/integrations/trigger";
 import { handleStripeEvent } from "@/lib/billing";
+import { runner } from "@/lib/runner";
 import { stripeAdapter } from "@/lib/stripe-server";
 
 export async function POST(request: NextRequest) {
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
       {
         db: createServiceClient(serverEnv()),
         retrieveSubscription: (id) => stripe.retrieveSubscription(id),
-        completeToken: serverEnv().TRIGGER_SECRET_KEY ? triggerCompleteToken(serverEnv().TRIGGER_SECRET_KEY) : undefined,
+        completeToken: runner.completeToken(),
       },
       event,
     );

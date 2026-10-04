@@ -23,14 +23,14 @@ export function llmFor(env: ServerEnv, db: Db, rt: ConstructorParameters<typeof 
   return new ClaudeAdapter(rt, env.ANTHROPIC_API_KEY, budget); // NEEDS-KEY: ANTHROPIC_API_KEY for live calls
 }
 
-export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeline"]): WorkflowDeps {
+export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeline"], tokens: WorkflowDeps["tokens"] = triggerTokens): WorkflowDeps {
   const env = serverEnv();
   const db = createServiceClient(env);
   const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) };
   return {
     db,
     llm: llmFor(env, db, rt),
-    tokens: triggerTokens,
+    tokens,
     notify: { gateReady: async () => {} }, // Resend gate emails arrive in Phase 2 (task 2.6)
     sources: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
     apollo: new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),

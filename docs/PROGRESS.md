@@ -124,7 +124,7 @@ Cost so far: $0 LLM, $0 vendor.
 Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit and DEV_MAX_LLM_USD set; your CV file path and a preferences JSON for `pnpm live-run`; APIFY_TOKEN and APOLLO_API_KEY (and the Apollo terms check) for the full workflow; answers to engines/product/INTERVIEW.md; ratings of the eval CSV after the live run.
 
 ## Phase 2 tasks
-- [ ] 2.0 Local in-process runner (APP_ENV=local, no Trigger key) and demo A1 so the product runs end to end in a browser
+- [x] 2.0 Local in-process runner (APP_ENV=local, no Trigger key) and demo A1 so the product runs end to end in a browser
 - [ ] 2.1 User-facing gate pages: onboarding (Gate 1), shortlist (Gate 2), company workspace (Gate 3), roles and CV (Gate 4), outreach queue (Gate 5)
 - [ ] 2.2 Concierge: admin QA queue; drafts hidden until admin release
 - [ ] 2.3 Copy-to-send: copy subject and body, download assignment PDF, mark as sent (sent_at, contact_touches)

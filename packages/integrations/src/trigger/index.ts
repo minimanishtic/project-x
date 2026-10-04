@@ -36,3 +36,10 @@ export async function triggerCompanyPipeline(secretKey: string | undefined, user
   const h = await tasks.trigger("company-pipeline", { userCompanyId }, { concurrencyKey: userId, idempotencyKey });
   return h.id;
 }
+
+export async function triggerParseCv(secretKey: string | undefined, userId: string, path: string): Promise<string> {
+  ensureConfigured(secretKey);
+  const { tasks } = await import("@trigger.dev/sdk");
+  const h = await tasks.trigger("parse-cv", { userId, path }, { idempotencyKey: `parse-cv:${userId}:${path}` });
+  return h.id;
+}

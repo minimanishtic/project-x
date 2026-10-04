@@ -16,5 +16,9 @@
   },
   "devDependencies": {
     "trigger.dev": "4.7.2"
+  },
+  "exports": {
+    "./local": "./src/local-runner.ts",
+    "./workflow": "./src/workflow.ts"
   }
 }
