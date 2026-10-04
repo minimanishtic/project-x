@@ -6,3 +6,4 @@ export * from "./redaction";
 export * from "./sentry-options";
 export * from "./caps";
 export * from "./facts";
+export * from "./preferences";
