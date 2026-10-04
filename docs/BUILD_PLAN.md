@@ -72,17 +72,19 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **Goal:** a deployable skeleton where a user can sign up and pay in test mode, data is isolated per user, and a workflow can pause at a gate and resume.
 
-**Inputs from Manish (see SETUP_CHECKLIST.md):** GitHub remote; Supabase staging project keys; Docker running for local Supabase; Trigger.dev project and keys; Stripe test keys and a $99/month test price; Sentry DSN; Langfuse keys; optional n8n webhook URL.
+**Inputs from Manish (see SETUP_CHECKLIST.md):** GitHub remote; Supabase staging project keys; Docker running for local Supabase; Trigger.dev project and keys; Anthropic API key with a Console spend limit (moved from Phase 1, D3b/Q3); Stripe test keys and a $99/month test price; Sentry DSN; Langfuse keys; optional n8n webhook URL. Under autopilot, missing keys are replaced by fixtures and marked `// NEEDS-KEY`.
+
+**Start of phase:** Phase A committed locally to `main`. Under autopilot the GitHub remote is added and `build/v1` is pushed once at the end of the build (D32).
 
 **Tasks**
-- [ ] 0.1 Monorepo per SPEC 5.3: pnpm workspaces, TypeScript strict, ESLint, Prettier, Vitest. Scripts: `dev`, `build`, `typecheck`, `lint`, `test`, `test:rls`, `evals`, `verify` (typecheck + lint + test + test:rls).
+- [ ] 0.1 Monorepo per SPEC 5.3: pnpm workspaces, TypeScript strict, Node 24 LTS pinned in `.nvmrc` and `engines`, `PRODUCT_NAME` config value, ESLint, Prettier, Vitest. Scripts: `dev`, `build`, `typecheck`, `lint`, `test`, `test:rls`, `evals`, `verify` (typecheck + lint + test + test:rls).
 - [ ] 0.2 GitHub Actions: run `pnpm verify` on every PR (RLS tests against Supabase local in CI if feasible; otherwise against a staging branch DB; log the choice in DECISIONS.md).
 - [ ] 0.3 `packages/core/env.ts`: zod-validated env for web and workers; fail fast on missing vars. Complete `.env.example`.
 - [ ] 0.4 Supabase: `supabase init`; migrations for every table in SPEC 7 with constraints and indexes; RLS policies; storage buckets; dev-only seed script. Generate DB types into `packages/schemas`.
 - [ ] 0.5 RLS tests in `supabase/tests`: user B gets zero rows from every per-user table owned by user A; anon gets nothing; global cache tables return nothing to clients.
-- [ ] 0.6 Auth: Google sign-in and email magic link; profile row created on first sign-in; `role` column with admin check helper (server side).
+- [ ] 0.6 Auth: email magic link only (Google sign-in moves to task 2.11, D22); profile row created on first sign-in; `role` column with admin check helper (server side).
 - [ ] 0.7 Integration adapter base in `packages/integrations/base`: retries with exponential backoff and jitter, error classification (retryable, terminal), rate limiter, fixture mode (`FIXTURE_MODE=record|replay|off`), cost logging to usage_ledger.
-- [ ] 0.8 Claude adapter: one structured-output call using a zod-generated schema, Langfuse trace, cost computed from the model price table in config. Read the current Anthropic docs first.
+- [ ] 0.8 Claude adapter: one structured-output call using a zod-generated schema, Langfuse trace, cost computed from the model price table in config. Read the current Anthropic docs first, including the models and pricing pages; fill `config/models.ts` (Small = Haiku 4.5, Mid = latest Sonnet, Top = latest Opus; no Fable) with doc URL and access date (D19). Tested live when `ANTHROPIC_API_KEY` is set, plus a recorded fixture.
 - [ ] 0.9 Sentry in web and workers.
 - [ ] 0.10 Trigger.dev: project config, queues from SPEC 12.4 defined, `gate()` helper per SPEC 12.3 (read current v4 docs first), a test workflow that pauses at a gate, and `POST /api/gates/:gateId/decision` that completes the token.
 - [ ] 0.11 Stripe test mode: Checkout session for the $99 price, Customer Portal link, webhook handler with signature check and processed_events dedupe, subscriptions table sync, access gate (no active subscription means no campaign start).
@@ -109,21 +111,21 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **Tasks**
 - [ ] 1.1 Engine package format: zod schema for engine.yaml (SPEC 10.2), loader with validation (weights sum to 1.0), version registry in `engine_versions`, campaign pinning.
-- [ ] 1.2 `engines/product`: engine.yaml (status: draft), templates, `INTERVIEW.md` (SPEC 10.4), CHANGELOG. Seed DRAFT content from the founder learnings found in Phase A, each marked with its Gods-i source path. Same skeleton for `engines/bd` (content left as DRAFT).
+- [ ] 1.2 `engines/product`: engine.yaml (status: draft), templates, `INTERVIEW.md` (SPEC 10.4), CHANGELOG. Seed DRAFT content from the founder learnings found in Phase A, each marked with its Gods-i source path. Same skeleton for `engines/bd` (content left as DRAFT). Seed list: docs/GODS_I_AUDIT.md section 7 (engine-level rows only; personal rows become example user preferences in eval fixtures, never engine content). INTERVIEW.md adds outreach tone and banned phrases (none exist in Gods-i).
 - [ ] 1.3 Agent framework in `packages/agents`: contract (SPEC 9.1), budget enforcement, prompt versioning, structured outputs via the Claude adapter, critic hook.
 - [ ] 1.4 Cost control: usage_ledger writes on every vendor call; per-campaign budget check before each LLM step (pause at 100%, stop at 150%); `DEV_MAX_LLM_USD` guard for dev and staging runs.
-- [ ] 1.5 CV ingest + A1 Profile Parser: PDF and DOCX text extraction, canonical CV JSON with stable bullet ids and extracted facts.
+- [ ] 1.5 CV ingest + A1 Profile Parser: PDF and DOCX text extraction (choose the PDF library and log it in DECISIONS: text-layer only, scanned PDFs rejected with a clear message), canonical CV JSON per SPEC 7 (stable bullet ids, category, metrics, evidence, ats_keywords, weight) and extracted facts.
 - [ ] 1.6 A2 Preference Compiler.
-- [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; scoring math in `packages/core` (code applies weights); shortlist of top 15 after hard filters; global companies and company_signals cache.
+- [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; deterministic prefilter (SPEC 9.2a, ported Gods-i rules); scoring math in `packages/core` (code applies weights); borderline escalation; calibrated thresholds; shortlist of top 15 after hard filters; geography from target markets; global companies and company_signals cache.
 - [ ] 1.8 A6 Research Analyst with citations; brief cached 14 days; claims without source_url and observed_at dropped.
 - [ ] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render.
-- [ ] 1.10 A9 Role Matcher with Apify job actors (reuse actor configs from Gods-i where the audit approved); roles cache.
+- [ ] 1.10 ATS detection from careers page; Greenhouse, Lever, Ashby adapters (keyless public endpoints, read each vendor's docs first); careers-page fallback; Apify fallback (Indeed, Google Jobs, Naukri; primary/backup, canary, daily caps; no LinkedIn actors); A9 Role Matcher with prefilter + escalation; roles cache with dedup hash (ported gods-i:tasks/hashing.py).
 - [ ] 1.11 A10 CV Tailor + fact-lock validator in `packages/core` + PDF and DOCX render. Adversarial tests: invented metric, invented employer, changed dates, inflated title must all fail.
-- [ ] 1.12 A11 Stakeholder Mapper with Apollo (read current Apollo docs; verified emails only); contacts cache 90 days.
+- [ ] 1.12 A11 Stakeholder Mapper with Apollo (read current Apollo docs; verified emails only); 2 to 3 contacts per company, cap 45 per cycle; collision control with next-title fallback, `no_contact_available` status and replacement-company offer (D20); contacts cache 90 days.
 - [ ] 1.13 A12 Outreach Writer (email + 2 follow-ups, opt-out line); A13 Critic on every draft.
-- [ ] 1.14 Campaign workflow: all stages and gates wired per SPEC 12; company pipeline child runs with user_id concurrency key; state machine persisted on campaigns.
+- [ ] 1.14 Campaign workflow: all stages and gates wired per SPEC 12; company pipeline child runs with user_id concurrency key; two-level state machine (campaigns.state and user_companies.status, D16); Gates 3 to 5 per user_company.
 - [ ] 1.15 Admin console: start a campaign for any user, view each stage's output with sources, decide gates on the user's behalf, edit drafts (override), retry failed steps, see cost per campaign.
-- [ ] 1.16 Eval runner: `pnpm evals --function product` over `engines/product/evals/v1` (create 10 synthetic profiles marked DRAFT for Manish to replace or approve); automated checks (hard filters respected, citations present, fact-lock passes, word limits); a markdown report with outputs laid out for blind rating; a CSV for practitioner scores.
+- [ ] 1.16 Eval runner: `pnpm evals --function product` over `engines/product/evals/v1` (create 10 synthetic profiles marked DRAFT for Manish to replace or approve); automated checks (hard filters respected, citations present, fact-lock passes, word limits); a markdown report with outputs laid out for blind rating; a CSV for practitioner scores. Include a calibration mode (A/B two prompt or engine versions over cached inputs, idea from gods-i:scripts/calibration_filter_run.py).
 - [ ] 1.17 Record fixtures from one live run so CI and later phases replay without spend.
 
 **Exit checks**
@@ -154,6 +156,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] 2.8 Billing: live/test switch by env; cancel flow with reason captured to events.
 - [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply.
 - [ ] 2.10 Mini load test: 10 synthetic users through a full cycle with fixtures; record SLO results.
+- [ ] 2.11 Google sign-in through Supabase Auth (needs `Google OAuth client for Supabase Auth`, D22). Under autopilot: built and marked NEEDS-KEY until the client exists.
 
 **Exit checks**
 - e2e passes on staging.
@@ -178,6 +181,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] 3.7 Settings: preferences, billing portal, data export, account deletion (completes within 7 days).
 - [ ] 3.8 Empty, loading, error and retrying states everywhere; mobile QA on gates.
 - [ ] 3.9 Events instrumentation for every metric in SPEC 18.
+- [ ] 3.10 Application status per role in /app/pipeline (applied, interviewing, offer, not pursuing, rejected) (D29).
 
 **Exit checks**
 - e2e: full self-serve cycle with concierge flag off.
@@ -247,9 +251,9 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 | Phase | Needed |
 |---|---|
 | A | Gods-i repo URL, latest code pushed |
-| 0 | GitHub remote, Supabase staging, Docker, Trigger.dev, Stripe test + price, Sentry, Langfuse, n8n URL (optional) |
-| 1 | Anthropic key + spend limit, Apify token, Apollo key + terms check, his CV, INTERVIEW.md answers |
-| 2 | Name + domain (D7), final legal copy, Resend + DNS, Stripe live keys |
+| 0 | GitHub remote, Supabase staging, Docker, Trigger.dev, Anthropic key + spend limit, Stripe test + price, Sentry, Langfuse, n8n URL (optional) |
+| 1 | Apify token, Apollo key + terms check, his CV, INTERVIEW.md answers |
+| 2 | Name + domain (D7), final legal copy, Resend + DNS, Google OAuth client for Supabase Auth, Stripe live keys |
 | 3 | Feedback on UX from first users |
 | 4 | Google OAuth client (`gmail.send`), verification status, test mailboxes |
 | 5 | Approval for live-call spend in load test, BD engine input |

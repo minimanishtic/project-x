@@ -1,7 +1,7 @@
 # SPEC: Targeted Job Search Agent V1
 
-Version 0.3 (markdown build copy of the PDF spec v0.2, 25 Sep 2026). Owner: Manish Dwivedi, Minimanishtic Labs.
-Working product name: not decided (D7). Use the package scope `@app/*` and the word "product" in code until named.
+Version 0.4 (2026-10-04: Phase A audit edits applied, see DECISIONS D13 onward). Owner: Manish Dwivedi, Minimanishtic Labs.
+Working product name: "Project X", held in one config value (`PRODUCT_NAME` in `packages/core/src/config.ts`). Brand name and domain pending (D7). Use the package scope `@app/*` and the word "product" everywhere else. Deploy targets until D7: localhost and the Vercel staging URL, no custom domain.
 
 Evidence tags used below: `[R#]` primary source, `[3P-#]` third-party source, `[unverified]`, `[inference]`, `[target]`, `[DEFAULT]` (recommended option, approved for build, revisable). Full sources in section 20. Anything tagged `[unverified]` must be checked against current docs before code depends on it.
 
@@ -46,9 +46,11 @@ For each user, every billing cycle:
 
 ## 3. Scope
 
+**Markets (D13):** candidates targeting jobs in the US and India. UK and EU users are waitlisted until a GDPR legal review. Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
+
 **In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; one-page assignments; open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
 
-**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; LinkedIn profile scraping; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
+**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; any LinkedIn data source, including job listings (D15); UK and EU users; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
 
 ---
 
@@ -58,15 +60,17 @@ For each user, every billing cycle:
 
 | # | Stage | Automated | Human |
 |---|---|---|---|
-| 0 | Onboarding | Parse CV (PDF/DOCX) into a structured profile | **Gate 1:** confirm profile, function, preferences (geography, seniority, company stage, industries in/out, remote, salary floor) |
+| 0 | Onboarding | Parse CV (PDF/DOCX) into a structured profile (free, no subscription needed) | **Gate 1:** confirm profile, function, preferences (target markets, geography, seniority, company stage, industries in/out, remote, salary floor). Then **pay**: an active subscription is required before shortlisting starts (D18) |
 | 1 | Company selection | Engine shortlists 15 companies with fit score breakdown, top 3 signals, one-line "why you" | **Gate 2:** approve or reject each; rejection reasons update preferences |
 | 2 | Research | Cited brief; 3 problem statements mapped to the user's past wins | none |
 | 3 | Assignment | One-page proof of work on the chosen problem | **Gate 3:** pick problem, edit, approve |
-| 4 | Roles | Match open roles at approved companies | none |
+| 4 | Roles | Match open roles at approved companies from public ATS feeds first, then careers page, then Apify fallback (D14) | none |
 | 5 | CV | Tailored CV per selected role | **Gate 4:** select roles, approve CV; user applies on the ATS manually |
-| 6 | Stakeholders | 2 to 4 contacts per company, verified emails only | removable at Gate 5 |
+| 6 | Stakeholders | 2 to 3 contacts per company (hard cap 45 per cycle), verified emails only. If none is available after collision control, the company is marked `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20) | removable at Gate 5; accept or decline replacement |
 | 7 | Outreach | Email plus 2 follow-ups per contact, assignment attached | **Gate 5:** approve, edit or skip each email |
-| 8 | Send and track | Spaced sends from the user's Gmail; reply capture; follow-ups only after "no reply yet" confirmation | preference updates anytime |
+| 8 | Send and track | Spaced sends from the user's Gmail; reply capture; follow-ups only after "no reply yet" confirmation; application status per role (applied, interviewing, offer, not_pursuing, rejected) (D29) | preference updates anytime; update application status |
+
+Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_company` each (D16).
 
 ### 4.2 Gate timing [DEFAULT]
 
@@ -142,25 +146,25 @@ Pin exact versions at install. Verify current docs before use.
 
 | Layer | Choice | Notes |
 |---|---|---|
-| Language | TypeScript strict, Node LTS | D5 confirmed or changed by Phase A audit |
+| Language | TypeScript strict, Node 24 LTS (pinned in `.nvmrc` and `engines`) | D5 confirmed TypeScript after Phase A audit |
 | Package manager | pnpm workspaces | |
 | Web | Next.js App Router, React | Server components for reads; server actions for writes |
 | UI | Tailwind CSS + shadcn/ui (D9) | Components copied into repo |
 | Forms | react-hook-form + zod | Shared schemas |
 | Rich edit | Tiptap | Edits saved as diffs |
-| Auth | Supabase Auth: Google sign-in + email magic link | |
+| Auth | Supabase Auth: email magic link (Phase 0); Google sign-in added in Phase 2 once the domain exists (D22) | |
 | DB | Supabase Postgres with RLS; Supabase CLI for migrations | |
 | Files | Supabase Storage, private buckets, signed URLs | |
 | Secrets (user tokens) | Supabase Vault [3P-4] | |
 | Workflows | Trigger.dev v4 (D2): tasks, queues, concurrency keys, idempotency keys, waitpoint tokens [R6][R7][3P-2] | |
 | LLM | Anthropic TypeScript SDK; structured outputs [R5]; prompt caching; Batch API [R3] | |
-| Web research | Claude web search tool + Apify actors | |
-| Jobs data | Apify job-board actors (existing credits) | Listings only |
+| Web research | Claude web search tool + web fetch of company pages; Apify page fetch as fallback | |
+| Jobs data | Public ATS job board feeds first: Greenhouse, Lever, Ashby (keyless public endpoints, per approved company). Fallback: careers page via web fetch, then Apify job actors (Indeed, Google Jobs, Naukri for India) (D14) | Listings only; no LinkedIn actors (D15) |
 | Enrichment | Apollo REST API [R12][R13] | |
 | Outreach email | Gmail API, scope `gmail.send` only (D3) [R2] | |
 | Notifications | Resend (D11) | |
 | Billing | Stripe Checkout, Customer Portal, webhooks | |
-| Documents | react-pdf (PDF), docx (Word) (D8); pdf text extraction lib; mammoth (DOCX to text) | |
+| Documents | react-pdf (PDF), docx (Word) (D8); PDF text extraction library chosen in Phase 1 and logged in DECISIONS (text-layer PDFs only, scanned PDFs rejected with a clear message) (D21b); mammoth (DOCX to text) | |
 | Observability | Langfuse (LLM traces, cost per user), Sentry (errors) | |
 | Ops alerts | n8n webhook to Slack | Off the critical path |
 | Tests | Vitest, Playwright, pgTAP or SQL tests via Supabase CLI | |
@@ -176,20 +180,21 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 
 | Table | Key columns | Scope |
 |---|---|---|
-| profiles | user_id (fk auth.users), function, cv_json, seniority, preferences_json, compiled_filters_json, style_notes, concierge bool, role ('user'\|'admin') | Per user |
+| profiles | user_id (fk auth.users), function, cv_json, seniority, target_markets text[] (e.g. {'US','IN'}), preferences_json, compiled_filters_json, style_notes, concierge bool, role ('user'\|'admin') | Per user |
 | subscriptions | user_id, stripe_customer_id, stripe_subscription_id, status, current_period_end | Per user |
 | mailboxes | user_id, email, vault_secret_id, status ('connected'\|'revoked'), daily_send_cap default 10 | Per user |
 | engine_versions | function, semver, config_json, eval_score, released_at | Global |
-| campaigns | user_id, engine_version_id, cycle_start, cycle_end, state, caps_json, counters_json, budget_usd | Per user |
-| gates | campaign_id, user_company_id null, kind ('g1'..'g5'), token_id, status ('waiting'\|'decided'\|'timed_out'), decision_json, decided_at | Per user |
-| companies | domain unique, name, stage, size, hq, brief_json, brief_refreshed_at | Global cache |
+| campaigns | user_id, engine_version_id, cycle_start, cycle_end, state ('draft'\|'onboarding'\|'shortlisting'\|'await_g2'\|'active'\|'paused'\|'closed'), paused_reason, caps_json, counters_json (includes `replacements_offered`, `replacements_used`), budget_usd | Per user |
+| gates | campaign_id, user_company_id (null for g1, g2; required for g3, g4, g5, enforced by a check constraint), kind ('g1'..'g5'), token_id, status ('waiting'\|'decided'\|'timed_out'), decision_json, decided_at | Per user |
+| companies | domain unique, name, stage, size, hq, hq_country, markets text[], careers_url, ats_provider ('greenhouse'\|'lever'\|'ashby'\|'other'\|'unknown'), ats_slug, brief_json, brief_refreshed_at | Global cache |
 | company_signals | company_id, type, value_json, source_url, observed_at, weight | Global cache |
-| user_companies | campaign_id, company_id, fit_score, fit_breakdown_json, why_you, status, rejection_reason | Per user |
-| problem_statements | company_id, function, statement, evidence_json (each item has source_url, observed_at) | Global base |
+| user_companies | campaign_id, company_id, fit_score, fit_breakdown_json, why_you, status ('proposed'\|'rejected'\|'researching'\|'await_g3'\|'await_g4'\|'enriching'\|'drafting'\|'await_g5'\|'sending'\|'tracking'\|'done'\|'failed'\|'no_contact_available'), is_replacement bool, rejection_reason | Per user |
+| problem_statements | company_id, function, statement, evidence_json (each item has source_url, observed_at); indexed on (company_id, function) | Global cache (server only; users see statements only through server-side projection) (D21) |
 | user_problem_fits | user_company_id, problem_statement_id, matching_win_id, selected bool | Per user |
 | assignments | user_company_id, version, template_id, body_json, file_path, status, prompt_version, engine_version_id | Per user |
-| roles | company_id, title, url, posted_at, source, raw_json | Global cache |
+| roles | company_id, title, url, location, country, remote bool, posted_at, source ('greenhouse'\|'lever'\|'ashby'\|'careers_page'\|'apify_indeed'\|'apify_google_jobs'\|'apify_naukri'), source_job_id, dedup_hash unique, raw_json | Global cache |
 | tailored_cvs | user_id, role_id, version, cv_json, fact_map_json, pdf_path, docx_path, status | Per user |
+| applications | user_id, user_company_id, role_id, status ('applied'\|'interviewing'\|'offer'\|'not_pursuing'\|'rejected'), status_changed_at (D29) | Per user |
 | contacts | company_id, name, title, email, email_status, source, enriched_at | Global cache |
 | outreach_messages | user_company_id, contact_id, kind ('initial'\|'follow_up_1'\|'follow_up_2'), subject, body, status ('draft'\|'approved'\|'scheduled'\|'sent'\|'skipped'\|'cancelled'), scheduled_at, sent_at, gmail_message_id, thread_ref, reply_type, reply_marked_at, idempotency_key unique | Per user |
 | suppression_list | email unique, reason, created_at | Global |
@@ -204,6 +209,8 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 - Per-user tables: owner-only policy through `auth.uid()` (join through campaigns where needed). Admin access goes through server code with the service role, never through a client policy.
 - Global cache and server-only tables: RLS enabled, no client policies. Server code projects only needed fields.
 - CI test: a second user gets zero rows from every per-user table.
+
+**Canonical CV JSON (`profiles.cv_json`, D28):** roles[] (employer, title, start, end), each with bullets[] carrying a stable `id`, `text`, `category`, `metrics[]` (numeric tokens with units), `evidence`, `ats_keywords[]`, `weight` (0 to 1), plus extracted facts (employer, title, dates, numbers) used by the fact-lock.
 
 **Indexes:** user_companies (campaign_id, status); outreach_messages (status, scheduled_at); contacts (company_id, title); roles (company_id, posted_at); usage_ledger (user_id, created_at); gates (campaign_id, status); contact_touches (contact_id, touched_at).
 
@@ -259,7 +266,7 @@ export interface Agent<I, O> {
 |---|---|---|---|---|---|
 | A1 | Profile Parser | CV text to structured profile | roles, wins (with metrics, stable ids), skills, industries, seniority | none | Small |
 | A2 | Preference Compiler | Preferences + rejection reasons to filters and weight nudges | hard_filters, weight_deltas | none | Small |
-| A3 | Company Scout | About 40 candidate companies per cycle | companies + discovery source | web search, Apify job actors | Mid |
+| A3 | Company Scout | About 40 candidate companies per cycle in the user's target markets | companies + discovery source | web search, ATS feeds, Apify job actors (fallback) | Mid |
 | A4 | Signal Analyst | Hiring and timing signals | signals with url and date | web search | Small |
 | A5 | Fit Scorer | Score LLM-judged rubric criteria (code applies weights) | criterion scores + one-line reasons | none | Small |
 | A6 | Research Analyst | Cited brief | sections, every claim with source_url + observed_at | web search, Apify page fetch | Mid |
@@ -272,8 +279,12 @@ export interface Agent<I, O> {
 | A13 | Critic | Gate every draft before a human sees it | pass/fail + reasons | none | Small (Mid for assignments) |
 | A14 | Reply Classifier | Classify forwarded or pasted replies (V1.1) | reply type | none | Small |
 
+### 9.2a Deterministic steps around agents (D23, D24)
+- **Prefilter (code, $0):** runs before A5 and A9. Uses engine `hard_filters` plus per-user exclusion lists. Rules: bias toward passing (reject only obvious misses); title-token matching uses word boundaries; role-family exclusions match the title only, never the body; experience rejects only when the upper bound of a stated range is below the user's floor, never on "N+ years"; onsite-city exclusion only when no remote or hybrid signal appears in title, location or the first 1,000 characters; every new exclusion token gets a collision check against plausible senior titles. Ported from gods-i:agents/prefilter.py.
+- **Borderline escalation:** A5 and A9 run on the small tier; a score within the engine's `escalation_band` of a threshold is re-scored once on the mid tier. Code applies weights in both cases.
+
 ### 9.3 Guardrails (enforced in code)
-- **CV fact-lock:** every tailored bullet references source bullet ids in `fact_map`; any employer, title, date or number absent from source facts fails validation.
+- **CV fact-lock (D27):** every tailored bullet references source bullet ids in `fact_map`; any employer, title, date or number absent from source facts fails validation. Tailoring selects bullets by id and may rephrase only with: ATS synonym swaps, reordering within a sentence, tense changes, acronym expand or contract. Forbidden: changing or adding numbers, merging bullets, inflating scope, replacing named products or companies with generic terms. The set of numeric tokens (with units) before and after rephrasing must be identical. Length budgets (characters and rendered lines) are enforced in code, not by the prompt. Ported from gods-i:agents/cv_tailor.py and gods-i:master_cv/bullet_pool.yaml rules.
 - **Citations:** research claims without `source_url` and `observed_at` are dropped; the critic blocks drafts that cite dropped claims.
 - **Prompt injection:** fetched web content is passed as quoted data; research agents have no write, send or pay tools.
 - **Generic output:** critic checks that personalisation references a specific signal or problem, enforces banned phrases and length limits per template.
@@ -325,6 +336,7 @@ The loader validates engine.yaml with a zod schema; weights in each list must su
 
 ### 10.3 Release rules
 - Eval set: 10 fixed profiles per function with expected properties.
+- Calibration (D25): score thresholds (approve, review) come from percentiles of scores on a calibration sample (default P75 and P25), stored in engine.yaml and re-tuned as data grows. A new engine version runs in shadow mode (everything routed to admin review) until calibrated.
 - Release bar: no automated regressions and practitioner score of at least 7/10 on 80% of items [target].
 - A campaign pins the engine version at cycle start. Rollback repoints the version.
 
@@ -341,11 +353,13 @@ The loader validates engine.yaml with a zod schema; weights in each list must su
 
 ### 11.1 Routing (config file, not hardcoded)
 
-| Tier | Model (confirm IDs and support for structured outputs at build [R5]) | List price per MTok in/out | Agents |
+| Tier | Model (D19) | Price | Agents |
 |---|---|---|---|
-| Small | Claude Haiku 4.5 | $1 / $5 [R4] | A1, A2, A4, A5, A9, A11, A13, A14 |
-| Mid | Claude Sonnet 5 | $3 / $15 from 1 Sep 2026 [3P-7] | A3, A6, A7, A10, A12 |
-| Top | Current Opus-tier model | to confirm [unverified] | A8 |
+| Small | Claude Haiku 4.5 | from current pricing page | A1, A2, A4, A5, A9, A11, A13, A14 |
+| Mid | Latest Sonnet (verify whether Sonnet 5.5 exists alongside Sonnet 5) | from current pricing page | A3, A6, A7, A10, A12 |
+| Top | Latest Opus | from current pricing page | A8 |
+
+In task 0.8 the model IDs and prices are read from the current Claude models and pricing pages and written to `config/models.ts` with the doc URL and access date. No Fable models in V1. Prices above are never hardcoded from memory.
 
 ### 11.2 Prompt layering and caching
 Layers: (1) agent system prompt, (2) engine section + output schema, (3) user profile + compiled preferences, (4) company context. Layers 1 to 3 are a cached prefix. Cache writes cost 1.25x base input (5-minute) or 2x (1-hour); cache reads 0.1x [R3].
@@ -372,15 +386,17 @@ About $0.49 per approved company and about $8 LLM cost per user per cycle at lis
 - **Gates** are waitpoint tokens: create token, store token id on `gates`, pause until the UI completes the token or timeout [R6][R8][3P-2].
 - **Sends** run in a per-mailbox queue, concurrency 1, spaced through the recipient's business hours, keyed `send:{message_id}`.
 
-### 12.2 State machine
-`draft > onboarding > shortlisting > await_g2 > researching > await_g3_g4 > enriching > drafting > await_g5 > sending > tracking > closed`
-Any state can go to `paused` (cost cap, token revoked, user pause, gate timeout) and resume at the same step. Any step can go to `failed_step` after retries, which alerts admin.
+### 12.2 State machine (two levels, D16)
+- **Campaign** (`campaigns.state`): `draft > onboarding > shortlisting > await_g2 > active > closed`. Any state can go to `paused` (cost cap, token revoked, user pause, gate timeout, no subscription) and resume at the same step.
+- **Company** (`user_companies.status`, one per approved company): `researching > await_g3 > await_g4 > enriching > drafting > await_g5 > sending > tracking > done`. Any step can go to `failed` after retries, which alerts admin. `no_contact_available` is terminal for the cycle and triggers a replacement offer.
+- The campaign is `active` while any company pipeline runs; it closes at cycle end.
 
 ### 12.3 Gate pattern (verify API names against current Trigger.dev v4 docs)
 ```ts
-async function gate(campaignId: string, kind: GateKind, data?: unknown) {
+async function gate(campaignId: string, kind: GateKind, userCompanyId: string | null, data?: unknown) {
+  // userCompanyId is required for g3, g4, g5 (DB check constraint)
   const token = await wait.createToken({ timeout: "7d", tags: [campaignId, kind] });
-  await db.gates.insert({ campaignId, kind, tokenId: token.id, data, status: "waiting" });
+  await db.gates.insert({ campaignId, userCompanyId, kind, tokenId: token.id, data, status: "waiting" });
   await notify.gateReady(campaignId, kind);
   const res = await wait.forToken<GateDecision>(token);
   if (!res.ok) return pauseCampaign(campaignId, "gate_timeout");
@@ -397,6 +413,7 @@ await wait.completeToken(gate.tokenId, decision);
 |---|---|---|
 | company-pipeline | user_id | 3 per user |
 | claude-realtime | global | 20 |
+| ats-feeds | global | 10 concurrent requests |
 | apify | global | 5 runs |
 | apollo | global | 2 + token bucket (bulk endpoint limited to 50% of per-minute rate [R13]) |
 | gmail-send | mailbox_id | 1 concurrent, 10/day |
@@ -410,7 +427,9 @@ await wait.completeToken(gate.tokenId, decision);
 |---|---|---|---|
 | Claude API | All agents | Messages API, structured outputs [R5], caching, Batch [R3] | Backoff; queue holds work |
 | Claude web search tool | Research | Server tool in request; max 8 searches per company [DEFAULT]; fee per search [unverified] | Fall back to Apify page data, mark brief "limited sources" |
-| Apify | Job listings, company pages | Run actors, read datasets; existing credits | Retry once; cache under 7 days |
+| ATS feeds (Greenhouse, Lever, Ashby) | Open roles and posting velocity per approved company | Keyless public job board endpoints; read each vendor's official docs before building; ATS detected from the company careers page (D14) | Retry with backoff; cache roles under 24h; unknown ATS falls through to careers page |
+| Careers page fetch | Roles for companies on no supported ATS | Web fetch of the careers page, parsed as quoted data | Fall back to Apify |
+| Apify | Fallback job listings (Indeed, Google Jobs, Naukri for India), company pages | Primary and backup actor per source, canary health check, per-source daily run caps (D26); existing credits | Retry once, then backup actor; cache under 7 days |
 | Apollo | Stakeholders | People Enrichment; Bulk People Enrichment up to 10 per call; personal emails/phones not returned by default; waterfall results via webhook [R12][R13] | No credits: pause enrichment queue, alert; contacts cached 90 days |
 | Gmail API | Send approved emails | OAuth `gmail.send` (sensitive scope, no security assessment) [R2]; unverified apps capped at 100 new users for the project lifetime [R1]; follow-ups in the same thread [unverified] | 401: pause mailbox, email reconnect link |
 | Stripe | Billing | Checkout, Portal, webhooks | Dedupe on event id |
@@ -418,7 +437,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Langfuse, Sentry | Observability | SDKs in web and workers | Non-blocking |
 | n8n | Ops alerts | App posts to n8n webhook, n8n posts to Slack | Non-critical |
 
-**Data sourcing rules:** no LinkedIn profile scraping; Apify only for listings and company pages; contacts only from Apollo; Apollo terms for end-user use of enriched data to be confirmed by Manish [unverified]; every claim keeps provenance.
+**Data sourcing rules:** no LinkedIn data of any kind in V1, including job listings: no LinkedIn actors (D15); job data from public ATS feeds first, then careers pages, then Apify job actors; Apify only for listings and company pages; posting-velocity signals come from the same sources; contacts only from Apollo; Apollo terms for end-user use of enriched data to be confirmed by Manish [unverified]; every claim keeps provenance.
 
 **Reply capture (no inbox access):** one-tap "Got a reply" with type (interested, not now, referral, no) in the pipeline screen and daily digest; no follow-up sends until the user confirms "no reply yet"; reply-rate completeness (share of sends with a confirmed outcome) shown next to reply rate.
 
@@ -442,7 +461,8 @@ await wait.completeToken(gate.tokenId, decision);
 - Gmail refresh tokens in Supabase Vault; least-privilege `gmail.send`.
 - Contact emails revealed only at Gate 5; logs redact emails and phone numbers.
 - Every email approved by the user and sent one-to-one from their own mailbox; opt-out line in every email; global suppression list.
-- Collision control: one outreach per contact per 30 days across all users; max 2 users contacting the same function head per company per week [DEFAULT].
+- Collision control: one outreach per contact per 30 days across all users; max 2 users contacting the same function head per company per week [DEFAULT]. If a contact is blocked, A11 moves to the next title in the engine stakeholder map; if no contact is available, the company becomes `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20).
+- Logs and Sentry events pass through a redaction step for emails, phone numbers, tokens and connection strings (D30, ported from gods-i:observability/redaction.py).
 - No tracking pixels.
 - Terms (no placement guarantee) and Privacy live before launch.
 - Self-serve export and deletion. audit_log for decisions, sends, overrides, deletions.
@@ -454,11 +474,11 @@ await wait.completeToken(gate.tokenId, decision);
 
 | Cap per user per cycle [DEFAULT] | Value |
 |---|---|
-| Approved companies | 15 |
+| Approved companies | 15 (replacements for `no_contact_available` companies do not count) |
 | Candidate companies scored | about 40 |
 | Assignments | 15 |
 | Tailored CVs | 10 |
-| Enriched contacts | 45 (3 per company) |
+| Enriched contacts | 45 (2 to 3 per company) |
 | Initial emails | 45 |
 | Follow-ups | 2 per contact, stop on reply |
 | Sends per mailbox per day | 10 |
@@ -510,13 +530,13 @@ Principles: the approval queue is the product; show the why (fit breakdown, sign
 |---|---|
 | / , /pricing, /terms, /privacy | Marketing and legal |
 | /login | Supabase Auth |
-| /onboarding/[step] | CV, confirm profile, function, preferences, connect Gmail (Phase 4+), pay (Gate 1) |
+| /onboarding/[step] | CV, confirm profile, function, preferences (Gate 1), pay (before shortlisting), connect Gmail (Phase 4+) |
 | /app | Dashboard: pending approvals, cycle usage, reply rate vs benchmark |
 | /app/shortlist | 15 cards, fit breakdown, signals, reject chips (Gate 2) |
 | /app/company/[id] | Brief with citations, 3 problems, assignment editor, "defend it" checklist (Gate 3) |
 | /app/roles | Roles, tailored CV diff with fact-lock markers (Gate 4) |
 | /app/outreach | Contacts, drafts, follow-up previews, send windows (Gate 5) |
-| /app/pipeline | Sent items, reply capture, follow-up confirmations, outcomes |
+| /app/pipeline | Sent items, reply capture, follow-up confirmations, application status per role (applied, interviewing, offer, not pursuing, rejected), outcomes |
 | /app/settings | Preferences, mailbox, billing portal, export, delete |
 | /admin/* | Users, campaign stages, failed steps + retry, cost per user, QA override queue, global send pause |
 
