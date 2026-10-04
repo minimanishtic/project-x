@@ -18,6 +18,7 @@
     "@langfuse/otel": "5.11.1",
     "@langfuse/tracing": "5.11.1",
     "@opentelemetry/sdk-node": "0.222.0",
+    "@supabase/supabase-js": "2.117.2",
     "zod": "4.6.5"
   }
 }
