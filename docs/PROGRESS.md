@@ -80,3 +80,22 @@ Deviations from SPEC/PLAN: D40 to D55 (tooling versions, RLS access model, model
 Open questions: Q15 (Haiku 4.5 retirement date).
 Cost so far: $0 LLM, $0 vendor (no keys; fixtures and mocks only).
 Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID_MONTHLY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY; TRIGGER_PROJECT_REF, TRIGGER_SECRET_KEY; SENTRY_DSN, NEXT_PUBLIC_SENTRY_DSN; LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL; ANTHROPIC_API_KEY; Supabase staging keys; GitHub remote; Stripe CLI for local webhook forwarding.
+
+## Phase 1 tasks
+- [ ] 1.1 Engine package format: zod schema, loader (weights sum to 1.0), version registry, campaign pinning
+- [ ] 1.2 engines/product (DRAFT, seeded from Gods-i learnings with source paths), INTERVIEW.md, CHANGELOG; engines/bd skeleton
+- [ ] 1.3 Agent framework: contract, budget enforcement, prompt versioning, structured outputs, critic hook
+- [ ] 1.4 Cost control: ledger on every call, campaign budget (pause 100%, stop 150%), DEV_MAX_LLM_USD guard
+- [ ] 1.5 CV ingest (PDF lib decision, DOCX) + A1 Profile Parser (canonical CV JSON, stable bullet ids, facts)
+- [ ] 1.6 A2 Preference Compiler
+- [ ] 1.7 A3 Company Scout, A4 Signal Analyst, A5 Fit Scorer; prefilter; scoring math; escalation; shortlist of 15
+- [ ] 1.8 A6 Research Analyst with citations; claims without source_url/observed_at dropped; 14-day brief cache
+- [ ] 1.9 A7 Problem Finder; A8 Assignment Writer; assignment PDF render
+- [ ] 1.10 ATS detection; Greenhouse, Lever, Ashby adapters; careers-page and Apify fallbacks; A9 Role Matcher; roles cache
+- [ ] 1.11 A10 CV Tailor + fact-lock validator + PDF/DOCX render; adversarial tests
+- [ ] 1.12 A11 Stakeholder Mapper with Apollo; collision control, next-title fallback, replacement offer
+- [ ] 1.13 A12 Outreach Writer (email + 2 follow-ups, opt-out line); A13 Critic
+- [ ] 1.14 Campaign workflow: stages, gates, company child runs, two-level state machine
+- [ ] 1.15 Admin console: start campaign, stage outputs with sources, decide gates, edit drafts, retry, cost
+- [ ] 1.16 Eval runner, 10 synthetic DRAFT profiles, automated checks, report, CSV, calibration mode
+- [ ] 1.17 Record fixtures from one live run (NEEDS-KEY: ANTHROPIC_API_KEY, APIFY_TOKEN, APOLLO_API_KEY)
