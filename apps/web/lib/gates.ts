@@ -12,6 +12,8 @@ export async function decideGate(
   userId: string,
   gateId: string,
   rawBody: unknown,
+  /** Set when an admin decides on the user's behalf (Phase 1 admin console); recorded as the audit actor. */
+  actorId: string = userId,
 ): Promise<DecideResult> {
   const parsed = GateDecision.safeParse(rawBody);
   if (!parsed.success) return { status: 400, body: { error: "Invalid decision." } };
@@ -51,9 +53,9 @@ export async function decideGate(
   }
 
   await deps.db.from("audit_log").insert({
-    actor_id: userId,
+    actor_id: actorId,
     subject_user_id: userId,
-    action: "gate.decided",
+    action: actorId === userId ? "gate.decided" : "gate.decided_by_admin",
     entity: "gates",
     entity_id: gateId,
     after_json: decision as never,

@@ -28,3 +28,11 @@ export async function triggerCampaignRun(secretKey: string | undefined, campaign
   const handle = await tasks.trigger("campaign", { campaignId }, { idempotencyKey: `campaign:${campaignId}`, tags: [`user:${userId}`] });
   return handle.id;
 }
+
+/** Re-runs one company pipeline (admin retry), keeping the per-user concurrency key. */
+export async function triggerCompanyPipeline(secretKey: string | undefined, userCompanyId: string, userId: string, idempotencyKey: string): Promise<string> {
+  ensureConfigured(secretKey);
+  const { tasks } = await import("@trigger.dev/sdk");
+  const h = await tasks.trigger("company-pipeline", { userCompanyId }, { concurrencyKey: userId, idempotencyKey });
+  return h.id;
+}

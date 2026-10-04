@@ -1,0 +1,85 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { serverEnv } from "@app/core/env";
+import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken } from "@app/integrations/trigger";
+import { adminDecideGate, adminEditMessage, adminRelease } from "@/lib/admin";
+import { adminDb } from "@/lib/admin-db";
+import { requireAdmin } from "@/lib/auth";
+
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+}
+
+export async function decideGateAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  let decision: unknown;
+  try {
+    decision = JSON.parse(String(form.get("decision") ?? ""));
+  } catch {
+    return { ok: false, message: "Decision is not valid JSON." };
+  }
+  const env = serverEnv();
+  const r = await adminDecideGate({ db: adminDb(), completeToken: triggerCompleteToken(env.TRIGGER_SECRET_KEY) }, admin.id, String(form.get("gateId")), decision);
+  revalidatePath("/admin", "layout");
+  return r.status === 200 ? { ok: true, message: "Decided. The workflow resumes." } : { ok: false, message: "error" in r.body ? r.body.error : "Failed." };
+}
+
+export async function editMessageAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  try {
+    await adminEditMessage(adminDb(), admin.id, String(form.get("messageId")), { subject: String(form.get("subject") ?? ""), body: String(form.get("body") ?? "") });
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Failed." };
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Saved." };
+}
+
+export async function releaseAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const c = await adminRelease(adminDb(), admin.id, String(form.get("userCompanyId")));
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: `Released ${c.assignments} assignment(s), ${c.cvs} CV(s), ${c.messages} email(s).` };
+}
+
+export async function startCampaignAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const userId = String(form.get("userId"));
+  const db = adminDb();
+  const env = serverEnv();
+  const { data: open } = await db.from("campaigns").select("id").eq("user_id", userId).neq("state", "closed").maybeSingle();
+  if (open) return { ok: false, message: "This user already has an open cycle." };
+  const { data: c } = await db.from("campaigns").insert({ user_id: userId, state: "draft", budget_usd: env.CAMPAIGN_BUDGET_USD }).select("id").single();
+  if (!c) return { ok: false, message: "Could not create the cycle." };
+  try {
+    const runId = await triggerCampaignRun(env.TRIGGER_SECRET_KEY, c.id, userId);
+    await db.from("campaigns").update({ run_id: runId }).eq("id", c.id);
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Could not start the workflow." };
+  }
+  await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "campaign.started_by_admin", entity: "campaigns", entity_id: c.id });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Cycle started." };
+}
+
+export async function retryCompanyAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const ucId = String(form.get("userCompanyId"));
+  const db = adminDb();
+  const env = serverEnv();
+  const { data: uc } = await db.from("user_companies").select("status, campaigns!inner(user_id)").eq("id", ucId).single();
+  if (!uc || uc.status !== "failed") return { ok: false, message: "Only failed companies can be retried." };
+  const userId = (uc.campaigns as unknown as { user_id: string }).user_id;
+  await db.from("user_companies").update({ status: "researching" }).eq("id", ucId);
+  try {
+    await triggerCompanyPipeline(env.TRIGGER_SECRET_KEY, ucId, userId, `pipeline:${ucId}:retry:${Date.now()}`);
+  } catch (e) {
+    await db.from("user_companies").update({ status: "failed" }).eq("id", ucId);
+    return { ok: false, message: e instanceof Error ? e.message : "Retry failed." };
+  }
+  await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "pipeline.retried_by_admin", entity: "user_companies", entity_id: ucId });
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Retry started." };
+}

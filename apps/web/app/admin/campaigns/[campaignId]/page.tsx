@@ -1,0 +1,73 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { campaignCost } from "@/lib/admin";
+import { adminDb } from "@/lib/admin-db";
+import { decideGateAction } from "../../actions";
+import { ActionForm } from "../../action-form";
+
+export const dynamic = "force-dynamic";
+
+/** Example decisions an admin can edit before submitting (shapes from packages/schemas/src/gates.ts). */
+function template(kind: string, ucIds: string[], gateUc: string | null): string {
+  if (kind === "g1") return JSON.stringify({ kind: "g1", approved: true });
+  if (kind === "g2") return JSON.stringify({ kind: "g2", companies: ucIds.map((id) => ({ userCompanyId: id, approve: true })) }, null, 1);
+  if (kind === "g3") return JSON.stringify({ kind: "g3", problemStatementId: "<problem id from the company page>", assignmentVersion: 1, approve: true });
+  if (kind === "g4") return JSON.stringify({ kind: "g4", roleIds: [], cvApproved: true });
+  return JSON.stringify({ kind: "g5", messages: [{ messageId: `<id from /admin/companies/${gateUc}>`, action: "approve" }] });
+}
+
+export default async function AdminCampaign({ params }: { params: Promise<{ campaignId: string }> }) {
+  const { campaignId } = await params;
+  const db = adminDb();
+  const { data: c } = await db.from("campaigns").select("id, user_id, state, paused_reason, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle();
+  if (!c) notFound();
+  const [{ data: gates }, { data: ucs }, cost] = await Promise.all([
+    db.from("gates").select("id, kind, status, user_company_id, created_at").eq("campaign_id", campaignId).order("created_at"),
+    db.from("user_companies").select("id, status, fit_score, why_you, rejection_reason, companies!inner(name, domain)").eq("campaign_id", campaignId).order("fit_score", { ascending: false }),
+    campaignCost(db, campaignId),
+  ]);
+  const ucIds = (ucs ?? []).map((u) => u.id);
+  return (
+    <main className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-semibold">Campaign {c.id.slice(0, 8)}</h1>
+        <p className="text-sm text-neutral-700">
+          State: {c.state}{c.paused_reason ? ` (${c.paused_reason})` : ""} | Live cost ${cost.total.toFixed(2)} of ${Number(c.budget_usd).toFixed(0)}{" "}
+          ({Object.entries(cost.byVendor).map(([v, usd]) => `${v} $${usd.toFixed(2)}`).join(", ") || "no live calls"}; {cost.fixtureCalls} fixture calls) | Counters {JSON.stringify(c.counters_json)}
+        </p>
+      </div>
+      <section className="space-y-4">
+        <h2 className="font-semibold">Gates</h2>
+        {(gates ?? []).map((g) => (
+          <div key={g.id} className="rounded border border-neutral-200 p-3">
+            <p className="text-sm">{g.kind.toUpperCase()} | {g.status}{g.user_company_id ? ` | company ${g.user_company_id.slice(0, 8)}` : ""}</p>
+            {g.status === "waiting" && (
+              <ActionForm action={decideGateAction} submit="Decide on the user's behalf" hidden={{ gateId: g.id }}>
+                <textarea name="decision" rows={4} className="w-full rounded border border-neutral-300 p-2 font-mono text-xs" defaultValue={template(g.kind, ucIds, g.user_company_id)} />
+              </ActionForm>
+            )}
+          </div>
+        ))}
+      </section>
+      <section>
+        <h2 className="mb-2 font-semibold">Companies</h2>
+        <table className="w-full text-sm">
+          <thead className="text-left text-neutral-600"><tr><th>Company</th><th>Fit</th><th>Status</th><th>Why you</th></tr></thead>
+          <tbody>
+            {(ucs ?? []).map((u) => {
+              const co = u.companies as unknown as { name: string; domain: string };
+              return (
+                <tr key={u.id} className="border-t border-neutral-100 align-top">
+                  <td><Link className="underline" href={`/admin/companies/${u.id}`}>{co.name}</Link><div className="text-xs text-neutral-500">{u.id}</div></td>
+                  <td>{u.fit_score}</td>
+                  <td>{u.status}{u.rejection_reason ? ` (${u.rejection_reason})` : ""}</td>
+                  <td>{u.why_you}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </section>
+    </main>
+  );
+}
