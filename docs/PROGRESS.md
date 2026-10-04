@@ -98,4 +98,4 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [x] 1.14 Campaign workflow: stages, gates, company child runs, two-level state machine
 - [x] 1.15 Admin console: start campaign, stage outputs with sources, decide gates, edit drafts, retry, cost
 - [x] 1.16 Eval runner, 10 synthetic DRAFT profiles, automated checks, report, CSV, calibration mode
-- [ ] 1.17 Record fixtures from one live run (NEEDS-KEY: ANTHROPIC_API_KEY, APIFY_TOKEN, APOLLO_API_KEY)
+- [ ] 1.17 Record fixtures from one live run. BLOCKED (NEEDS-KEY: ANTHROPIC_API_KEY; APIFY_TOKEN and APOLLO_API_KEY for the full workflow run). Tooling done: `pnpm live-run`

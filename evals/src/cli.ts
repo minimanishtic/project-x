@@ -3,12 +3,9 @@
 // unless replaying recorded fixtures). Reports go to evals/reports/.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DemoLlm, assertDemoAllowed } from "@app/agents";
 import { serverEnv } from "@app/core/env";
-import { ConsoleLedger, FixtureStore } from "@app/integrations/base";
-import { ClaudeAdapter } from "@app/integrations/claude";
-import { createBudgetCheck } from "@app/integrations/budget";
 import type { EngineFunction } from "@app/schemas";
+import { evalLlm } from "./llm";
 import { renderReport, runEval } from "./run";
 
 function arg(name: string, fallback: string): string {
@@ -21,16 +18,7 @@ async function main() {
   const mode = arg("mode", "demo");
   const limit = Number(arg("limit", "10"));
   const env = serverEnv();
-  let spent = 0;
-  const llm =
-    mode === "demo"
-      ? (assertDemoAllowed(env.APP_ENV), new DemoLlm())
-      : new ClaudeAdapter(
-          { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: { write: async (e) => void (spent += e.isFixture ? 0 : e.costUsd) } },
-          env.ANTHROPIC_API_KEY,
-          createBudgetCheck({ appEnv: env.APP_ENV, devMaxLlmUsd: env.DEV_MAX_LLM_USD, spend: { liveLlmSpendUsd: async () => spent, campaignSpendUsd: async () => 0, campaignBudgetUsd: async () => 1 } }),
-        );
-  void ConsoleLedger;
+  const { llm } = evalLlm(env, mode === "live" ? "live" : "demo");
   const now = new Date();
   const result = await runEval({ fn, llm, mode, now, limit });
   const { markdown, csv, summary } = renderReport(result, now);

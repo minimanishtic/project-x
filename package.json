@@ -20,10 +20,14 @@
     "db:reset": "supabase db reset",
     "db:types": "supabase gen types typescript --local > packages/schemas/src/db.generated.ts",
     "env:local": "tsx scripts/print-local-env.ts",
-    "smoke:observability": "tsx scripts/smoke-observability.ts"
+    "smoke:observability": "tsx scripts/smoke-observability.ts",
+    "live-run": "tsx scripts/live-run.ts"
   },
   "devDependencies": {
+    "@app/agents": "workspace:*",
     "@app/core": "workspace:*",
+    "@app/docs": "workspace:*",
+    "@app/engines": "workspace:*",
     "@app/integrations": "workspace:*",
     "@app/schemas": "workspace:*",
     "@eslint/js": "10.0.1",

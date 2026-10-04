@@ -23,3 +23,5 @@ test-results/
 playwright-report/
 evals/reports/*.local.*
 evals/reports/*-demo*
+fixtures/anthropic/
+*.local.*

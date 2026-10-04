@@ -8,9 +8,18 @@ importers:
 
   .:
     devDependencies:
+      '@app/agents':
+        specifier: workspace:*
+        version: link:packages/agents
       '@app/core':
         specifier: workspace:*
         version: link:packages/core
+      '@app/docs':
+        specifier: workspace:*
+        version: link:packages/docs
+      '@app/engines':
+        specifier: workspace:*
+        version: link:packages/engines
       '@app/integrations':
         specifier: workspace:*
         version: link:packages/integrations

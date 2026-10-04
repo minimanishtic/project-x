@@ -63,10 +63,14 @@ function syntheticPostings(company: string) {
   ];
 }
 
-export async function runEval(opts: { fn: EngineFunction; llm: LlmClient; mode: string; now: Date; limit?: number; companiesPerProfile?: number }): Promise<EvalResult> {
+export async function runEval(opts: {
+  fn: EngineFunction; llm: LlmClient; mode: string; now: Date; limit?: number; companiesPerProfile?: number;
+  /** Run these profiles instead of the engine's eval set (live run on a real CV, task 1.17). */
+  profiles?: EvalProfile[];
+}): Promise<EvalResult> {
   const loaded = loadEngine(opts.fn);
   const engine = loaded.config;
-  const profiles = loadProfiles(opts.fn).slice(0, opts.limit ?? 10);
+  const profiles = (opts.profiles ?? loadProfiles(opts.fn)).slice(0, opts.limit ?? 10);
   const res: EvalResult = { fn: opts.fn, engineVersion: engine.version, mode: opts.mode, checks: [], items: [], fitScores: [], costUsd: 0, errors: [] };
   const check = (profile: string, name: string, pass: boolean, detail = "") => res.checks.push({ profile, name, pass, detail });
   let seq = 0;
