@@ -9,7 +9,8 @@
     "./stripe": "./src/stripe/index.ts",
     "./langfuse": "./src/langfuse/index.ts",
     "./ops": "./src/ops/index.ts",
-    "./db": "./src/db/index.ts"
+    "./db": "./src/db/index.ts",
+    "./trigger": "./src/trigger/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.131.0",
@@ -19,6 +20,7 @@
     "@langfuse/tracing": "5.11.1",
     "@opentelemetry/sdk-node": "0.222.0",
     "@supabase/supabase-js": "2.117.2",
+    "@trigger.dev/sdk": "4.7.2",
     "zod": "4.6.5"
   }
 }

@@ -5,8 +5,12 @@
   "type": "module",
   "dependencies": {
     "@app/core": "workspace:*",
-    "@app/schemas": "workspace:*",
     "@app/integrations": "workspace:*",
+    "@app/schemas": "workspace:*",
+    "@trigger.dev/sdk": "4.7.2",
     "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "trigger.dev": "4.7.2"
   }
 }

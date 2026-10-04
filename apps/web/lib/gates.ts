@@ -1,0 +1,85 @@
+// Gate decision service (SPEC 8: POST /api/gates/:gateId/decision). Server-side only.
+import type { Db } from "@app/integrations/db";
+import type { CompleteToken } from "@app/integrations/trigger";
+import { GateDecision } from "@app/schemas";
+
+export type DecideResult =
+  | { status: 200; body: { ok: true } }
+  | { status: 400 | 404 | 409 | 502; body: { error: string } };
+
+export async function decideGate(
+  deps: { db: Db; completeToken: CompleteToken },
+  userId: string,
+  gateId: string,
+  rawBody: unknown,
+): Promise<DecideResult> {
+  const parsed = GateDecision.safeParse(rawBody);
+  if (!parsed.success) return { status: 400, body: { error: "Invalid decision." } };
+  const decision = parsed.data;
+
+  const { data: gate, error } = await deps.db
+    .from("gates")
+    .select("id, kind, status, token_id, campaign_id, user_company_id, campaigns!inner(user_id)")
+    .eq("id", gateId)
+    .maybeSingle();
+  if (error) throw new Error(`gate lookup failed: ${error.message}`);
+  // Not found and not owned look the same to the caller.
+  if (!gate || (gate.campaigns as unknown as { user_id: string }).user_id !== userId) {
+    return { status: 404, body: { error: "Gate not found." } };
+  }
+  if (gate.kind !== decision.kind) return { status: 400, body: { error: "Decision does not match this gate." } };
+  if (gate.status !== "waiting") return { status: 409, body: { error: "This step was already decided." } };
+
+  const scopeError = await checkScope(deps.db, gate.campaign_id, gate.user_company_id, decision);
+  if (scopeError) return { status: 400, body: { error: scopeError } };
+
+  // Claim the gate first so a double submit cannot complete it twice.
+  const { data: claimed, error: claimErr } = await deps.db
+    .from("gates")
+    .update({ status: "decided", decision_json: decision as never, decided_at: new Date().toISOString() })
+    .eq("id", gateId)
+    .eq("status", "waiting")
+    .select("id");
+  if (claimErr) throw new Error(`gate claim failed: ${claimErr.message}`);
+  if (!claimed?.length) return { status: 409, body: { error: "This step was already decided." } };
+
+  try {
+    await deps.completeToken(gate.token_id, decision);
+  } catch (e) {
+    await deps.db.from("gates").update({ status: "waiting", decision_json: null, decided_at: null }).eq("id", gateId);
+    return { status: 502, body: { error: `Could not resume the workflow: ${e instanceof Error ? e.message : "unknown error"}` } };
+  }
+
+  await deps.db.from("audit_log").insert({
+    actor_id: userId,
+    subject_user_id: userId,
+    action: "gate.decided",
+    entity: "gates",
+    entity_id: gateId,
+    after_json: decision as never,
+  });
+  return { status: 200, body: { ok: true } };
+}
+
+/** Every id in the decision must belong to this gate's campaign or company. */
+async function checkScope(db: Db, campaignId: string, userCompanyId: string | null, d: GateDecision): Promise<string | null> {
+  if (d.kind === "g2") {
+    const ids = d.companies.map((c) => c.userCompanyId);
+    const { data } = await db.from("user_companies").select("id").eq("campaign_id", campaignId).in("id", ids);
+    if ((data?.length ?? 0) !== new Set(ids).size) return "Unknown company in decision.";
+  }
+  if (d.kind === "g5" && userCompanyId) {
+    const ids = d.messages.map((m) => m.messageId);
+    const { data } = await db.from("outreach_messages").select("id").eq("user_company_id", userCompanyId).in("id", ids);
+    if ((data?.length ?? 0) !== new Set(ids).size) return "Unknown message in decision.";
+  }
+  if (d.kind === "g3" && userCompanyId) {
+    const { data } = await db
+      .from("user_problem_fits")
+      .select("id")
+      .eq("user_company_id", userCompanyId)
+      .eq("problem_statement_id", d.problemStatementId);
+    if (!data?.length) return "Unknown problem statement in decision.";
+  }
+  return null;
+}

@@ -1,0 +1,46 @@
+// Supabase-backed gate store. Server-side only (secret key).
+import type { Db } from "@app/integrations/db";
+import type { GateDecision } from "@app/schemas";
+import type { GateStore } from "./gate";
+
+export function supabaseGateStore(db: Db): GateStore {
+  const check = (error: { message: string } | null, what: string) => {
+    if (error) throw new Error(`${what}: ${error.message}`);
+  };
+  return {
+    async openGate(row) {
+      const { error } = await db.from("gates").upsert(
+        {
+          campaign_id: row.campaignId,
+          user_company_id: row.userCompanyId,
+          kind: row.kind,
+          token_id: row.tokenId,
+          data_json: (row.data ?? null) as never,
+          status: "waiting",
+        },
+        { onConflict: "token_id", ignoreDuplicates: true },
+      );
+      check(error, "open gate");
+    },
+    async markDecided(tokenId: string, decision: GateDecision) {
+      const { error } = await db
+        .from("gates")
+        .update({ status: "decided", decision_json: decision as never, decided_at: new Date().toISOString() })
+        .eq("token_id", tokenId);
+      check(error, "mark gate decided");
+    },
+    async markTimedOut(tokenId) {
+      const { error } = await db.from("gates").update({ status: "timed_out" }).eq("token_id", tokenId).eq("status", "waiting");
+      check(error, "mark gate timed out");
+    },
+    async pauseCampaign(campaignId, reason) {
+      const { data, error } = await db.from("campaigns").select("state").eq("id", campaignId).single();
+      check(error, "read campaign");
+      const { error: e2 } = await db
+        .from("campaigns")
+        .update({ state: "paused", paused_reason: reason, resume_state: data!.state === "paused" ? null : data!.state })
+        .eq("id", campaignId);
+      check(e2, "pause campaign");
+    },
+  };
+}
