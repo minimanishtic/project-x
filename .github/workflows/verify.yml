@@ -1,0 +1,32 @@
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main, build/v1]
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # No live vendor calls in CI (CLAUDE.md Testing).
+      FIXTURE_MODE: replay
+      APP_ENV: local
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # RLS tests run against the Supabase local stack (Docker is available on GitHub runners). D45.
+      - run: pnpm exec supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+      - run: pnpm verify
+      - if: always()
+        run: pnpm exec supabase stop --no-backup
