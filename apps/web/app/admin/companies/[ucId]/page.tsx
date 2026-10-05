@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { editMessageAction, releaseAction, retryCompanyAction } from "../../actions";
 import { ActionForm } from "../../action-form";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,8 @@ interface Claim { id: string; section: string; text: string; source_url: string;
 interface Fit { criteria: { id: string; score: number; weight: number; judge: string; reason: string }[]; fit_score: number; band: string; escalated: boolean }
 
 export default async function AdminCompany({ params }: { params: Promise<{ ucId: string }> }) {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const { ucId } = await params;
   const db = adminDb();
   const { data: uc } = await db

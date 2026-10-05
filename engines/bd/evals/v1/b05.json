@@ -1,0 +1,162 @@
+{
+ "id": "b05",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Neha Kapoor",
+  "headline": "Strategic Partnerships Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Strategic Partnerships Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Closed 6 university partnerships worth $900K in first-year value.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "6",
+       "900k"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Set up quarterly business reviews with the top 10 partners.",
+      "category": "team_leadership",
+      "metrics": [
+       "10"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "edtech"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 8,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Strategic Partnerships Manager",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "6",
+    "900k",
+    "10",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_a",
+   "series_b"
+  ],
+  "industries_in": [
+   "edtech"
+  ],
+  "industries_out": [
+   "Gambling"
+  ],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [
+   "Gambling"
+  ],
+  "stages": [
+   "series_a",
+   "series_b"
+  ],
+  "min_companies": 10
+ }
+}

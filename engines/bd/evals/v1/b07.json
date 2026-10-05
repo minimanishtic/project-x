@@ -1,0 +1,166 @@
+{
+ "id": "b07",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Priya Nair",
+  "headline": "Alliances Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Alliances Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Co-sold with 2 cloud marketplaces, sourcing $2.1M in pipeline.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "2",
+       "2.1m"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Launched 4 joint solutions with technology partners.",
+      "category": "team_leadership",
+      "metrics": [
+       "4"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "cloud",
+   "saas"
+  ],
+  "seniority": "head",
+  "years_experience": 15,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Alliances Manager",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "2",
+    "2.1m",
+    "4",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "head",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 11,
+  "company_stages": [
+   "series_c",
+   "growth",
+   "public"
+  ],
+  "industries_in": [
+   "cloud",
+   "saas"
+  ],
+  "industries_out": [
+   "Forex trading"
+  ],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [
+   "Forex trading"
+  ],
+  "stages": [
+   "series_c",
+   "growth",
+   "public"
+  ],
+  "min_companies": 10
+ }
+}

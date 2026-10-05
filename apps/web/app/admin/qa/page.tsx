@@ -1,10 +1,13 @@
 // Concierge QA queue (SPEC 4.3, BUILD_PLAN 2.2): everything held for review before the user sees it.
 import Link from "next/link";
 import { adminDb } from "@/lib/admin-db";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function QaQueue() {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const db = adminDb();
   const [a, m, c] = await Promise.all([
     db.from("assignments").select("user_company_id, created_at").eq("status", "admin_review"),

@@ -1,0 +1,166 @@
+{
+ "id": "b04",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Marcus Lee",
+  "headline": "Business Development Lead",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Business Development Lead",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Added 140 carrier partners to the marketplace in 10 months.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "140",
+       "10months"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Cut partner activation time from 21 days to 9 days.",
+      "category": "team_leadership",
+      "metrics": [
+       "21days",
+       "9days"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "logistics",
+   "marketplace"
+  ],
+  "seniority": "director",
+  "years_experience": 14,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Business Development Lead",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "140",
+    "10months",
+    "21days",
+    "9days",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US",
+   "IN"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "director",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 10,
+  "company_stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "industries_in": [
+   "logistics",
+   "marketplace"
+  ],
+  "industries_out": [],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US",
+   "IN"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "min_companies": 10
+ }
+}

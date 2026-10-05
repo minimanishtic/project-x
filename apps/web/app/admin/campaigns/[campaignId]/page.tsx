@@ -4,6 +4,7 @@ import { campaignCost } from "@/lib/admin";
 import { adminDb } from "@/lib/admin-db";
 import { decideGateAction } from "../../actions";
 import { ActionForm } from "../../action-form";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ function template(kind: string, ucIds: string[], gateUc: string | null): string 
 }
 
 export default async function AdminCampaign({ params }: { params: Promise<{ campaignId: string }> }) {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const { campaignId } = await params;
   const db = adminDb();
   const { data: c } = await db.from("campaigns").select("id, user_id, state, paused_reason, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle();

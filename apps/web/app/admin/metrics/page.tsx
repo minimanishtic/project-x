@@ -1,9 +1,12 @@
 import { adminDb } from "@/lib/admin-db";
 import { computeMetrics } from "@/lib/metrics";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function Metrics() {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const m = await computeMetrics(adminDb());
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   const rows: [string, string][] = [

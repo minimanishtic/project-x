@@ -1,0 +1,166 @@
+{
+ "id": "b02",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Dana Brooks",
+  "headline": "Head of Partnerships",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Head of Partnerships",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Grew partner-sourced revenue from 8% to 21% of new bookings in two years.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "8%",
+       "21%"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Negotiated 3 integration partnerships with platform vendors.",
+      "category": "team_leadership",
+      "metrics": [
+       "3"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "saas",
+   "devtools"
+  ],
+  "seniority": "manager",
+  "years_experience": 12,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Head of Partnerships",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "8%",
+    "21%",
+    "3",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "manager",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 8,
+  "company_stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "industries_in": [
+   "saas",
+   "devtools"
+  ],
+  "industries_out": [
+   "Crypto trading"
+  ],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [
+   "Crypto trading"
+  ],
+  "stages": [
+   "series_b",
+   "series_c",
+   "growth"
+  ],
+  "min_companies": 10
+ }
+}

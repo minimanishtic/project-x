@@ -1,0 +1,162 @@
+{
+ "id": "b09",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Sara Kim",
+  "headline": "Partnerships Lead",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Partnerships Lead",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Closed 5 distribution deals reaching 3M new users.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "5",
+       "3m"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Ran 11 co-marketing campaigns with partners in one year.",
+      "category": "team_leadership",
+      "metrics": [
+       "11"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "consumer",
+   "media"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 11,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Partnerships Lead",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "5",
+    "3m",
+    "11",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 7,
+  "company_stages": [
+   "seed",
+   "series_a",
+   "series_b"
+  ],
+  "industries_in": [
+   "consumer",
+   "media"
+  ],
+  "industries_out": [],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "seed",
+   "series_a",
+   "series_b"
+  ],
+  "min_companies": 10
+ }
+}

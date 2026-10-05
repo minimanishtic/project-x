@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { adminDb } from "@/lib/admin-db";
 import { startCampaignAction } from "../../actions";
 import { ActionForm } from "../../action-form";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUser({ params }: { params: Promise<{ userId: string }> }) {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const { userId } = await params;
   const db = adminDb();
   const [{ data: p }, { data: campaigns }, { data: sub }] = await Promise.all([

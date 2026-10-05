@@ -2,10 +2,13 @@ import Link from "next/link";
 import { adminDb } from "@/lib/admin-db";
 import { ActionForm } from "./action-form";
 import { sendPauseAction } from "./actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
+  // Page-level guard too: a layout check alone can be skipped on client navigation.
+  await requireAdmin();
   const db = adminDb();
   const [profiles, campaigns, waiting, failed, pause, unknown] = await Promise.all([
     db.from("profiles").select("user_id, email, function, concierge, role, created_at").order("created_at", { ascending: false }).limit(100),

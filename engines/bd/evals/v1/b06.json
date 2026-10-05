@@ -1,0 +1,162 @@
+{
+ "id": "b06",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Owen Carter",
+  "headline": "BD Director",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "BD Director",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Built the reseller channel from zero to 35 resellers across 2 regions.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "35",
+       "2"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Led a team of 6 BD managers.",
+      "category": "team_leadership",
+      "metrics": [
+       "6"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "cybersecurity",
+   "saas"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 6,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "BD Director",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "35",
+    "2",
+    "6",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "IN"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_a",
+   "series_b",
+   "series_c"
+  ],
+  "industries_in": [
+   "cybersecurity",
+   "saas"
+  ],
+  "industries_out": [],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "IN"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_a",
+   "series_b",
+   "series_c"
+  ],
+  "min_companies": 10
+ }
+}

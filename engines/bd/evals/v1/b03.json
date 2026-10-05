@@ -1,0 +1,164 @@
+{
+ "id": "b03",
+ "draft": true,
+ "note": "DRAFT: synthetic BD profile for pipeline checks, needs founder review or replacement",
+ "cv": {
+  "name": "Kavya Rao",
+  "headline": "Senior BD Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Growth Co",
+    "title": "Senior BD Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Opened 9 hospital-network accounts across 3 states in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "9",
+       "3"
+      ],
+      "ats_keywords": [
+       "partnerships"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Ran a pilot program with 2 payer partners that converted to paid contracts.",
+      "category": "team_leadership",
+      "metrics": [
+       "2"
+      ],
+      "ats_keywords": [
+       "partners"
+      ],
+      "weight": 0.6
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Business Development Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Qualified inbound partner leads and handed 40 to account executives in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "lead qualification"
+      ],
+      "weight": 0.7
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Partnerships",
+   "Business development",
+   "Negotiation",
+   "Pipeline management"
+  ],
+  "awards": [],
+  "industries": [
+   "healthtech"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 7,
+  "facts": {
+   "employers": [
+    "Example Growth Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Senior BD Manager",
+    "Business Development Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "9",
+    "3",
+    "2",
+    "40"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "IN"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "manager",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "seed",
+   "series_a"
+  ],
+  "industries_in": [
+   "healthtech"
+  ],
+  "industries_out": [
+   "Gambling",
+   "Adult content"
+  ],
+  "role_families_out": [
+   "Product Manager"
+  ],
+  "target_lanes": [
+   "business_development",
+   "partnerships"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "IN"
+  ],
+  "excluded_industries": [
+   "Gambling",
+   "Adult content"
+  ],
+  "stages": [
+   "seed",
+   "series_a"
+  ],
+  "min_companies": 10
+ }
+}
