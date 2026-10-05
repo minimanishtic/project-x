@@ -25,7 +25,8 @@ async function reloadUntil(page: Page, path: string, text: string | RegExp, minu
   const end = Date.now() + minutes * 60_000;
   for (;;) {
     await page.goto(path);
-    if (await page.getByText(text).first().isVisible().catch(() => false)) return;
+    // Pages stream in behind loading.tsx, so give the content a moment instead of checking instantly.
+    if (await page.getByText(text).first().waitFor({ state: "visible", timeout: 5000 }).then(() => true, () => false)) return;
     if (Date.now() > end) throw new Error(`timed out waiting for "${text}" on ${path}`);
     await page.waitForTimeout(2000);
   }

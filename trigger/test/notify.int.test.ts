@@ -63,13 +63,16 @@ describe("gate notifications", () => {
   });
 
   it("reminds at 24 h and again at 72 h, once each", async () => {
+    // The scan is global (other suites and e2e runs leave pending gates), so assert only on this user's mail.
     const a = adapter();
+    const mine = () => a.sent.filter((s) => s.to === email).map((s) => s.subject);
     await pgc.query(`insert into gates (campaign_id, kind, token_id, created_at) values ($1,'g2',$2, $3)`, [campaignId, `tok-rem-${userId}`, new Date(now.getTime() - 30 * 3_600_000).toISOString()]);
-    expect(await sendGateReminders(db, a.resend, "http://x", now)).toEqual({ first: 1, second: 0 });
-    expect(await sendGateReminders(db, a.resend, "http://x", now)).toEqual({ first: 0, second: 0 });
-    const later = new Date(now.getTime() + 50 * 3_600_000);
-    expect(await sendGateReminders(db, a.resend, "http://x", later)).toEqual({ first: 0, second: 1 });
-    expect(a.sent.map((s) => s.subject)).toEqual(["Project X: a step needs you", "Project X: still waiting for you"]);
+    await sendGateReminders(db, a.resend, "http://x", now);
+    expect(mine()).toEqual(["Project X: a step needs you"]);
+    await sendGateReminders(db, a.resend, "http://x", now);
+    expect(mine()).toHaveLength(1);
+    await sendGateReminders(db, a.resend, "http://x", new Date(now.getTime() + 50 * 3_600_000));
+    expect(mine()).toEqual(["Project X: a step needs you", "Project X: still waiting for you"]);
   });
 
   it("sends one daily digest when something needs the user", async () => {
