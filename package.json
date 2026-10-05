@@ -23,7 +23,8 @@
     "smoke:observability": "tsx scripts/smoke-observability.ts",
     "live-run": "tsx scripts/live-run.ts",
     "dev:worker": "tsx scripts/local-worker.ts",
-    "loadtest": "tsx scripts/loadtest.ts"
+    "loadtest": "tsx scripts/loadtest.ts",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",

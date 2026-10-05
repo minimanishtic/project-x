@@ -32,5 +32,8 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+      # Browser e2e (BUILD_PLAN 2.9): local stack, local worker, offline demo model.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
       - if: always()
         run: pnpm exec supabase stop --no-backup

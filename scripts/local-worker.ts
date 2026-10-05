@@ -6,6 +6,10 @@ import { localRunner } from "../trigger/src/local-runner";
 const PORT = Number(process.env.LOCAL_WORKER_PORT ?? 3901);
 
 createServer(async (req, res) => {
+  if (req.method === "GET" && req.url === "/health") {
+    res.writeHead(200).end("ok");
+    return;
+  }
   if (req.method !== "POST" || (req.socket.remoteAddress ?? "").replace("::ffff:", "") !== "127.0.0.1") {
     res.writeHead(404).end();
     return;

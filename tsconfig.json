@@ -11,7 +11,9 @@
     "evals/**/*.ts",
     "supabase/tests/**/*.ts",
     "vitest.config.ts",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "e2e/**/*.ts",
+    "playwright.config.ts"
   ],
   "exclude": [
     "node_modules",

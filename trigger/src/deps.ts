@@ -11,6 +11,7 @@ import { createTracer } from "@app/integrations/langfuse";
 import { createOpsAlerter } from "@app/integrations/ops";
 import { ResendAdapter } from "@app/integrations/resend";
 import { gateNotifier } from "./notify";
+import { demoApollo, demoSources } from "./demo-sources";
 import { dbRunCounter } from "./persist";
 import { triggerTokens } from "./runtime";
 import type { WorkflowDeps } from "./workflow";
@@ -29,13 +30,15 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
   const env = serverEnv();
   const db = createServiceClient(env);
   const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) };
+  const demo = process.env.LLM_MODE === "demo" && env.APP_ENV === "local";
   return {
     db,
     llm: llmFor(env, db, rt),
     tokens,
     notify: gateNotifier(db, new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST }), env.NEXT_PUBLIC_APP_URL),
-    sources: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
-    apollo: new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
+    // Demo mode (local only) stubs the job boards and Apollo too, so nothing needs a vendor key.
+    sources: demo ? demoSources : { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
+    apollo: demo ? demoApollo : new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
     storage: {
       async upload(path, bytes, contentType) {
         const { error } = await db.storage.from("generated").upload(path, bytes, { contentType, upsert: true });

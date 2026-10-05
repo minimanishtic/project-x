@@ -1,0 +1,34 @@
+// Browser e2e (BUILD_PLAN 2.9) against the local stack: web (next dev), local worker (demo model), Supabase local.
+// Keys come from `supabase status` and are passed as process env; no .env file is read or written.
+import { execFileSync } from "node:child_process";
+import { defineConfig, devices } from "@playwright/test";
+
+const status = JSON.parse(execFileSync("pnpm", ["exec", "supabase", "status", "-o", "json"], { encoding: "utf8" }).replace(/^[^{]*/, "")) as Record<string, string>;
+const WEB_PORT = 3200;
+const env = {
+  APP_ENV: "local",
+  LLM_MODE: "demo",
+  FIXTURE_MODE: "replay",
+  NEXT_PUBLIC_APP_URL: `http://localhost:${WEB_PORT}`,
+  NEXT_PUBLIC_SUPABASE_URL: status.API_URL!,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: status.PUBLISHABLE_KEY!,
+  SUPABASE_SECRET_KEY: status.SECRET_KEY!,
+  SUPABASE_DB_URL: status.DB_URL!,
+  LOCAL_WORKER_PORT: "3901",
+  MAILPIT_URL: status.MAILPIT_URL ?? "http://127.0.0.1:54324",
+};
+Object.assign(process.env, env);
+
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 10 * 60_000,
+  expect: { timeout: 60_000 },
+  fullyParallel: false,
+  workers: 1,
+  reporter: [["list"]],
+  use: { baseURL: env.NEXT_PUBLIC_APP_URL, trace: "retain-on-failure", ...devices["Desktop Chrome"] },
+  webServer: [
+    { command: "pnpm dev:worker", url: "http://127.0.0.1:3901/health", env, reuseExistingServer: false, timeout: 120_000 },
+    { command: `pnpm --filter @app/web exec next dev --port ${WEB_PORT}`, url: `http://localhost:${WEB_PORT}/`, env, reuseExistingServer: false, timeout: 600_000 },
+  ],
+});

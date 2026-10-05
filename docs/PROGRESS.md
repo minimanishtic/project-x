@@ -133,7 +133,7 @@ Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit a
 - [x] 2.6 Resend: gate-ready emails, daily digest, reminders and timeouts (SPEC 4.2), allowlist outside production
 - [x] 2.7 Dashboard: cycle usage, pending gates, reply rate with completeness
 - [x] 2.8 Billing live/test by env; cancel flow with reason captured to events
-- [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply
+- [x] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply
 - [x] 2.10 Mini load test: 10 synthetic users, full cycle on fixtures, SLO results
 - [x] 2.11 Google sign-in through Supabase Auth: built behind NEXT_PUBLIC_GOOGLE_SIGNIN; live sign-in NEEDS-KEY (Google OAuth client)
 
