@@ -134,8 +134,8 @@ Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit a
 - [x] 2.7 Dashboard: cycle usage, pending gates, reply rate with completeness
 - [x] 2.8 Billing live/test by env; cancel flow with reason captured to events
 - [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply
-- [ ] 2.10 Mini load test: 10 synthetic users, full cycle on fixtures, SLO results
-- [ ] 2.11 Google sign-in through Supabase Auth (NEEDS-KEY: Google OAuth client)
+- [x] 2.10 Mini load test: 10 synthetic users, full cycle on fixtures, SLO results
+- [x] 2.11 Google sign-in through Supabase Auth: built behind NEXT_PUBLIC_GOOGLE_SIGNIN; live sign-in NEEDS-KEY (Google OAuth client)
 
 ### Autopilot pause: 2026-10-05
 Paused mid-Phase 2 because the machine is out of headroom: the data volume is 99% full (about 5 GB free of 460 GB) and RAM is 8 GB, so it swaps heavily (load average above 60). `next build` went from 24 s to 48 min; a single DB test file takes over 10 min. Risk of a full disk corrupting the local Supabase database.
@@ -146,3 +146,8 @@ Uncommitted work in the tree (written, typechecked, not yet verified or committe
 - 2.6 notifications: `packages/integrations/src/resend`, `trigger/src/notify.ts`, `trigger/src/tasks/notifications.ts`, test `trigger/test/notify.int.test.ts` (running when paused).
 Resume: free disk space, then run `bash scripts/vcommit.sh "feat(web): user gate pages, QA queue, notifications (2.1, 2.2, 2.6)"` and continue from the first unticked Phase 2 task.
 - 2026-10-05: resumed after disk cleanup (25 GB free, load average about 13).
+
+### Mini load test (task 2.10): 2026-10-05
+Command: `pnpm loadtest --users 10` (local stack, offline demo model, stubbed job boards and Apollo, gates decided automatically, 2 approved companies per user). `real 7.94` s.
+Result: lostCampaigns 0, lostPipelines 0 (20 of 20 companies reached `tracking`), crossUserRowsVisible 0, duplicateSends 0, gate decisions 80, gate resume latency p50 72 ms / p95 217 ms / max 149 to 217 ms across two runs. All four SLO checks true.
+Note: only 4 of 40 approved emails could be marked sent: every synthetic user targeted the same demo companies, so the 30-day collision rule (D72) correctly blocked the other users. Real users with different shortlists will not overlap this much. Live LLM latency is not represented (NEEDS-KEY); Phase 5 repeats this at 100 users with realistic latency.

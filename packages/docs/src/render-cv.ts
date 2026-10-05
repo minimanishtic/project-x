@@ -51,10 +51,10 @@ export async function renderCvPdf(l: CvLayout): Promise<Uint8Array> {
       h(Text, null, l.summary),
       h(Text, { style: s.h }, "Experience"),
       ...l.experience.map((e, i) =>
-        h(View, { key: i, wrap: false }, h(Text, { style: s.role }, e.heading), h(Text, { style: s.dates }, e.dates), ...e.bullets.map((b, j) => h(Text, { key: j, style: s.bullet }, `• ${b}`))),
+        h(View, { key: `exp-${i}`, wrap: false }, h(Text, { style: s.role }, e.heading), h(Text, { style: s.dates }, e.dates), ...e.bullets.map((b, j) => h(Text, { key: j, style: s.bullet }, `• ${b}`))),
       ),
       h(Text, { style: s.h }, "Education"),
-      ...l.education.map((e, i) => h(Text, { key: i }, e)),
+      ...l.education.map((e, i) => h(Text, { key: `edu-${i}` }, e)),
       h(Text, { style: s.h }, "Skills"),
       h(Text, null, l.skills),
     ),

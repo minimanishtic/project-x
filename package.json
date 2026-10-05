@@ -22,7 +22,8 @@
     "env:local": "tsx scripts/print-local-env.ts",
     "smoke:observability": "tsx scripts/smoke-observability.ts",
     "live-run": "tsx scripts/live-run.ts",
-    "dev:worker": "tsx scripts/local-worker.ts"
+    "dev:worker": "tsx scripts/local-worker.ts",
+    "loadtest": "tsx scripts/loadtest.ts"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",
@@ -31,7 +32,9 @@
     "@app/engines": "workspace:*",
     "@app/integrations": "workspace:*",
     "@app/schemas": "workspace:*",
+    "@app/trigger": "workspace:*",
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
     "@sentry/node": "11.4.0",
     "@supabase/supabase-js": "2.117.2",
     "@types/node": "24.19.1",
@@ -45,7 +48,6 @@
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.0",
-    "vitest": "5.0.3",
-    "@app/trigger": "workspace:*"
+    "vitest": "5.0.3"
   }
 }
