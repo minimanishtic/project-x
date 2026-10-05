@@ -21,7 +21,8 @@
     "db:types": "supabase gen types typescript --local > packages/schemas/src/db.generated.ts",
     "env:local": "tsx scripts/print-local-env.ts",
     "smoke:observability": "tsx scripts/smoke-observability.ts",
-    "live-run": "tsx scripts/live-run.ts"
+    "live-run": "tsx scripts/live-run.ts",
+    "dev:worker": "tsx scripts/local-worker.ts"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",
@@ -44,6 +45,7 @@
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.0",
-    "vitest": "5.0.3"
+    "vitest": "5.0.3",
+    "@app/trigger": "workspace:*"
   }
 }

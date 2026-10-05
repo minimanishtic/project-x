@@ -1,0 +1,22 @@
+// LOCAL ONLY: stands in for Stripe test checkout until STRIPE_* keys exist (NEEDS-KEY: STRIPE_SECRET_KEY).
+// Refused when APP_ENV is not "local" or when a Stripe key is configured.
+import { NextResponse } from "next/server";
+import { serverEnv } from "@app/core/env";
+import { withUser } from "@/lib/api";
+import { runner } from "@/lib/runner";
+
+export async function POST() {
+  const env = serverEnv();
+  if (env.APP_ENV !== "local" || env.STRIPE_SECRET_KEY) return NextResponse.json({ error: "Not available." }, { status: 404 });
+  return withUser(async (user, db) => {
+    await db.from("subscriptions").upsert(
+      { user_id: user.id, status: "active", price_id: "local_test_price", current_period_end: new Date(Date.now() + 30 * 86_400_000).toISOString() },
+      { onConflict: "user_id" },
+    );
+    await db.from("events").insert({ user_id: user.id, name: "billing.local_test_subscription", props_json: {} });
+    // Resume a campaign waiting for payment, like the Stripe webhook does.
+    const { data } = await db.from("campaigns").select("payment_token_id").eq("user_id", user.id).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
+    for (const c of data ?? []) await runner.completeToken()(c.payment_token_id!, { paid: true, local: true });
+    return NextResponse.json({ ok: true });
+  });
+}

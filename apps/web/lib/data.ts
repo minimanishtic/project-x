@@ -1,0 +1,116 @@
+// User-scoped server data access. Global tables (companies, signals, contacts) are closed to clients by RLS, so pages
+// read them here with the secret key and an explicit owner filter. Contact emails are revealed only from Gate 5 on.
+import type { Db } from "@app/integrations/db";
+
+export const EMAIL_VISIBLE_STATUSES = ["await_g5", "sending", "tracking", "done"];
+
+export async function currentCampaign(db: Db, userId: string) {
+  const { data } = await db
+    .from("campaigns")
+    .select("id, state, paused_reason, counters_json, created_at")
+    .eq("user_id", userId)
+    .neq("state", "closed")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data;
+}
+
+export async function waitingGates(db: Db, campaignId: string) {
+  const { data } = await db.from("gates").select("id, kind, user_company_id, created_at").eq("campaign_id", campaignId).eq("status", "waiting").order("created_at");
+  return data ?? [];
+}
+
+export interface OwnedCompany {
+  id: string;
+  status: string;
+  fit_score: number | null;
+  why_you: string | null;
+  fit: { criteria: { id: string; score: number; weight: number; reason: string }[]; fit_score: number; band: string } | null;
+  company: { id: string; name: string; domain: string; stage: string | null; size: string | null; brief: { claims?: { id: string; section: string; text: string; source_url: string; observed_at: string }[]; verdict?: string; limited_sources?: boolean } | null };
+  campaignId: string;
+  selectedProblemId: string | null;
+}
+
+export async function ownedCompanies(db: Db, userId: string, campaignId: string): Promise<OwnedCompany[]> {
+  const { data } = await db
+    .from("user_companies")
+    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .eq("campaign_id", campaignId)
+    .eq("campaigns.user_id", userId)
+    .order("fit_score", { ascending: false });
+  return (data ?? []).map(toOwned);
+}
+
+export async function ownedCompany(db: Db, userId: string, userCompanyId: string): Promise<OwnedCompany | null> {
+  const { data } = await db
+    .from("user_companies")
+    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .eq("id", userCompanyId)
+    .eq("campaigns.user_id", userId)
+    .maybeSingle();
+  return data ? toOwned(data) : null;
+}
+
+function toOwned(r: Record<string, unknown>): OwnedCompany {
+  const c = r.companies as { id: string; name: string; domain: string; stage: string | null; size: string | null; brief_json: OwnedCompany["company"]["brief"] };
+  return {
+    id: r.id as string,
+    status: r.status as string,
+    fit_score: r.fit_score as number | null,
+    why_you: r.why_you as string | null,
+    fit: r.fit_breakdown_json as OwnedCompany["fit"],
+    company: { id: c.id, name: c.name, domain: c.domain, stage: c.stage, size: c.size, brief: c.brief_json },
+    campaignId: r.campaign_id as string,
+    selectedProblemId: r.selected_problem_id as string | null,
+  };
+}
+
+export async function topSignals(db: Db, companyId: string, n = 3) {
+  const { data } = await db.from("company_signals").select("type, value_json, source_url, observed_at").eq("company_id", companyId).order("observed_at", { ascending: false }).limit(n);
+  return data ?? [];
+}
+
+export async function problemsFor(db: Db, userCompanyId: string) {
+  const { data } = await db.from("user_problem_fits").select("id, matching_win_id, problem_statements!inner(id, statement, evidence_json)").eq("user_company_id", userCompanyId);
+  return (data ?? []).map((f) => {
+    const p = f.problem_statements as unknown as { id: string; statement: string; evidence_json: { source_url: string; observed_at: string; text: string }[] };
+    return { id: p.id, statement: p.statement, evidence: p.evidence_json, matchingWinId: f.matching_win_id };
+  });
+}
+
+/** Only released assignments are shown (concierge hold, SPEC 4.3). */
+export async function releasedAssignment(db: Db, userCompanyId: string) {
+  const { data } = await db
+    .from("assignments")
+    .select("id, version, status, file_path, body_json")
+    .eq("user_company_id", userCompanyId)
+    .eq("released_to_user", true)
+    .neq("status", "superseded")
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return data;
+}
+
+export async function rolesWithCvs(db: Db, userId: string, companyId: string) {
+  const { data } = await db.from("roles").select("id, title, url, location, source, tailored_cvs(id, status, pdf_path, docx_path, user_id, released_to_user)").eq("company_id", companyId);
+  return (data ?? [])
+    .map((r) => ({ ...r, cvs: (r.tailored_cvs as unknown as { id: string; status: string; pdf_path: string | null; docx_path: string | null; user_id: string; released_to_user: boolean }[]).filter((c) => c.user_id === userId && c.released_to_user) }))
+    .filter((r) => r.cvs.length > 0);
+}
+
+/** Drafts and contacts for Gate 5. Emails only when the company has reached Gate 5. */
+export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
+  const { data } = await db
+    .from("outreach_messages")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, contacts!inner(name, title, email)")
+    .eq("user_company_id", uc.id)
+    .eq("released_to_user", true)
+    .order("kind");
+  const reveal = EMAIL_VISIBLE_STATUSES.includes(uc.status);
+  return (data ?? []).map((m) => {
+    const c = m.contacts as unknown as { name: string; title: string; email: string | null };
+    return { ...m, contacts: undefined, contact: { name: c.name, title: c.title, email: reveal ? c.email : null } };
+  });
+}

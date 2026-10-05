@@ -1,0 +1,84 @@
+import { createClient } from "@supabase/supabase-js";
+import type pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Database } from "@app/schemas";
+import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
+import { outreachFor, ownedCompany } from "../lib/data";
+import { confirmFollowUp, markReply, markSent, replyStats } from "../lib/outreach";
+
+let pgc: pg.Client;
+let db: ReturnType<typeof createClient<Database>>;
+let owner: string, other: string, ucId: string, initial: string, fu1: string, contactId: string;
+const tag = Date.now().toString(36);
+const now = new Date("2026-10-05T12:00:00Z");
+
+beforeAll(async () => {
+  pgc = await connect();
+  const k = localKeys();
+  db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
+  owner = await createUser(pgc, "o");
+  other = await createUser(pgc, "x");
+  const camp = (await pgc.query(`insert into campaigns (user_id, state) values ($1,'active') returning id`, [owner])).rows[0].id;
+  const company = (await pgc.query(`insert into companies (domain, name) values ($1,'Acme') returning id`, [`out-${tag}.test`])).rows[0].id;
+  ucId = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'drafting') returning id`, [camp, company])).rows[0].id;
+  contactId = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ($1,'Ann','VP Product',$2,'verified') returning id`, [company, `ann-${tag}@acme.test`])).rows[0].id;
+  initial = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'initial','b','approved',true) returning id`, [ucId, contactId])).rows[0].id;
+  fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','f','draft',true,'2026-10-08T00:00:00Z') returning id`, [ucId, contactId])).rows[0].id;
+  await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'follow_up_2','f2','draft',true)`, [ucId, contactId]);
+});
+afterAll(async () => {
+  await pgc.query(`delete from auth.users where id = any($1)`, [[owner, other]]);
+  await pgc.query(`delete from companies where domain = $1`, [`out-${tag}.test`]);
+  await pgc.query(`delete from suppression_list where email = $1`, [`ann-${tag}@acme.test`]);
+  await pgc.end();
+});
+
+describe("contact email reveal (SPEC 15: only at Gate 5)", () => {
+  it("hides the email before Gate 5 and shows it from Gate 5", async () => {
+    let uc = (await ownedCompany(db, owner, ucId))!;
+    expect((await outreachFor(db, owner, uc))[0]!.contact.email).toBeNull();
+    await pgc.query(`update user_companies set status='await_g5' where id=$1`, [ucId]);
+    uc = (await ownedCompany(db, owner, ucId))!;
+    expect((await outreachFor(db, owner, uc))[0]!.contact.email).toBe(`ann-${tag}@acme.test`);
+    expect(await ownedCompany(db, other, ucId)).toBeNull();
+  });
+});
+
+describe("copy-to-send, follow-ups and replies", () => {
+  it("only the owner can mark an approved email as sent, which records a touch", async () => {
+    expect((await markSent(db, other, initial, now)).status).toBe(404);
+    expect((await markSent(db, owner, fu1, now)).status).toBe(409);
+    expect((await markSent(db, owner, initial, now)).status).toBe(200);
+    expect((await markSent(db, owner, initial, now)).status).toBe(409);
+    const t = await pgc.query(`select count(*)::int n from contact_touches where contact_id=$1 and user_id=$2`, [contactId, owner]);
+    expect(t.rows[0].n).toBe(1);
+  });
+
+  it("holds the follow-up until its wait time passes, then confirms it", async () => {
+    expect((await confirmFollowUp(db, owner, fu1, now)).body).toEqual({ error: "Wait until 2026-10-08 before following up." });
+    const later = new Date("2026-10-09T00:00:00Z");
+    expect((await confirmFollowUp(db, owner, fu1, later)).status).toBe(200);
+    const m = await pgc.query(`select status from outreach_messages where id=$1`, [fu1]);
+    expect(m.rows[0].status).toBe("approved");
+  });
+
+  it("a reply cancels pending follow-ups and a 'no' adds the contact to the suppression list", async () => {
+    expect((await markReply(db, owner, initial, "maybe")).status).toBe(400);
+    expect((await markReply(db, owner, initial, "no", now)).status).toBe(200);
+    const rows = await pgc.query(`select kind, status from outreach_messages where user_company_id=$1 order by kind`, [ucId]);
+    expect(rows.rows).toEqual([{ kind: "follow_up_1", status: "cancelled" }, { kind: "follow_up_2", status: "cancelled" }, { kind: "initial", status: "sent" }]);
+    const s = await pgc.query(`select reason from suppression_list where email=$1`, [`ann-${tag}@acme.test`]);
+    expect(s.rows[0].reason).toBe("replied no");
+  });
+
+  it("computes reply rate and completeness", () => {
+    const s = replyStats([
+      { kind: "initial", status: "sent", reply_type: "interested", contact_id: "a", followup_confirmed_at: null },
+      { kind: "initial", status: "sent", reply_type: null, contact_id: "b", followup_confirmed_at: null },
+      { kind: "follow_up_1", status: "approved", reply_type: null, contact_id: "b", followup_confirmed_at: "x" },
+      { kind: "initial", status: "sent", reply_type: null, contact_id: "c", followup_confirmed_at: null },
+      { kind: "initial", status: "approved", reply_type: null, contact_id: "d", followup_confirmed_at: null },
+    ]);
+    expect(s).toEqual({ sent: 3, replies: 1, replyRate: 1 / 3, completeness: 2 / 3 });
+  });
+});

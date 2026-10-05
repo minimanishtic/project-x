@@ -9,6 +9,8 @@ import { DbLedger, createServiceClient, dbSpendSource, type Db } from "@app/inte
 import { ApifyJobs, AtsFeeds, CareersPage } from "@app/integrations/jobs";
 import { createTracer } from "@app/integrations/langfuse";
 import { createOpsAlerter } from "@app/integrations/ops";
+import { ResendAdapter } from "@app/integrations/resend";
+import { gateNotifier } from "./notify";
 import { dbRunCounter } from "./persist";
 import { triggerTokens } from "./runtime";
 import type { WorkflowDeps } from "./workflow";
@@ -31,7 +33,7 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
     db,
     llm: llmFor(env, db, rt),
     tokens,
-    notify: { gateReady: async () => {} }, // Resend gate emails arrive in Phase 2 (task 2.6)
+    notify: gateNotifier(db, new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST }), env.NEXT_PUBLIC_APP_URL),
     sources: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
     apollo: new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
     storage: {

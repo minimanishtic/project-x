@@ -3,9 +3,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source.
-  transpilePackages: ["@app/core", "@app/schemas", "@app/integrations", "@app/agents", "@app/engines", "@app/docs", "@app/trigger"],
-  // Native or worker-heavy packages stay external on the server.
-  serverExternalPackages: ["@react-pdf/renderer", "unpdf", "mammoth", "@opentelemetry/sdk-node", "@langfuse/otel"],
+  transpilePackages: ["@app/core", "@app/schemas", "@app/integrations"],
+  // Heavy server-only SDKs stay external (the web app never runs workflow code; D70).
+  serverExternalPackages: ["@opentelemetry/sdk-node", "@langfuse/otel", "@trigger.dev/sdk", "stripe"],
   poweredByHeader: false,
 };
 

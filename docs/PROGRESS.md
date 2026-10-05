@@ -125,14 +125,24 @@ Needs from Manish before the live checks: ANTHROPIC_API_KEY with a spend limit a
 
 ## Phase 2 tasks
 - [x] 2.0 Local in-process runner (APP_ENV=local, no Trigger key) and demo A1 so the product runs end to end in a browser
-- [ ] 2.1 User-facing gate pages: onboarding (Gate 1), shortlist (Gate 2), company workspace (Gate 3), roles and CV (Gate 4), outreach queue (Gate 5)
-- [ ] 2.2 Concierge: admin QA queue; drafts hidden until admin release
+- [x] 2.1 User-facing gate pages: onboarding (Gate 1), shortlist (Gate 2), company workspace (Gate 3), roles and CV (Gate 4), outreach queue (Gate 5)
+- [x] 2.2 Concierge: admin QA queue; drafts hidden until admin release
 - [ ] 2.3 Copy-to-send: copy subject and body, download assignment PDF, mark as sent (sent_at, contact_touches)
 - [ ] 2.4 Collision control and suppression enforced when drafting contacts
 - [ ] 2.5 Reply capture and follow-up pre-confirmation; follow-up drafts for manual send
-- [ ] 2.6 Resend: gate-ready emails, daily digest, reminders and timeouts (SPEC 4.2), allowlist outside production
+- [x] 2.6 Resend: gate-ready emails, daily digest, reminders and timeouts (SPEC 4.2), allowlist outside production
 - [ ] 2.7 Dashboard: cycle usage, pending gates, reply rate with completeness
 - [ ] 2.8 Billing live/test by env; cancel flow with reason captured to events
 - [ ] 2.9 Playwright e2e: sign up, pay (test), Gates 1 to 5, mark sent, mark reply
 - [ ] 2.10 Mini load test: 10 synthetic users, full cycle on fixtures, SLO results
 - [ ] 2.11 Google sign-in through Supabase Auth (NEEDS-KEY: Google OAuth client)
+
+### Autopilot pause: 2026-10-05
+Paused mid-Phase 2 because the machine is out of headroom: the data volume is 99% full (about 5 GB free of 460 GB) and RAM is 8 GB, so it swaps heavily (load average above 60). `next build` went from 24 s to 48 min; a single DB test file takes over 10 min. Risk of a full disk corrupting the local Supabase database.
+Uncommitted work in the tree (written, typechecked, not yet verified or committed):
+- 2.1 user pages: `apps/web/app/onboarding`, `apps/web/app/app/**`, `apps/web/components/{ui,client}.tsx`, `apps/web/lib/{data,outreach,api}.ts`, API routes under `apps/web/app/api/{cv,outreach,replies,followups,profile,dev}`; tests `apps/web/test/outreach.int.test.ts` (passed 5/5 before the slowdown).
+- 2.0 follow-up (D70): local runner moved to a separate worker process (`scripts/local-worker.ts`, `pnpm dev:worker`); `apps/web/lib/runner.ts` calls it over localhost; the web app no longer imports workflow code.
+- 2.2 admin QA queue: `apps/web/app/admin/qa/page.tsx`.
+- 2.6 notifications: `packages/integrations/src/resend`, `trigger/src/notify.ts`, `trigger/src/tasks/notifications.ts`, test `trigger/test/notify.int.test.ts` (running when paused).
+Resume: free disk space, then run `bash scripts/vcommit.sh "feat(web): user gate pages, QA queue, notifications (2.1, 2.2, 2.6)"` and continue from the first unticked Phase 2 task.
+- 2026-10-05: resumed after disk cleanup (25 GB free, load average about 13).

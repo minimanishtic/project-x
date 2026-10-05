@@ -62,6 +62,6 @@ describe("local runner", () => {
     }
     expect(g2).toBeTruthy();
     expect(localRunner.errors()).toEqual([]);
-    await expect(localRunner.completeToken("local_waitpoint_unknown", {})).rejects.toThrow(/not waiting/);
+    await expect(localRunner.completeToken("local_waitpoint_unknown", {})).rejects.toThrow(/not known to this worker/);
   }, 60_000);
 });

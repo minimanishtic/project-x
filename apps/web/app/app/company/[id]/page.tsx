@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AutoRefresh } from "@/components/client";
+import { Card, PageTitle, Source, StatusPill } from "@/components/ui";
+import { adminDb, signedUrl } from "@/lib/admin-db";
+import { requireUser } from "@/lib/auth";
+import { ownedCompany, problemsFor, releasedAssignment, waitingGates } from "@/lib/data";
+import { ProblemDecision } from "../../gate-actions";
+
+export const dynamic = "force-dynamic";
+
+export default async function CompanyWorkspace({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await requireUser(`/app/company/${id}`);
+  const db = adminDb();
+  const uc = await ownedCompany(db, user.id, id);
+  if (!uc) notFound();
+  const [problems, assignment, gates] = await Promise.all([problemsFor(db, id), releasedAssignment(db, id), waitingGates(db, uc.campaignId)]);
+  const g3 = gates.find((g) => g.kind === "g3" && g.user_company_id === id);
+  const pdf = await signedUrl(assignment?.file_path ?? null);
+  const body = assignment?.body_json as { markdown?: string } | undefined;
+  const claims = uc.company.brief?.claims ?? [];
+  return (
+    <main className="space-y-4">
+      {["researching"].includes(uc.status) && <AutoRefresh />}
+      <PageTitle title={uc.company.name} sub={uc.company.domain} />
+      <div className="flex flex-wrap gap-3 text-sm">
+        <StatusPill status={uc.status} />
+        <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
+        <Link className="underline" href={`/app/company/${id}/outreach`}>Emails</Link>
+      </div>
+      <Card>
+        <h2 className="font-semibold">What we found</h2>
+        {uc.company.brief?.limited_sources && <p className="text-xs text-amber-800">Limited sources: treat this brief with care.</p>}
+        <ul className="mt-2 space-y-1 text-sm">
+          {claims.map((c) => <li key={c.id}>{c.text} <Source url={c.source_url} date={c.observed_at} /></li>)}
+        </ul>
+      </Card>
+      <Card>
+        <h2 className="font-semibold">Your assignment</h2>
+        {!assignment && <p className="mt-2 text-sm text-neutral-700">{uc.status === "researching" ? "Running: researching and writing." : "Our team is reviewing it. You will get an email when it is ready."}</p>}
+        {assignment && (
+          <div className="mt-2 space-y-3">
+            <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body?.markdown}</pre>
+            {pdf && <a className="text-sm underline" href={pdf}>Download PDF</a>}
+          </div>
+        )}
+      </Card>
+      {g3 && assignment && (
+        <Card>
+          <ProblemDecision gateId={g3.id} problems={problems} selected={uc.selectedProblemId} version={assignment.version} />
+        </Card>
+      )}
+    </main>
+  );
+}

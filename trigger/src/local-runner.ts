@@ -16,11 +16,13 @@ class LocalTokens implements TokenRuntime {
   private waiters = new Map<string, (r: Result) => void>();
   private done = new Map<string, unknown>();
   private keys = new Map<string, string>();
+  private created = new Set<string>();
   async createToken(opts: { idempotencyKey: string }) {
     let id = this.keys.get(opts.idempotencyKey);
     if (!id) {
       id = `local_waitpoint_${crypto.randomUUID()}`;
       this.keys.set(opts.idempotencyKey, id);
+      this.created.add(id);
     }
     return { id };
   }
@@ -28,12 +30,14 @@ class LocalTokens implements TokenRuntime {
     if (this.done.has(id)) return Promise.resolve({ ok: true, output: this.done.get(id) });
     return new Promise((resolve) => this.waiters.set(id, resolve));
   }
+  /** Like Trigger.dev, a token may be completed before the run starts waiting on it. */
   async complete(id: string, output: unknown): Promise<void> {
-    const w = this.waiters.get(id);
-    if (!w) throw new Error("This step is not waiting in this server process (the local runner was restarted). Start a new cycle.");
+    if (!this.created.has(id)) throw new Error("This step is not known to this worker (the local worker was restarted). Start a new cycle.");
+    if (this.done.has(id)) throw new Error("This step was already decided.");
     this.done.set(id, output);
+    const w = this.waiters.get(id);
     this.waiters.delete(id);
-    w({ ok: true, output });
+    w?.({ ok: true, output });
   }
 }
 
