@@ -25,3 +25,7 @@ evals/reports/*.local.*
 evals/reports/*-demo*
 fixtures/anthropic/
 *.local.*
+
+# Personal live-run inputs (never committed)
+my-preferences.json
+*.local.json
