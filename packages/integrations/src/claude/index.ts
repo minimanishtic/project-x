@@ -129,7 +129,7 @@ export class ClaudeAdapter {
 
   private buildParams<S extends z.ZodType>(spec: ModelSpec, req: StructuredRequest<S>, format: ReturnType<typeof zodOutputFormat<S>>) {
     const tools: Anthropic.ToolUnion[] = req.maxWebSearches
-      ? [{ type: "web_search_20260209", name: "web_search", max_uses: req.maxWebSearches }]
+      ? [{ type: spec.webSearchTool, name: "web_search", max_uses: req.maxWebSearches } as Anthropic.ToolUnion]
       : [];
     return {
       model: spec.id,
@@ -147,24 +147,53 @@ export class ClaudeAdapter {
     };
   }
 
+  /** Server tools can pause a long turn (stop_reason "pause_turn"); we send the paused message back unchanged. */
+  static readonly MAX_PAUSE_CONTINUATIONS = 3;
+
   private async send(params: ReturnType<ClaudeAdapter["buildParams"]>): Promise<RawResult> {
-    let res;
-    try {
-      res = await this.sdk().messages.parse(params as Parameters<Anthropic["messages"]["parse"]>[0]);
-    } catch (err) {
-      throw toVendorError(err);
+    // https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool ("pause_turn stop reason")
+    let messages: Anthropic.MessageParam[] = [...params.messages];
+    let usage: Anthropic.Usage | null = null;
+    for (let attempt = 0; ; attempt++) {
+      let res;
+      try {
+        res = await this.sdk().messages.parse({ ...params, messages } as Parameters<Anthropic["messages"]["parse"]>[0]);
+      } catch (err) {
+        throw toVendorError(err);
+      }
+      usage = usage ? addUsage(usage, res.usage) : res.usage;
+      if (res.stop_reason === "pause_turn") {
+        if (attempt >= ClaudeAdapter.MAX_PAUSE_CONTINUATIONS) {
+          throw new VendorError(`Turn still paused after ${attempt} continuations.`, "anthropic", "needs_human");
+        }
+        messages = [...messages, { role: "assistant", content: res.content as Anthropic.ContentBlockParam[] }];
+        continue;
+      }
+      if (res.stop_reason === "refusal") {
+        throw new VendorError("Claude declined the request (refusal).", "anthropic", "needs_human");
+      }
+      if (res.stop_reason === "max_tokens" || res.stop_reason === "model_context_window_exceeded") {
+        throw new VendorError(`Output truncated (${res.stop_reason}).`, "anthropic", "terminal");
+      }
+      if (res.parsed_output == null) {
+        throw new VendorError("No structured output in response.", "anthropic", "needs_human");
+      }
+      return { output: res.parsed_output, usage, model: res.model };
     }
-    if (res.stop_reason === "refusal") {
-      throw new VendorError("Claude declined the request (refusal).", "anthropic", "needs_human");
-    }
-    if (res.stop_reason === "max_tokens" || res.stop_reason === "model_context_window_exceeded") {
-      throw new VendorError(`Output truncated (${res.stop_reason}).`, "anthropic", "terminal");
-    }
-    if (res.parsed_output == null) {
-      throw new VendorError("No structured output in response.", "anthropic", "needs_human");
-    }
-    return { output: res.parsed_output, usage: res.usage, model: res.model };
   }
+}
+
+/** Sums usage across continuation requests so cost covers every request we paid for. */
+function addUsage(a: Anthropic.Usage, b: Anthropic.Usage): Anthropic.Usage {
+  const n = (x: number | null | undefined) => x ?? 0;
+  return {
+    ...b,
+    input_tokens: a.input_tokens + b.input_tokens,
+    output_tokens: a.output_tokens + b.output_tokens,
+    cache_creation_input_tokens: n(a.cache_creation_input_tokens) + n(b.cache_creation_input_tokens),
+    cache_read_input_tokens: n(a.cache_read_input_tokens) + n(b.cache_read_input_tokens),
+    server_tool_use: { ...(b.server_tool_use ?? {}), web_search_requests: n(a.server_tool_use?.web_search_requests) + n(b.server_tool_use?.web_search_requests) } as Anthropic.Usage["server_tool_use"],
+  };
 }
 
 export function toVendorError(err: unknown): VendorError {

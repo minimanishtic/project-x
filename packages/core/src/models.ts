@@ -27,6 +27,11 @@ export interface ModelSpec {
   maxOutputTokens: number;
   /** Retirement commitment from the models overview ("not sooner than"). */
   notRetiredBefore: string;
+  /**
+   * Web search tool version. Dynamic filtering (web_search_20260209) needs Claude 4.6 or later; older models take
+   * the basic tool. https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool (accessed 2026-10-05)
+   */
+  webSearchTool: "web_search_20250305" | "web_search_20260209";
 }
 
 export const MODELS_DOC_ACCESSED = "2026-10-04";
@@ -41,6 +46,7 @@ export const MODEL_TIERS: Record<ModelTier, ModelSpec> = {
     // DECISION-NEEDED: Haiku 4.5 retirement is "not sooner than 2026-10-15". Re-check the deprecations page before
     // launch and pick a successor small model if one is announced (QUESTIONS Q15).
     notRetiredBefore: "2026-10-15",
+    webSearchTool: "web_search_20250305",
   },
   mid: {
     id: "claude-sonnet-5-5",
@@ -50,6 +56,7 @@ export const MODEL_TIERS: Record<ModelTier, ModelSpec> = {
     defaultEffort: "high",
     maxOutputTokens: 128_000,
     notRetiredBefore: "2027-09-28",
+    webSearchTool: "web_search_20260209",
   },
   top: {
     id: "claude-opus-5-5",
@@ -60,6 +67,7 @@ export const MODEL_TIERS: Record<ModelTier, ModelSpec> = {
     defaultEffort: "medium",
     maxOutputTokens: 128_000,
     notRetiredBefore: "2027-09-22",
+    webSearchTool: "web_search_20260209",
   },
 };
 

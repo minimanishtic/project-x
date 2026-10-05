@@ -65,6 +65,36 @@ describe("ClaudeAdapter", () => {
     expect(p.tools).toEqual([{ type: "web_search_20260209", name: "web_search", max_uses: 8 }]);
   });
 
+  it("gives Haiku 4.5 the basic web search tool (dynamic filtering needs Claude 4.6+)", async () => {
+    const r = await rt("off");
+    const client = fakeClient((p) => ok(p.model as string));
+    await new ClaudeAdapter(r, "key", undefined, client).structured({ ...req("small"), maxWebSearches: 8 });
+    const p = client.messages.parse.mock.calls[0]![0] as Record<string, any>;
+    expect(p.model).toBe("claude-haiku-4-5");
+    expect(p.tools).toEqual([{ type: "web_search_20250305", name: "web_search", max_uses: 8 }]);
+  });
+
+  it("continues a paused turn by sending the paused message back, and bills every request", async () => {
+    const r = await rt("off");
+    const paused = { stop_reason: "pause_turn", parsed_output: null, content: [{ type: "server_tool_use", id: "s1", name: "web_search", input: { query: "x" } }], usage: { ...usage, server_tool_use: { web_search_requests: 3 } }, model: "claude-sonnet-5-5" };
+    let n = 0;
+    const client = fakeClient(() => (n++ === 0 ? paused : { ...ok("claude-sonnet-5-5"), usage: { ...usage, server_tool_use: { web_search_requests: 2 } } }));
+    const res = await new ClaudeAdapter(r, "key", undefined, client).structured({ ...req("mid"), maxWebSearches: 8 });
+    expect(res.output).toEqual({ verdict: "fit", reason: "matches" });
+    const second = client.messages.parse.mock.calls[1]![0] as Record<string, any>;
+    expect(second.messages).toHaveLength(2);
+    expect(second.messages[1]).toEqual({ role: "assistant", content: paused.content });
+    // Sonnet 5.5: 2 x (1000 in x $2 + 200 out x $10) per MTok + 5 searches x $0.01
+    expect(res.costUsd).toBeCloseTo(2 * 0.004 + 0.05, 9);
+  });
+
+  it("gives up after repeated pauses instead of looping", async () => {
+    const r = await rt("off");
+    const client = fakeClient(() => ({ stop_reason: "pause_turn", parsed_output: null, content: [], usage, model: "claude-sonnet-5-5" }));
+    await expect(new ClaudeAdapter(r, "key", undefined, client).structured(req("mid"))).rejects.toThrow(/still paused/);
+    expect(client.messages.parse).toHaveBeenCalledTimes(4);
+  });
+
   it("retries overload, then falls back one tier up (small to mid)", async () => {
     const r = await rt("off");
     const overloaded = new Anthropic.APIError(529, undefined, "overloaded", new Headers());
