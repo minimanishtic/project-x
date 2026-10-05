@@ -14,6 +14,7 @@ export const BulletCategory = z.enum([
   "team_leadership",
   "zero_to_one",
   "marketing_gtm",
+  "business_development", // D85: BD engine (partnerships, channel, alliances)
   "strategy",
   "ai_native",
   "other",

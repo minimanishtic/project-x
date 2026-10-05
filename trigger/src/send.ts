@@ -15,6 +15,8 @@ export interface SendDeps {
   appUrl: string;
   now: () => Date;
   log?: (line: string) => void;
+  /** Google OAuth app still in "Testing" status: refresh tokens expire after 7 days, so the reconnect email says so. */
+  oauthAppTesting?: boolean;
   /** Limit a run to these users (tests and admin re-runs). Default: every connected mailbox. */
   userIds?: string[];
 }
@@ -211,10 +213,18 @@ async function revokeMailbox(deps: SendDeps, mb: { id: string; user_id: string }
     {
       to: p.email,
       subject: `${PRODUCT_NAME}: reconnect Gmail to keep sending`,
-      text: `Gmail stopped accepting our access, so we paused sending from your mailbox. Your approved emails are kept.\n\nReconnect here: ${deps.appUrl}/app/settings\n\nUntil then you can copy each email and send it yourself.`,
+      text: reconnectText(deps.appUrl, deps.oauthAppTesting ?? false),
       idempotencyKey: `gmail-revoked:${mb.id}:${deps.now().toISOString().slice(0, 10)}`,
     },
     { userId: mb.user_id, campaignId: null, step: "notify" },
   );
   await deps.db.from("mailboxes").update({ reconnect_notified_at: deps.now().toISOString() }).eq("id", mb.id);
+}
+
+/** Reconnect email. Covers the weekly expiry while the Google app is in Testing (Google OAuth overview: 7-day tokens). */
+export function reconnectText(appUrl: string, oauthAppTesting: boolean): string {
+  const why = oauthAppTesting
+    ? "Our Google app is still waiting for Google's verification. Until then, Google ends our access every 7 days, so you need to reconnect once a week. It can also happen if you removed our access or changed your Google password."
+    : "This happens if you removed our access in your Google account, changed your Google password, or did not use it for a long time.";
+  return `Gmail stopped accepting our access, so we paused sending from your mailbox. Your approved emails are kept.\n\n${why}\n\nReconnect here (it takes a minute): ${appUrl}/app/settings\n\nUntil then you can copy each email and send it yourself.`;
 }

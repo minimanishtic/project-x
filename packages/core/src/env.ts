@@ -66,6 +66,8 @@ export const serverEnvSchema = z.object({
   GOOGLE_OAUTH_CLIENT_ID: optional,
   GOOGLE_OAUTH_CLIENT_SECRET: optional,
   GOOGLE_OAUTH_REDIRECT_URI: optional,
+  /** True while the Google OAuth app is in "Testing" status: refresh tokens expire after 7 days (Q18). */
+  GOOGLE_OAUTH_APP_TESTING: bool.default(true),
 
   RESEND_API_KEY: optional,
   NOTIFY_FROM_EMAIL: optional,
@@ -89,7 +91,7 @@ export const serverEnvSchema = z.object({
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
-const DEPLOYED_REQUIRED = [
+export const DEPLOYED_REQUIRED = [
   ...VENDOR_KEYS.filter((k) => !k.startsWith("GOOGLE_OAUTH")), // Google OAuth is Phase 4 and optional until then
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "TRIGGER_PROJECT_REF",
@@ -136,4 +138,32 @@ export class NeedsKeyError extends Error {
   constructor(public readonly key: VendorKey | string) {
     super(`NEEDS-KEY: ${key} is not set. Add it to .env.local, or run with FIXTURE_MODE=replay.`);
   }
+}
+
+export interface EnvVarStatus {
+  name: string;
+  set: boolean;
+  /** Required when APP_ENV is staging or production. */
+  requiredDeployed: boolean;
+  /** Present but rejected by the schema (wrong format). */
+  invalid: boolean;
+  /** Not set, but the schema supplies a default (fine for local). */
+  hasDefault: boolean;
+}
+
+/**
+ * Names only, never values (`pnpm env:check`). A variable is SET when it is present and not blank.
+ * Invalid = the schema rejects its value; the reason is not reported because a message could echo the value.
+ */
+export function envStatus(source: Record<string, string | undefined>): EnvVarStatus[] {
+  const parsed = serverEnvSchema.safeParse(source);
+  const invalid = new Set(parsed.success ? [] : parsed.error.issues.map((i) => String(i.path[0])));
+  const required = new Set<string>(DEPLOYED_REQUIRED);
+  return Object.keys(serverEnvSchema.shape).map((name) => ({
+    name,
+    set: (source[name] ?? "").trim() !== "",
+    requiredDeployed: required.has(name),
+    invalid: invalid.has(name),
+    hasDefault: serverEnvSchema.shape[name as keyof typeof serverEnvSchema.shape].safeParse(undefined).data !== undefined,
+  }));
 }

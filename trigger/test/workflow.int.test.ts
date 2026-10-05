@@ -96,6 +96,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id = any($1)`, [users]);
   await pgc.query(`delete from companies c where domain like '%.example' and not exists (select 1 from user_companies uc where uc.company_id = c.id)`);
+  // Demo companies kept by other runs (e2e, load test) may hold a fresh brief; clear the cache so A6 runs here.
+  await pgc.query(`update companies set brief_json = null, brief_refreshed_at = null where domain like '%.example'`);
   await pgc.end();
 });
 

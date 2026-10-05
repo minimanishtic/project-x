@@ -9,10 +9,17 @@
 - One reconnect email per mailbox (`reconnect_notified_at`).
 - Copy-to-send still works for the user.
 
+**Testing mode (before Google verification, Q18):** while the OAuth app is in "Testing" publishing status, Google
+expires refresh tokens after 7 days (https://developers.google.com/identity/protocols/oauth2, "Refresh token
+expiration"). Every live test mailbox therefore needs a reconnect once a week. With `GOOGLE_OAUTH_APP_TESTING=true`
+(the default) the reconnect email tells the user this and asks for a weekly reconnect. Set it to `false` once Google
+verifies the app.
+
 **Check**
 1. `select email, status, last_error, revoked_at from mailboxes where status = 'revoked';`
 2. Common causes (Google OAuth docs): the user removed access in their Google account, changed their password,
-   the token was unused for 6 months, or the app is in "Testing" status (tokens expire after 7 days, Q18).
+   the token was unused for 6 months, or the app is in "Testing" status (tokens expire after 7 days, see above).
+   A wave of revocations exactly 7 days after connecting means Testing-mode expiry, not a problem.
 3. Many at once: suspect the OAuth client (secret rotated, client deleted, verification revoked). Go to
    [google-verification.md](google-verification.md).
 

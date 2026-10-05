@@ -6,7 +6,7 @@ import { OPT_OUT_LINE } from "@app/core";
 import { MailboxRevokedError, SendRejectedError } from "@app/integrations/gmail";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
-import { dispatchSends, type SendDeps } from "../src/send";
+import { dispatchSends, reconnectText, type SendDeps } from "../src/send";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
@@ -49,7 +49,7 @@ async function world(opts: { hq?: string | null } = {}) {
   await db.storage.from("generated").upload(path, new Blob([new Uint8Array([37, 80, 68, 70])], { type: "application/pdf" }), { upsert: true });
   await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user, file_path) values ($1,1,'t','{}','v1','approved',true,$2)`, [uc, path]);
   const initial = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Idea for Acme',$3,'approved',true) returning id`, [uc, contact, `Hi Pat\n\n${OPT_OUT_LINE}`])).rows[0].id as string;
-  const fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','Re: Idea for Acme','Following up','draft',true,'2026-10-08T00:00:00Z') returning id`, [uc, contact])).rows[0].id as string;
+  const fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','Idea for Acme','Following up','draft',true,'2026-10-08T00:00:00Z') returning id`, [uc, contact])).rows[0].id as string;
   return { user, mb, uc, contact, to, initial, fu1, mailEmail };
 }
 
@@ -85,7 +85,7 @@ describe("Gmail dispatcher", () => {
     await pgc.query(`update outreach_messages set status='approved', followup_confirmed_at=now() where id=$1`, [w.fu1]);
     expect((await dispatchSends(deps(f, w.user, thu))).sent).toBe(1);
     const fu = f.calls[1]!.m as { threadId: string; inReplyTo: string; subject: string; attachment: unknown };
-    expect(fu).toMatchObject({ threadId: "t1", inReplyTo: m.messageId, subject: "Re: Idea for Acme", attachment: null });
+    expect(fu).toMatchObject({ threadId: "t1", inReplyTo: m.messageId, subject: "Idea for Acme", attachment: null });
     // The opt-out line is added if an edit removed it.
     expect((f.calls[1]!.m as { text: string }).text).toContain(OPT_OUT_LINE);
   });
@@ -140,6 +140,8 @@ describe("Gmail dispatcher", () => {
     expect(await status(w.initial)).toMatchObject({ status: "approved" });
     expect(f.notes).toHaveLength(1);
     expect(f.notes[0]!.subject).toMatch(/reconnect Gmail/);
+    expect(reconnectText("http://x", true)).toMatch(/every 7 days/);
+    expect(reconnectText("http://x", false)).not.toMatch(/7 days/);
     expect((await dispatchSends(deps(f, w.user, new Date(MON.getTime() + 3_600_000)))).mailboxes).toBe(0);
     expect(f.calls).toHaveLength(1);
     expect(f.notes).toHaveLength(1);

@@ -25,7 +25,8 @@
     "dev:worker": "tsx scripts/local-worker.ts",
     "loadtest": "tsx scripts/loadtest.ts",
     "e2e": "playwright test",
-    "lcp": "tsx scripts/lcp.ts"
+    "lcp": "tsx scripts/lcp.ts",
+    "env:check": "tsx scripts/env-check.ts"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",

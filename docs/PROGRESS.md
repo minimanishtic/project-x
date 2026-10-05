@@ -101,7 +101,7 @@ Needs from Manish (for the live checks of this phase): STRIPE_SECRET_KEY, STRIPE
 - [ ] 1.17 Record fixtures from one live run. BLOCKED (NEEDS-KEY: ANTHROPIC_API_KEY; APIFY_TOKEN and APOLLO_API_KEY for the full workflow run). Tooling done: `pnpm live-run`
 
 ## Phase 1 report: 2026-10-05
-Status: complete for everything that runs without keys; the live-run exit checks are blocked on keys (task 1.17).
+Status: passed on fixtures; live check pending (one live headless run and measured cost per user need ANTHROPIC_API_KEY, plus APIFY_TOKEN and APOLLO_API_KEY for the full workflow).
 Built:
 - Engine format and registry (`packages/schemas/src/engine.ts`, `packages/engines`), Product engine 0.1.0 DRAFT seeded from Gods-i with source notes (`engines/product/engine.yaml`, templates, INTERVIEW.md, CHANGELOG), BD skeleton (`engines/bd`).
 - Agent framework with code checks, one retry, critic hook, input budgets, prompt versions (`packages/agents/src/framework.ts`); budget guards (`packages/core/src/caps.ts`, `packages/integrations/src/budget.ts`).
@@ -216,7 +216,7 @@ Needs from Manish before next phase: nothing for Phase 4 build work (Gmail runs 
 - [x] 4.8 EMAIL_ALLOWLIST enforced outside production in the Gmail adapter (test proves skip)
 
 ## Phase 4 report: 2026-10-05
-Status: complete for everything that runs without keys; the live check (20 real sends) is blocked on Google OAuth keys (Q18).
+Status: passed on fixtures; live check pending (20 real sends from Manish's mailbox need GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_OAUTH_REDIRECT_URI, EMAIL_ALLOWLIST and a staging deploy).
 Built:
 - Gmail adapter (plain fetch): `packages/integrations/src/gmail/index.ts` (consent URL with PKCE, code exchange, refresh, revoke, send with no automatic retry, MailboxRevokedError and SendRejectedError), MIME builder `packages/integrations/src/gmail/mime.ts` (UTF-8 headers, PDF attachment, Message-ID, thread headers, header-injection safe)
 - Migration `supabase/migrations/20261005000200_gmail_send.sql`: Vault-backed `mailbox_token_put` / `mailbox_token_get` (service_role only), secret deleted with the mailbox, send states `sending`, `send_unknown`, `bounced`, `profiles.timezone`

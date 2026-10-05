@@ -446,7 +446,8 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         ];
         for (const row of rows) {
           const { error } = await deps.db.from("outreach_messages").upsert(
-            { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, subject: row.kind === "initial" ? mail.subject : `Re: ${mail.subject}`, body: row.body, eligible_at: row.eligible_at, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: r.output.claim_ids_used },
+            { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, // Follow-ups keep the exact original subject (D86): Gmail threads on threadId + References/In-Reply-To + matching Subject.
+            subject: mail.subject, body: row.body, eligible_at: row.eligible_at, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: r.output.claim_ids_used },
             { onConflict: "user_company_id,contact_id,kind" },
           );
           if (error) throw new Error(`save outreach: ${error.message}`);

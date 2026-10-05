@@ -14,5 +14,5 @@ export function sendDepsFromEnv(): SendDeps {
   // NEEDS-KEY: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET (no mailbox can connect without them, so a run finds none).
   const gmail = new GmailAdapter(rt, { clientId: env.GOOGLE_OAUTH_CLIENT_ID, clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST });
   const resend = new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST });
-  return { db, gmail, resend, appUrl: env.NEXT_PUBLIC_APP_URL, now: () => new Date(), log: console.warn };
+  return { db, gmail, resend, appUrl: env.NEXT_PUBLIC_APP_URL, now: () => new Date(), log: console.warn, oauthAppTesting: env.GOOGLE_OAUTH_APP_TESTING };
 }

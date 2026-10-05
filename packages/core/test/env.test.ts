@@ -42,3 +42,17 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ DEV_MAX_LLM_USD: "lots" })).toThrow(EnvError);
   });
 });
+
+describe("envStatus (pnpm env:check)", () => {
+  it("reports names as set, missing or invalid and never includes a value", async () => {
+    const { envStatus } = await import("../src/env");
+    const secret = "sk-ant-should-never-print-123";
+    const rows = envStatus({ ANTHROPIC_API_KEY: secret, NEXT_PUBLIC_APP_URL: "not a url", RESEND_API_KEY: "  " });
+    const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+    expect(by.ANTHROPIC_API_KEY).toMatchObject({ set: true, invalid: false, requiredDeployed: true });
+    expect(by.NEXT_PUBLIC_APP_URL).toMatchObject({ set: true, invalid: true });
+    expect(by.RESEND_API_KEY).toMatchObject({ set: false });
+    expect(by.STRIPE_SECRET_KEY).toMatchObject({ set: false, requiredDeployed: true });
+    expect(JSON.stringify(rows)).not.toContain(secret);
+  });
+});

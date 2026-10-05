@@ -59,7 +59,7 @@ Rules:
 export const A1ProfileParser: AgentDef<A1Input, A1Output> = {
   id: "A1",
   name: "Profile Parser",
-  promptVersion: "a1-v1",
+  promptVersion: "a1-v2",
   tier: "small",
   input: A1Input,
   output: A1Output,
