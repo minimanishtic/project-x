@@ -2,6 +2,21 @@
 // would, and accepts commands from the web app over localhost. Start with `pnpm dev:worker`. Not durable.
 import { createServer } from "node:http";
 import { localRunner } from "../trigger/src/local-runner";
+import { dispatchSends } from "../trigger/src/send";
+import { sendDepsFromEnv } from "../trigger/src/send-deps";
+
+// Gmail dispatcher every 5 minutes, one run at a time (the Trigger.dev schedule does this in staging/production).
+let dispatching = false;
+async function dispatchOnce() {
+  if (dispatching) return { skipped: "already running" };
+  dispatching = true;
+  try {
+    return await dispatchSends(sendDepsFromEnv());
+  } finally {
+    dispatching = false;
+  }
+}
+setInterval(() => void dispatchOnce().catch((e) => console.warn("[local-worker] send dispatch", e)), 5 * 60_000).unref();
 
 const PORT = Number(process.env.LOCAL_WORKER_PORT ?? 3901);
 
@@ -33,6 +48,8 @@ createServer(async (req, res) => {
       case "/complete-token":
         await localRunner.completeToken(b.tokenId!, JSON.parse(b.output ?? "null"));
         return send(200, { ok: true });
+      case "/send-dispatch":
+        return send(200, await dispatchOnce());
       case "/errors":
         return send(200, localRunner.errors());
       default:

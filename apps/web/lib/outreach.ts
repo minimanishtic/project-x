@@ -1,5 +1,5 @@
 // Copy-to-send, reply capture and follow-up confirmation (SPEC 8, 13; BUILD_PLAN 2.3, 2.5). Owner-checked.
-import type { Db } from "@app/integrations/db";
+import { contactEmail as lookupEmail, globalSendPaused, sendTimeCheck, type Db } from "@app/integrations/db";
 
 type Result = { status: 200; body: { ok: true } } | { status: 400 | 404 | 409; body: { error: string } };
 const notFound: Result = { status: 404, body: { error: "Message not found." } };
@@ -24,24 +24,23 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
   const m = await ownedMessage(db, userId, messageId);
   if (!m) return notFound;
   if (m.status === "sent") return { status: 409, body: { error: "Already marked as sent." } };
-  if (m.status !== "approved") return { status: 409, body: { error: "Approve this email first." } };
-  const { data: paused } = await db.from("app_settings").select("value_json").eq("key", "global_send_pause").single();
-  if (paused?.value_json === true) return { status: 409, body: { error: "Sending is paused right now. Try again later." } };
-  // Re-check at send time (SPEC 15): the contact may have opted out, or another user may have written since drafting.
-  if (m.kind === "initial") {
-    const email = await contactEmail(db, m.contact_id);
-    const { data: sup } = await db.from("suppression_list").select("id").eq("email", email).maybeSingle();
-    if (sup) {
+  if (m.status === "sending") return { status: 409, body: { error: "This email is being sent from your Gmail right now." } };
+  if (m.status !== "approved" && m.status !== "send_unknown") return { status: 409, body: { error: "Approve this email first." } };
+  if (await globalSendPaused(db)) return { status: 409, body: { error: "Sending is paused right now. Try again later." } };
+  // An email whose Gmail send outcome was unknown is confirmed by the user, so it skips the re-checks.
+  if (m.status === "approved") {
+    const check = await sendTimeCheck(db, { userId, contactId: m.contact_id, kind: m.kind, now });
+    if (!check.ok && check.reason === "suppressed") {
       await db.from("outreach_messages").update({ status: "skipped" }).eq("id", messageId);
       return { status: 409, body: { error: "This person asked not to be contacted. We skipped this email." } };
     }
-    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
-    const { data: recent } = await db.from("contact_touches").select("user_id").eq("contact_id", m.contact_id).neq("user_id", userId).gte("touched_at", since).limit(1);
-    if (recent?.length) {
+    if (!check.ok && check.reason === "collision") {
       return { status: 409, body: { error: "Someone else contacted this person in the last 30 days. Skip this email; we will suggest another contact." } };
     }
   }
-  await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString() }).eq("id", messageId);
+  // Conditional update: the Gmail dispatcher claims rows the same way, so only one of them can win.
+  const { data: won } = await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString(), send_via: "manual" }).eq("id", messageId).in("status", ["approved", "send_unknown"]).select("id");
+  if (!won?.length) return { status: 409, body: { error: "This email changed while you were looking. Refresh the page." } };
   await db.from("contact_touches").insert({ contact_id: m.contact_id, user_id: userId, company_id: m.companyId, touched_at: now.toISOString() });
   await event(db, userId, "outreach.marked_sent", { messageId, kind: m.kind });
   return { status: 200, body: { ok: true } };
@@ -70,8 +69,7 @@ export async function markReply(db: Db, userId: string, messageId: string, type:
 }
 
 async function contactEmail(db: Db, contactId: string): Promise<string> {
-  const { data } = await db.from("contacts").select("email").eq("id", contactId).single();
-  return (data?.email ?? `unknown-${contactId}`).toLowerCase();
+  return (await lookupEmail(db, contactId)) ?? `unknown-${contactId}`;
 }
 
 /** "No reply yet": the follow-up may go out, only after the previous email was sent and its wait time passed. */
