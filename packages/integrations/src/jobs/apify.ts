@@ -16,6 +16,8 @@ export interface ActorConfig {
   backup: string;
   /** Per-source daily run cap (gods-i:config/apify_actors.yaml). */
   dailyRunCap: number;
+  /** Primary actor's price per returned item on our tier (Apify Store pricing, checked 2026-10-05). Backup actors: not verified. */
+  usdPerItem: number;
   input(q: { query: string; country: "US" | "IN"; maxItems: number }): Record<string, unknown>;
   map(item: Record<string, unknown>, company: string): JobPosting | null;
 }
@@ -27,14 +29,17 @@ export const APIFY_ACTORS: Record<ApifySource, ActorConfig> = {
     primary: "borderline~indeed-scraper",
     backup: "valig~indeed-jobs-scraper",
     dailyRunCap: 40,
+    usdPerItem: 0.005, // pay per event: $0.005 per job
     // gods-i:scrapers/_actor_inputs.py:299 — the actor needs a LOWERCASE ISO country code.
-    input: (q) => ({ query: q.query, country: q.country.toLowerCase(), jobType: "fulltime", maxRows: Math.max(10, q.maxItems), datePosted: "14" }),
+    // Input schema (Apify Store, 2026-10-05): the date filter is `fromDays` ("1" | "3" | "7" | "14").
+    input: (q) => ({ query: q.query, country: q.country.toLowerCase(), jobType: "fulltime", maxRows: Math.max(10, q.maxItems), fromDays: "14" }),
     map: (it, company) => job("apify_indeed", it, company, ["title", "positionName"], ["url", "jobUrl", "externalApplyLink"], ["description", "descriptionText"]),
   },
   apify_naukri: {
     primary: "muhammetakkurtt~naukri-job-scraper",
     backup: "automation-lab~naukri-scraper",
     dailyRunCap: 40,
+    usdPerItem: 0.001, // $0.001 per standard job record (+ $0.001 per run start)
     // gods-i:scrapers/_actor_inputs.py:170-188 — `experience` is a single integer string; maxJobs minimum is 50.
     input: (q) => ({ keyword: q.query, experience: "8", maxJobs: Math.max(50, q.maxItems), freshness: "15" }),
     map: (it, company) => job("apify_naukri", it, company, ["title", "jobTitle"], ["jdURL", "url", "jobUrl"], ["jobDescription", "description"]),
@@ -43,7 +48,9 @@ export const APIFY_ACTORS: Record<ApifySource, ActorConfig> = {
     primary: "johnvc~Google-Jobs-Scraper",
     backup: "gio21~google-jobs-scraper",
     dailyRunCap: 40,
-    input: (q) => ({ query: q.query, country: q.country.toLowerCase(), queries: [q.query], countryCode: q.country.toLowerCase(), num_results: q.maxItems, maxItems: q.maxItems }),
+    usdPerItem: 0.0045, // $0.045 per page of about 10 jobs (Bronze tier)
+    // Input schema (Apify Store, 2026-10-05): max_pagination defaults to 0 = unlimited pages, so cap it explicitly.
+    input: (q) => ({ query: q.query, country: q.country.toLowerCase(), num_results: q.maxItems, max_pagination: Math.max(1, Math.ceil(q.maxItems / 10)), posted_within: "30d" }),
     map: (it, company) => job("apify_google_jobs", it, company, ["title", "job_title"], ["apply_link", "share_link", "url", "link"], ["description", "job_description"]),
   },
 };
@@ -98,8 +105,8 @@ export class ApifyJobs {
           items = await this.run(cfg.backup, cfg.input(q));
         }
         const jobs = items.map((it) => cfg.map(it, q.company)).filter((j): j is JobPosting => j !== null);
-        // Apify bills per actor; exact cost comes from the run, approximated here per item (NEEDS-KEY to measure).
-        return { result: jobs, units: items.length, costUsd: items.length * 0.005 };
+        // Estimate from the primary actor's per-item price; the exact charge is on the Apify run (not read back yet).
+        return { result: jobs, units: items.length, costUsd: items.length * cfg.usdPerItem };
       },
     });
   }
