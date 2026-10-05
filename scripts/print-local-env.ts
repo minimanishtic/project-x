@@ -13,11 +13,13 @@ if (!existsSync(bin)) throw new Error(`Supabase CLI not found at ${bin}. Run pnp
 
 const stdout = execFileSync(bin, ["status", "-o", "json"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
-/** The JSON object is the block from a line that is exactly "{" to the next line that is exactly "}". */
+/** The JSON object: one line that is a whole object, or the block from a line "{" to the next line "}". */
 export function extractStatusJson(out: string): Record<string, string> {
-  const lines = out.split(/\r?\n/);
-  const start = lines.findIndex((l) => l.trim() === "{");
-  const end = lines.findIndex((l, i) => i > start && l.trim() === "}");
+  const lines = out.split(/\r?\n/).map((l) => l.trim());
+  const single = lines.find((l) => l.startsWith("{") && l.endsWith("}"));
+  if (single) return JSON.parse(single) as Record<string, string>;
+  const start = lines.findIndex((l) => l === "{");
+  const end = lines.findIndex((l, i) => i > start && l === "}");
   if (start < 0 || end < 0) throw new Error("supabase status printed no JSON. Is the local stack running? Try: pnpm exec supabase start");
   return JSON.parse(lines.slice(start, end + 1).join("\n")) as Record<string, string>;
 }
