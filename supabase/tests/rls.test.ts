@@ -257,3 +257,35 @@ describe("constraints", () => {
     });
   });
 });
+
+describe("Gmail refresh tokens in Vault (4.1)", () => {
+  it("stores and reads a token only through the service-role functions", async () => {
+    const mb = (await db.query(`select id from mailboxes where user_id = $1`, [userA])).rows[0].id as string;
+    await db.query(`update mailboxes set vault_secret_id = null where id = $1`, [mb]);
+    await db.query(`set role service_role`);
+    try {
+      await db.query(`select public.mailbox_token_put($1, 'rt-one')`, [mb]);
+      await db.query(`select public.mailbox_token_put($1, 'rt-two')`, [mb]);
+      expect((await db.query(`select public.mailbox_token_get($1) t`, [mb])).rows[0].t).toBe("rt-two");
+    } finally {
+      await db.query(`reset role`);
+    }
+    expect((await db.query(`select count(*)::int n from vault.secrets where name = $1`, [`gmail_refresh_${mb}`])).rows[0].n).toBe(1);
+  });
+
+  it("denies the token functions to signed-in users and anon", async () => {
+    const mb = (await db.query(`select id from mailboxes where user_id = $1`, [userA])).rows[0].id as string;
+    for (const who of [userA, null]) {
+      expect(await asRole(db, who, () => visibleCount(db, `select public.mailbox_token_get($1)`, [mb]))).toBe("denied");
+      expect(await asRole(db, who, () => visibleCount(db, `select public.mailbox_token_put($1, 'x')`, [mb]))).toBe("denied");
+    }
+  });
+
+  it("deletes the Vault secret with the mailbox", async () => {
+    const r = await db.query(`insert into mailboxes (user_id, email) values ($1, 'b@test.local') returning id`, [userB]);
+    const mb = r.rows[0].id as string;
+    await db.query(`select public.mailbox_token_put($1, 'rt-b')`, [mb]);
+    await db.query(`delete from mailboxes where id = $1`, [mb]);
+    expect((await db.query(`select count(*)::int n from vault.secrets where name = $1`, [`gmail_refresh_${mb}`])).rows[0].n).toBe(0);
+  });
+});

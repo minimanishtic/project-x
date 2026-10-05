@@ -285,26 +285,26 @@ isOneToOne: false
                   ]
                 },"mailboxes": {
                   Row: {
-                    "created_at": string,"daily_send_cap": number,"email": string,"id": string,"status": string,"updated_at": string,"user_id": string,"vault_secret_id": string | null
+                    "connected_at": string | null,"created_at": string,"daily_send_cap": number,"email": string,"google_sub": string | null,"id": string,"last_error": string | null,"reconnect_notified_at": string | null,"revoked_at": string | null,"status": string,"updated_at": string,"user_id": string,"vault_secret_id": string | null
                   }
                   Insert: {
-                    "created_at"?: string,"daily_send_cap"?: number,"email": string,"id"?: string,"status"?: string,"updated_at"?: string,"user_id": string,"vault_secret_id"?: string | null
+                    "connected_at"?: string | null,"created_at"?: string,"daily_send_cap"?: number,"email": string,"google_sub"?: string | null,"id"?: string,"last_error"?: string | null,"reconnect_notified_at"?: string | null,"revoked_at"?: string | null,"status"?: string,"updated_at"?: string,"user_id": string,"vault_secret_id"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"daily_send_cap"?: number,"email"?: string,"id"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string,"vault_secret_id"?: string | null
+                    "connected_at"?: string | null,"created_at"?: string,"daily_send_cap"?: number,"email"?: string,"google_sub"?: string | null,"id"?: string,"last_error"?: string | null,"reconnect_notified_at"?: string | null,"revoked_at"?: string | null,"status"?: string,"updated_at"?: string,"user_id"?: string,"vault_secret_id"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"outreach_messages": {
                   Row: {
-                    "body": string,"claim_ids": (string)[],"contact_id": string,"created_at": string,"eligible_at": string | null,"followup_confirmed_at": string | null,"gmail_message_id": string | null,"id": string,"idempotency_key": string | null,"kind": string,"released_to_user": boolean,"reply_marked_at": string | null,"reply_type": string | null,"scheduled_at": string | null,"sent_at": string | null,"status": string,"subject": string | null,"thread_ref": string | null,"updated_at": string,"user_company_id": string
+                    "body": string,"bounced_at": string | null,"claim_ids": (string)[],"contact_id": string,"created_at": string,"eligible_at": string | null,"followup_confirmed_at": string | null,"gmail_message_id": string | null,"id": string,"idempotency_key": string | null,"kind": string,"released_to_user": boolean,"reply_marked_at": string | null,"reply_type": string | null,"rfc_message_id": string | null,"scheduled_at": string | null,"send_attempts": number,"send_error": string | null,"send_via": string | null,"sent_at": string | null,"status": string,"subject": string | null,"thread_ref": string | null,"updated_at": string,"user_company_id": string
                   }
                   Insert: {
-                    "body": string,"claim_ids"?: (string)[],"contact_id": string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind": string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id": string
+                    "body": string,"bounced_at"?: string | null,"claim_ids"?: (string)[],"contact_id": string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind": string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"rfc_message_id"?: string | null,"scheduled_at"?: string | null,"send_attempts"?: number,"send_error"?: string | null,"send_via"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id": string
                   }
                   Update: {
-                    "body"?: string,"claim_ids"?: (string)[],"contact_id"?: string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind"?: string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"scheduled_at"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id"?: string
+                    "body"?: string,"bounced_at"?: string | null,"claim_ids"?: (string)[],"contact_id"?: string,"created_at"?: string,"eligible_at"?: string | null,"followup_confirmed_at"?: string | null,"gmail_message_id"?: string | null,"id"?: string,"idempotency_key"?: never,"kind"?: string,"released_to_user"?: boolean,"reply_marked_at"?: string | null,"reply_type"?: string | null,"rfc_message_id"?: string | null,"scheduled_at"?: string | null,"send_attempts"?: number,"send_error"?: string | null,"send_via"?: string | null,"sent_at"?: string | null,"status"?: string,"subject"?: string | null,"thread_ref"?: string | null,"updated_at"?: string,"user_company_id"?: string
                   }
                   Relationships: [
                     {
@@ -355,13 +355,13 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "compiled_filters_json": Json | null,"concierge": boolean,"created_at": string,"cv_error": string | null,"cv_json": Json | null,"cv_path": string | null,"cv_status": string,"deletion_requested_at": string | null,"email": string | null,"function": string | null,"id": string,"preferences_json": NonNullable<Json>,"role": string,"seniority": string | null,"style_notes": string | null,"target_markets": (string)[],"updated_at": string,"user_id": string
+                    "compiled_filters_json": Json | null,"concierge": boolean,"created_at": string,"cv_error": string | null,"cv_json": Json | null,"cv_path": string | null,"cv_status": string,"deletion_requested_at": string | null,"email": string | null,"function": string | null,"id": string,"preferences_json": NonNullable<Json>,"role": string,"seniority": string | null,"style_notes": string | null,"target_markets": (string)[],"timezone": string | null,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id": string
+                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"timezone"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id"?: string
+                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"timezone"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -511,7 +511,13 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "owns_campaign":
+            "mailbox_token_get":
+{ Args: { "p_mailbox_id": string }; Returns: string
+                           },
+"mailbox_token_put":
+{ Args: { "p_mailbox_id": string,"p_token": string }; Returns: undefined
+                           },
+"owns_campaign":
 { Args: { "cid": string }; Returns: boolean
                            },
 "owns_user_company":

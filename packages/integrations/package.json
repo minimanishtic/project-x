@@ -14,7 +14,8 @@
     "./budget": "./src/budget.ts",
     "./jobs": "./src/jobs/index.ts",
     "./apollo": "./src/apollo/index.ts",
-    "./resend": "./src/resend/index.ts"
+    "./resend": "./src/resend/index.ts",
+    "./gmail": "./src/gmail/index.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "0.131.0",
