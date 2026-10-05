@@ -25,6 +25,7 @@ const PER_USER_TABLES: { table: string; ownerFilter: () => string }[] = [
   { table: "agent_runs", ownerFilter: () => `user_id = '${userA}'` },
   { table: "events", ownerFilter: () => `user_id = '${userA}'` },
   { table: "audit_log", ownerFilter: () => `subject_user_id = '${userA}'` },
+  { table: "draft_edits", ownerFilter: () => `user_id = '${userA}'` },
 ];
 
 const GLOBAL_TABLES = [
@@ -128,6 +129,7 @@ beforeAll(async () => {
   await db.query(`insert into events (user_id, name) values ($1, 'test')`, [userA]);
   await db.query(`insert into audit_log (actor_id, subject_user_id, action, entity) values ($1, $1, 'test', 'x')`, [userA]);
   await db.query(`insert into suppression_list (email, reason) values ($1, 'test')`, [`s-${suffix}@test.local`]);
+  await db.query(`insert into draft_edits (user_id, entity, entity_id, before_text, after_text, diff_json) values ($1,'assignment',gen_random_uuid(),'a','b','[]')`, [userA]);
   await db.query(`insert into processed_events (source, event_id) values ('test', $1)`, [`evt-${suffix}`]);
 });
 

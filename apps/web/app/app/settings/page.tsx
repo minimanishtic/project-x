@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card, PageTitle } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
-import { BillingButtons } from "./settings-client";
+import { BillingButtons, DataControls } from "./settings-client";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,7 @@ export default async function Settings() {
       </Card>
       <Card>
         <h2 className="font-semibold">Your data</h2>
-        <p className="mt-1 text-sm text-neutral-700">Export and account deletion arrive with the next release. To delete your account now, reply to any email from us.</p>
+        <div className="mt-3"><DataControls /></div>
       </Card>
     </main>
   );

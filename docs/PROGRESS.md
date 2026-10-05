@@ -170,3 +170,15 @@ Deviations from SPEC/PLAN: D68 to D74. Shadcn/ui not yet used (plain Tailwind co
 Open questions: Q15, Q16, Q17.
 Cost so far: $0 LLM, $0 vendor.
 Needs from Manish: Stripe test keys + Stripe CLI (real test checkout and webhooks), RESEND_API_KEY + verified sending domain + EMAIL_ALLOWLIST, Trigger.dev and Supabase staging keys for the staging e2e, Google OAuth client for Supabase Auth, D7 name and domain, final Terms and Privacy copy.
+
+## Phase 3 tasks
+- [ ] 3.1 Onboarding polish: parsed profile editing, function picker (released engines only), preferences, progress saving
+- [ ] 3.2 Shortlist cards: fit breakdown, top 3 signals with source and date, one-line why you, batch approve
+- [ ] 3.3 Rich editors for assignments and emails (Tiptap); every edit saved as a diff for the feedback loop
+- [ ] 3.4 CV diff view with fact-lock markers
+- [ ] 3.5 Per-company stage tracker and live status (polling)
+- [ ] 3.6 "Defend it" checklist on each assignment
+- [x] 3.7 Settings: data export, account deletion (completes within 7 days)
+- [ ] 3.8 Empty, loading, error and retrying states; mobile QA on gates
+- [ ] 3.9 Events instrumentation for every SPEC 18 metric
+- [ ] 3.10 Application status per role in /app/pipeline

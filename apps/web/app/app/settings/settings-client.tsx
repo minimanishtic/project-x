@@ -47,3 +47,44 @@ export function BillingButtons({ hasCustomer }: { hasCustomer: boolean }) {
     </div>
   );
 }
+
+export function DataControls() {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function exportData() {
+    setMsg(null);
+    const res = await fetch("/api/export");
+    if (!res.ok) return setMsg(((await res.json()) as { error?: string }).error ?? "Export failed.");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `project-x-export-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  }
+  async function deleteAccount() {
+    setBusy(true);
+    const res = await fetch("/api/account", { method: "DELETE" });
+    const data = (await res.json()) as { error?: string; message?: string };
+    setBusy(false);
+    if (!res.ok) return setMsg(data.error ?? "Deletion failed.");
+    window.location.href = "/?deleted=1";
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      <button onClick={exportData} className="rounded border border-neutral-300 px-3 py-1.5">Download my data (JSON)</button>
+      <div className="space-y-2 rounded border border-red-200 p-3">
+        <p>Delete my account. Your search stops now and all your data is deleted within 7 days. This cannot be undone.</p>
+        <input value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder='Type "delete" to confirm' className="w-full rounded border border-neutral-300 px-2 py-1" />
+        <button disabled={confirm !== "delete" || busy} onClick={deleteAccount} className="rounded bg-red-700 px-3 py-1.5 text-white disabled:opacity-50">
+          Delete my account
+        </button>
+      </div>
+      {msg && (
+        <p role="alert" className="text-red-700">
+          {msg} {msg.includes("sign in again") && <a className="underline" href="/login?next=/app/settings">Sign in again</a>}
+        </p>
+      )}
+    </div>
+  );
+}

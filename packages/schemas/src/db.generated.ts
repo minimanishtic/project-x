@@ -219,6 +219,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"draft_edits": {
+                  Row: {
+                    "after_text": string,"before_text": string,"created_at": string,"diff_json": NonNullable<Json>,"entity": string,"entity_id": string,"id": string,"updated_at": string,"user_id": string
+                  }
+                  Insert: {
+                    "after_text": string,"before_text": string,"created_at"?: string,"diff_json": NonNullable<Json>,"entity": string,"entity_id": string,"id"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "after_text"?: string,"before_text"?: string,"created_at"?: string,"diff_json"?: NonNullable<Json>,"entity"?: string,"entity_id"?: string,"id"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"engine_versions": {
                   Row: {
                     "config_json": NonNullable<Json>,"created_at": string,"eval_score": number | null,"function": string,"id": string,"released_at": string | null,"semver": string,"status": string,"updated_at": string
@@ -342,13 +355,13 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "compiled_filters_json": Json | null,"concierge": boolean,"created_at": string,"cv_error": string | null,"cv_json": Json | null,"cv_path": string | null,"cv_status": string,"email": string | null,"function": string | null,"id": string,"preferences_json": NonNullable<Json>,"role": string,"seniority": string | null,"style_notes": string | null,"target_markets": (string)[],"updated_at": string,"user_id": string
+                    "compiled_filters_json": Json | null,"concierge": boolean,"created_at": string,"cv_error": string | null,"cv_json": Json | null,"cv_path": string | null,"cv_status": string,"deletion_requested_at": string | null,"email": string | null,"function": string | null,"id": string,"preferences_json": NonNullable<Json>,"role": string,"seniority": string | null,"style_notes": string | null,"target_markets": (string)[],"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id": string
+                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id"?: string
+                    "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

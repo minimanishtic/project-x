@@ -13,8 +13,10 @@ export async function connect(): Promise<pg.Client> {
 export async function createUser(db: pg.Client, label: string): Promise<string> {
   const id = randomUUID();
   await db.query(
-    `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
-     values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}')`,
+    // Token columns must be '' (not NULL) or Supabase Auth cannot load the user (e.g. admin.deleteUser).
+    `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+       confirmation_token, recovery_token, email_change_token_new, email_change_token_current, email_change, phone_change, phone_change_token, reauthentication_token)
+     values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}', '', '', '', '', '', '', '', '')`,
     [id, `${label}-${id.slice(0, 8)}@test.local`],
   );
   return id;

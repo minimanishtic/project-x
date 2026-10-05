@@ -94,6 +94,11 @@ export class StripeAdapter {
     return this.call(() => this.sdk().subscriptions.retrieve(id));
   }
 
+  /** Immediate cancellation (account deletion). Docs: https://docs.stripe.com/api/subscriptions/cancel */
+  async cancelSubscription(id: string): Promise<void> {
+    await this.call(() => this.sdk().subscriptions.cancel(id));
+  }
+
   /** Verifies the Stripe-Signature header against the raw request body. */
   verifyWebhook(rawBody: string, signature: string | null): Stripe.Event {
     if (!this.cfg.webhookSecret) throw new NeedsKeyError("STRIPE_WEBHOOK_SECRET");
