@@ -20,6 +20,7 @@ import type { SearchTrace, StructuredRequest, StructuredResult } from "@app/inte
 import type { Brief, CanonicalCv, CompanyCandidate, Preferences, ProblemCandidate } from "@app/schemas";
 import type { z } from "zod";
 import { findRoles, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
+import { collectHiringLeads, type HiringLead, type LeadQuery } from "../../trigger/src/stages/discovery";
 import { runShortlist, type CandidateLog, type ShortlistItem, type SignalCache } from "../../trigger/src/stages/shortlist";
 
 /** Run settings (TEST PLAN in docs/PROGRESS.md). Test 1 baseline = full width, Claude web search, cache off. */
@@ -30,8 +31,10 @@ export interface LiveSettings {
   max_searches_per_company: number;
   /** Reuse signal results per company from earlier runs (evals/reports/.signal-cache.local.json, 14 days). */
   search_cache: boolean;
+  /** Job postings per board query when collecting discovery leads (Apify). */
+  discovery_listings_per_query: number;
 }
-export const LIVE_DEFAULTS: LiveSettings = { signals_top_n: 40, max_searches_per_company: 8, search_cache: false };
+export const LIVE_DEFAULTS: LiveSettings = { signals_top_n: 40, max_searches_per_company: 8, search_cache: false, discovery_listings_per_query: 30 };
 
 /** File-backed signal cache for search_cache=on (git-ignored). Entries older than 14 days are ignored. */
 export function fileSignalCache(path: string, now: Date): SignalCache {
@@ -152,11 +155,20 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
   log("2/6 shortlist: discovery, signals, fit");
   const filters = compileFilters({ preferences: i.preferences, rejections: [] }, null, engine);
   out("00-settings.json", JSON.stringify({ ...i.settings, search: "Claude web search", replay_of_recordings: false }, null, 2));
+  log("2/6 discovery leads from live job listings");
+  const disc = await collectHiringLeads(i.sources.apify, { lanes: filters.target_lanes, markets: filters.markets, maxPerQuery: i.settings.discovery_listings_per_query, excludeTitles: i.preferences.role_families_out }, actx("2-discovery-listings").call);
+  out("02a-hiring-leads.md", leadsMarkdown(disc.leads, disc.queries));
+  checks.push(`discovery leads from job boards: ${disc.leads.length} companies from ${disc.queries.length} queries (${disc.queries.filter((q) => q.error).length} failed)`);
+  log("2/6 shortlist: discovery (web search), signals, fit");
   const sl = await runShortlist(actx("2-shortlist"), { cv, filters, excludeDomains: [], n: CYCLE_CAPS.approvedCompanies, now: i.now }, {
+    hiringLeads: disc.leads,
+    requireDiscoverySearch: true,
     signalsTopN: i.settings.signals_top_n,
     maxSearchesPerCompany: i.settings.max_searches_per_company,
     signalCache: i.settings.search_cache && i.cachePath ? fileSignalCache(i.cachePath, i.now) : undefined,
   });
+  const a3 = sl.runs.find((r) => r.agent === "A3");
+  checks.push(`discovery web searches: ${a3?.webSearches ?? 0}`);
   const violations = sl.picked.filter((x) => prefilterCompany(x.company, filters).decision === "reject");
   checks.push(`hard filters respected: ${violations.length === 0 ? "yes" : `NO (${violations.map((v) => v.company.domain).join(", ")})`}`);
   checks.push(`every kept signal has a source URL and date: ${sl.picked.every((x) => x.signals.every((s) => s.source_url && s.observed_at)) ? "yes" : "NO"}`);
@@ -315,12 +327,12 @@ function readme(i: LiveRunInput, steps: StepCost[], vendorUsd: number, checks: s
   const llm = i.llm.total();
   return [
     `# Live run ${i.now.toISOString()}`, "",
-    "Live: CV parsing, company discovery, hiring signals, fit scoring, research (Claude with web search), problems, assignments, critic, job listings (ATS feeds, careers pages, Apify), role matching, email text.",
+    "Live: CV parsing, discovery leads from job boards (Apify), company discovery (web search, required), hiring signals, fit scoring, research (Claude with web search), problems, assignments, critic, job listings (ATS feeds, careers pages, Apify), role matching, email text.",
     "Fixtures: contacts only (Apollo Free plan).", "",
     `Settings: signals_top_n ${i.settings.signals_top_n}, max_searches_per_company ${i.settings.max_searches_per_company}, search_cache ${i.settings.search_cache ? "on" : "off"}, Claude web search, no replay of recordings.`, "",
     `Spend: Claude $${llm.toFixed(4)} (${steps.reduce((s, r) => s + r.web_searches, 0)} web searches included), Apify estimate $${vendorUsd.toFixed(4)}, total $${(llm + vendorUsd).toFixed(4)}.`, "",
     "## Files", "",
-    "- `01-cv-parsed.md`: what the CV parser read", "- `02-shortlist.md` / `.json`: 15 companies with fit breakdown and signal sources",
+    "- `01-cv-parsed.md`: what the CV parser read", "- `02a-hiring-leads.md`: job-board queries and the companies seen hiring (discovery input)", "- `02-shortlist.md` / `.json`: 15 companies with fit breakdown and signal sources",
     "- `companies/<n>-<name>/brief-and-problems.md`, `assignment.pdf`, `assignment.md`, `roles.md`, `email.md`",
     "- `03-candidates.md` / `.csv`: every candidate with free-data rank, signals (and the search that found each), rank after signals",
     "- `90-cost-per-step.csv`: tokens, searches and USD per step and agent (signal steps are per company); `90-cost-per-phase.csv`: totals per phase", `- \`91-rating-sheet.csv\`: ${items} items to score 1 to 10`, "",
@@ -368,4 +380,13 @@ export function candidateLog(cands: CandidateLog[], llm: MeteredLlm): { markdown
     ...(Object.keys(all.unknownTypes).length ? ["", `Unknown signal types the model used (not in the engine): ${fmt(all.unknownTypes)}`] : []), "",
   ];
   return { markdown: [...md, "", ...breakdown, ...details].join("\n") + "\n", csv: rows.join("\n") + "\n", dropSummary: { kept, dropped, ...all } };
+}
+
+function leadsMarkdown(leads: HiringLead[], queries: LeadQuery[]): string {
+  return [
+    "# Discovery leads from live job listings", "", "| Board | Market | Query | Postings | Error |", "|---|---|---|---|---|",
+    ...queries.map((q) => `| ${q.source} | ${q.country} | ${q.query} | ${q.results} | ${q.error ?? ""} |`),
+    "", `## ${leads.length} companies seen hiring`, "",
+    ...leads.map((l) => `- **${l.company}** (${l.postings} postings; ${l.sources.join(", ")}): ${l.titles.join("; ")}${l.location ? `, ${l.location}` : ""} ([posting](${l.url}))`),
+  ].join("\n") + "\n";
 }

@@ -11,6 +11,7 @@ import {
 } from "@app/agents";
 import { band, domainOverlap, isBorderline, prefilterCompany, shortlist, signalStrength, weightedScore } from "@app/core";
 import type { A4Output } from "@app/agents";
+import type { HiringLead } from "./discovery";
 import type { CanonicalCv, CompanyCandidate, CompiledFilters, FitBreakdown, VerifiedSignal } from "@app/schemas";
 
 export interface ShortlistItem {
@@ -48,7 +49,19 @@ export interface SignalCache {
   set(domain: string, output: A4Output): Promise<void>;
 }
 
+/** Thrown when discovery ran no web search: a shortlist from model memory is not allowed (Test 1 finding). */
+export class DiscoveryNoSearchError extends Error {
+  constructor() {
+    super("Company discovery (A3) ran 0 web searches; refusing to build a shortlist from model memory.");
+    this.name = "DiscoveryNoSearchError";
+  }
+}
+
 export interface ShortlistOptions {
+  /** Companies seen hiring on live job boards, verified by A3 (stages/discovery.ts). */
+  hiringLeads?: HiringLead[];
+  /** Fail loudly when A3 ran 0 web searches. On for live runs; off for the offline demo model and tests. */
+  requireDiscoverySearch?: boolean;
   /** Run signal search only for the top N candidates by free-data rank. Default: all. */
   signalsTopN?: number;
   /** Web searches per company for signals. Default: the A4 agent budget (8). */
@@ -74,8 +87,9 @@ export async function runShortlist(
   const profile = profileSummary(input.cv, input.filters);
   const engine = actx.engine;
 
-  const scout = await runAgent(A3CompanyScout, { filters: input.filters, profile, exclude_domains: input.excludeDomains, target_count: 40 }, actx);
+  const scout = await runAgent(A3CompanyScout, { filters: input.filters, profile, exclude_domains: input.excludeDomains, target_count: 40, hiring_leads: opts.hiringLeads ?? [] }, actx);
   runs.push(scout);
+  if (opts.requireDiscoverySearch && scout.webSearches === 0) throw new DiscoveryNoSearchError();
 
   const seen = new Set(input.excludeDomains.map((d) => d.toLowerCase()));
   const candidates = scout.output.companies.filter((c) => {

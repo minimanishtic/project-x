@@ -203,4 +203,33 @@ describe("campaign workflow (headless, demo model)", () => {
     const c = await pgc.query(`select counters_json from campaigns where id=$1`, [campaignId]);
     expect(c.rows[0].counters_json.replacements_offered).toBe(1);
   }, 60_000);
+
+  it("marks a company insufficient_evidence and offers a replacement when A7 finds no credible problem", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("noevidence", true);
+    const demo = new DemoLlm();
+    // A7 answers "insufficient public evidence" instead of inventing a problem.
+    const llm = {
+      structured: (async (req: Parameters<DemoLlm["structured"]>[0]) =>
+        req.agent === "A7"
+          ? { output: { problems: [], insufficient_public_evidence: true, missing_evidence: "No reviews or changelog describe product issues." }, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false }
+          : demo.structured(req)) as DemoLlm["structured"],
+    };
+    const d = deps(tokens, { llm });
+    const run = runCampaign(d, campaignId);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0].id;
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first, reason: id === first ? undefined : "other" })) });
+    await run;
+    expect(await Promise.all(d.pipelines)).toEqual(["insufficient_evidence"]);
+    expect((await pgc.query(`select status from user_companies where id=$1`, [first])).rows[0].status).toBe("insufficient_evidence");
+    expect((await pgc.query(`select count(*)::int n from assignments where user_company_id=$1`, [first])).rows[0].n).toBe(0);
+    expect((await pgc.query(`select after_json from audit_log where action='stage.insufficient_evidence' and entity_id=$1`, [first])).rows[0].after_json).toEqual({ missing: "No reviews or changelog describe product issues." });
+    const c = await pgc.query(`select counters_json from campaigns where id=$1`, [campaignId]);
+    expect(c.rows[0].counters_json.replacements_offered).toBe(1);
+  }, 60_000);
 });
+

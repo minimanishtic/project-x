@@ -42,7 +42,7 @@ describe("stage persistence", () => {
 
   it("records agent runs with prompt versions", async () => {
     await recordAgentRuns(db, { userId, campaignId, engineVersionId: null, traceId: "t1" }, [
-      { agent: "A5", output: { x: 1 }, promptVersion: "a5-v1", model: "m", tier: "small", costUsd: 0.01, inputHash: "h", attempts: 1, fellBack: false },
+      { agent: "A5", output: { x: 1 }, promptVersion: "a5-v1", model: "m", tier: "small", costUsd: 0.01, inputHash: "h", attempts: 1, fellBack: false, webSearches: 0 },
     ]);
     const r = await pgc.query(`select agent, prompt_version, trace_id from agent_runs where campaign_id = $1`, [campaignId]);
     expect(r.rows).toEqual([{ agent: "A5", prompt_version: "a5-v1", trace_id: "t1" }]);

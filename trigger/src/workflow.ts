@@ -53,6 +53,7 @@ import {
   upsertContact,
 } from "./persist";
 import { findRoles, matchRoles, type RoleSources } from "./stages/roles";
+import { collectHiringLeads } from "./stages/discovery";
 import { runShortlist } from "./stages/shortlist";
 import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
 import { supabaseGateStore } from "./stores";
@@ -70,6 +71,8 @@ export interface WorkflowDeps {
   appEnv: string;
   now(): Date;
   startCompanyPipeline(userCompanyId: string, userId: string): Promise<void>;
+  /** Live sources and Claude (not the offline demo model): discovery uses job-board leads and must web-search. */
+  liveSearch?: boolean;
 }
 
 type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed";
@@ -216,7 +219,14 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
       const a2 = rejections.length ? await runAgent(A2PreferenceCompiler, { preferences: profile.preferences, rejections }, actx) : null;
       const filters = compileFilters({ preferences: profile.preferences, rejections }, a2?.output ?? null, engine.config);
       await deps.db.from("profiles").update({ compiled_filters_json: filters as never }).eq("user_id", campaign.user_id);
-      const res = await runShortlist(actx, { cv: profile.cv, filters, excludeDomains: await seenDomains(deps.db, campaign.user_id), n: CYCLE_CAPS.approvedCompanies, now: deps.now() });
+      const leads = deps.liveSearch
+        ? (await collectHiringLeads(deps.sources.apify, { lanes: filters.target_lanes, markets: filters.markets, maxPerQuery: 30, excludeTitles: profile.preferences.role_families_out }, { ...actx.call, step: "discovery-listings" })).leads
+        : [];
+      const res = await runShortlist(
+        actx,
+        { cv: profile.cv, filters, excludeDomains: await seenDomains(deps.db, campaign.user_id), n: CYCLE_CAPS.approvedCompanies, now: deps.now() },
+        { hiringLeads: leads, requireDiscoverySearch: deps.liveSearch },
+      );
       await recordRuns(a2 ? [a2, ...res.runs] : res.runs);
       return saveShortlist(deps.db, campaignId, res.picked);
     });

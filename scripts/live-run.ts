@@ -58,6 +58,7 @@ async function main() {
       signals_top_n: Number(arg("signals-top-n") ?? LIVE_DEFAULTS.signals_top_n),
       max_searches_per_company: Number(arg("max-searches") ?? LIVE_DEFAULTS.max_searches_per_company),
       search_cache: (arg("search-cache") ?? (LIVE_DEFAULTS.search_cache ? "on" : "off")) === "on",
+      discovery_listings_per_query: Number(arg("listings-per-query") ?? LIVE_DEFAULTS.discovery_listings_per_query),
     },
     cachePath: join(process.cwd(), "evals", "reports", ".signal-cache.local.json"),
     log: (l) => console.log(`[live-run] ${l}`),

@@ -24,11 +24,17 @@ describe("live run pipeline (dry run, demo model)", () => {
     const sources = {
       ats: { jobs: async (_p: string, _s: string, company: string) => [job(company)] },
       careers: { read: async () => ({ html: '<a href="https://boards.greenhouse.io/demo">Jobs</a>', jobs: [] }) },
-      apify: { search: async () => { await ledger.write({ userId: null, campaignId: null, step: "6-roles:x", vendor: "apify", units: 1, costUsd: 0.005, isFixture: false }); return []; } },
+      apify: { search: async (_s: string, q: { company: string }) => q.company === "" ? [{ ...job("Leadco"), title: "Senior Product Manager" }] : (await ledger.write({ userId: null, campaignId: null, step: "6-roles:x", vendor: "apify", units: 1, costUsd: 0.005, isFixture: false }), []) },
     };
-    const r = await runLive({ llm: new MeteredLlm(new DemoLlm()), cvBytes: await syntheticPdf(), cvIsDocx: false, preferences: prefs, sources: sources as never, vendorLedger: ledger, outDir, now: new Date("2026-10-05T10:00:00Z"), deepDives: 3, settings: LIVE_DEFAULTS });
+    // The demo model reports a few discovery searches so the "discovery must search" rule is satisfied.
+    const demo = new DemoLlm();
+    const searching = { structured: (async (req: Parameters<DemoLlm["structured"]>[0]) => {
+      const r = await demo.structured(req);
+      return req.agent === "A3" ? { ...r, usage: { ...r.usage, server_tool_use: { web_search_requests: 3 } } } : r;
+    }) as DemoLlm["structured"] };
+    const r = await runLive({ llm: new MeteredLlm(searching), cvBytes: await syntheticPdf(), cvIsDocx: false, preferences: prefs, sources: sources as never, vendorLedger: ledger, outDir, now: new Date("2026-10-05T10:00:00Z"), deepDives: 3, settings: LIVE_DEFAULTS });
     expect(r.errors).toEqual([]);
-    for (const f of ["00-README.md", "00-settings.json", "01-cv-parsed.md", "02-shortlist.md", "02-shortlist.json", "03-candidates.md", "03-candidates.csv", "90-cost-per-step.csv", "90-cost-per-phase.csv", "91-rating-sheet.csv"]) expect(existsSync(join(outDir, f))).toBe(true);
+    for (const f of ["00-README.md", "00-settings.json", "01-cv-parsed.md", "02a-hiring-leads.md", "02-shortlist.md", "02-shortlist.json", "03-candidates.md", "03-candidates.csv", "90-cost-per-step.csv", "90-cost-per-phase.csv", "91-rating-sheet.csv"]) expect(existsSync(join(outDir, f))).toBe(true);
     const companies = readdirSync(join(outDir, "companies"));
     expect(companies).toHaveLength(3);
     for (const c of companies) {
@@ -36,6 +42,12 @@ describe("live run pipeline (dry run, demo model)", () => {
       expect(readFileSync(join(outDir, "companies", c, "assignment.pdf")).subarray(0, 4).toString()).toBe("%PDF");
       expect(readFileSync(join(outDir, "companies", c, "email.md"), "utf8")).toMatch(/FIXTURE/);
     }
+    expect(readFileSync(join(outDir, "02a-hiring-leads.md"), "utf8")).toMatch(/Leadco/);
+    const readme = readFileSync(join(outDir, "00-README.md"), "utf8");
+    expect(readme).toMatch(/discovery web searches: 3/);
+    expect(readme).toMatch(/signal drops by reason/);
+    expect(readFileSync(join(outDir, "03-candidates.md"), "utf8")).toMatch(/## Signals: kept and dropped/);
+    expect(readFileSync(join(outDir, "03-candidates.csv"), "utf8").split("\n")[0]).toContain("drop_reasons");
     const shortlist = readFileSync(join(outDir, "02-shortlist.md"), "utf8");
     expect(shortlist).toMatch(/\| Criterion \| Score \| Weight \| Judge \| Reason \|/);
     expect(shortlist).toMatch(/\[source\]\(https?:\/\//);

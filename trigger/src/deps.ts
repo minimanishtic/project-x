@@ -37,6 +37,7 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
     tokens,
     notify: gateNotifier(db, new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST }), env.NEXT_PUBLIC_APP_URL),
     // Demo mode (local only) stubs the job boards and Apollo too, so nothing needs a vendor key.
+    liveSearch: !demo,
     sources: demo ? demoSources : { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
     apollo: demo ? demoApollo : new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
     storage: {
