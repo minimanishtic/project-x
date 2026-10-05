@@ -232,3 +232,171 @@ Deviations from SPEC/PLAN: D79, D80, D81. One addition: consent also asks for `o
 Open questions: Q18 (Google OAuth app, 7-day tokens in Testing), Q19 (follow-up subject prefix vs threading, not verified).
 Cost so far: $0 LLM, $0 vendor.
 Needs from Manish before the live check: Google Cloud OAuth client (web), consent screen with the gmail.send scope, your mailbox and the allowlisted test addresses added as test users, the three GOOGLE_OAUTH_* values, EMAIL_ALLOWLIST, and a staging deploy.
+
+## Phase 5 tasks
+- [x] 5.1 Load test, 100 synthetic users on fixtures (demo model with 1.5 s jittered latency, production pools emulated, Gmail into a sink). The "10 users with live Claude calls" part is blocked on ANTHROPIC_API_KEY
+- [x] 5.2 Tune queue limits one variable at a time; runs recorded below
+- [x] 5.3 SPEC 17 alerts wired through the ops alerter (n8n webhook); each fired once in test. Live Slack delivery needs N8N_ALERT_WEBHOOK_URL
+- [x] 5.4 Runbooks in docs/runbooks/ (SPEC 17 list plus general alerts)
+- [ ] 5.5 Reconcile usage_ledger against vendor dashboards: blocked, no live vendor spend yet (needs ANTHROPIC_API_KEY, APIFY_TOKEN, APOLLO_API_KEY)
+- [x] 5.6 Security pass: RLS review, secret scan of history, dependency audit, admin route checks
+- [x] 5.7 Backup and restore drill, local stack. The staging drill is blocked on a staging Supabase project
+- [x] 5.8 BD engine: business_development CV category, 10 synthetic DRAFT eval profiles, demo evals pass. Not released: stays draft and hidden from the function picker until engines/bd/INTERVIEW.md is filled (Q20, D85)
+
+### Load test runs (5.1, 5.2)
+All runs: `pnpm loadtest --users 100 --llm-latency-ms 1500 --per-user-pipelines 3 --gmail-share 0.5 --distinct-contacts`, local stack, demo model, fixtures. One variable changed per run.
+
+| Run | claude-limit | Wall clock | Model calls | Pool wait p95 | Gate resume p50 / p95 / max | Lost runs | Duplicate sends | Cross-user rows | Result |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 20 | 593 s | 7,300 | 36.7 s | 73 ms / 29.3 s / 37.8 s | 0 | 0 (200 copy-to-send, 200 Gmail) | 0 | pass |
+| B | 40 | crashed at 324 s | | | | | | | fail: `save problem: Timed out acquiring connection from connection pool` (PostgREST PGRST003); the load test also died on the unhandled rejection |
+| C | 40, after fix D87 | 451 s | 7,300 | 19.7 s | 155 ms / 5.3 s / 8.6 s | 0 | 0 (200 copy-to-send, 200 Gmail) | 0 | pass |
+
+Fix between B and C: the service Supabase client retries PGRST000 to PGRST003, which never reach the database (D87, `packages/integrations/src/db/retry-fetch.ts`); the load test counts a rejected pipeline as lost instead of crashing. Recommendation: keep `claudeRealtime.total` at 20 until live Claude rate limits are known (the real limit is Anthropic's tier, not ours); 40 halves gate wait on fixtures. Earlier 10-user run without `--distinct-contacts`: 20 of 20 copy-to-send attempts and 15 of 20 Gmail sends correctly blocked by collision control, because all users shared the same demo contacts.
+
+## Phase 5 report: 2026-10-05
+Status: passed on fixtures; live checks pending (10 live-Claude users and cost per user need ANTHROPIC_API_KEY; ledger reconciliation needs live vendor keys; alert delivery to Slack needs N8N_ALERT_WEBHOOK_URL; staging backup drill needs a staging Supabase project).
+Built:
+- Load test with production pools, Gmail sink and monitor pass: `scripts/loadtest.ts`
+- PostgREST no-connection retry in the service client: `packages/integrations/src/db/retry-fetch.ts`
+- SPEC 17 monitor and `ops-monitor` task (15 min): `trigger/src/monitor.ts`, `trigger/src/tasks/notifications.ts`; run failures recorded by `onFailure` (`recordRunFailure` in `trigger/src/workflow.ts`); migrations `20261005000300_ops_monitor.sql` (gates.resumed_at, agent_runs.critic_passed_first), `20261005000400_ops_spend_fn.sql`
+- Runbooks: `docs/runbooks/` (Gmail token revoked incl. Testing-mode 7-day expiry, Google verification, Apollo, Claude overload, Apify output changed, engine rollback, export and deletion, wrong send, other alerts)
+- Security: page-level admin guards (D83), pnpm overrides for ws and tar (D84)
+- Backup drill: `scripts/backup-drill.sh` (local only, refuses other containers)
+- BD: `business_development` category (D85), `engines/bd/evals/v1` (10 DRAFT profiles), generator `scripts/gen-bd-evals.ts`
+- `pnpm env:check`: names only, SET / MISSING / INVALID, never values (`scripts/env-check.ts`, `envStatus` in `packages/core/src/env.ts`)
+Exit checks:
+- Load test meets every SLO in SPEC 2, on fixtures: run C above, `"slo": {"zeroLostRuns": true, "noCrossUserData": true, "gateResumeUnder10Min": true, "zeroDuplicateSends": true}`. Cost per live user within budget: not verified, blocked on ANTHROPIC_API_KEY (fixture spend $0).
+- Every alert fired once in test: `trigger/test/monitor.int.test.ts` -> "Tests 9 passed (9)": failed_step_rate, cost_over_budget, queue_depth (only after 15 min over 500), gate_resume_latency, critic_fail_rate, gmail_revoked_daily, run_failed, plus quiet and 6-hour de-dup cases. Delivery uses the real alerter against a fake n8n webhook. Apollo credits under 20%: not implemented, needs APOLLO_API_KEY and a documented credits endpoint (not verified).
+- Security pass: `git log --all -p` scanned for 15 key patterns across 58 commits: only the fake test string `sk-ant-test-1234567890`; `.env.example` is the only tracked env file. RLS: 26 of 26 public tables have RLS enabled and forced; global tables have no client policies; token and spend functions are service_role only. `pnpm audit --prod` -> "No known vulnerabilities found"; 3 dev-only advisories left inside the trigger.dev CLI (D84). Admin: layout, 6 pages and 6 server actions check the admin role; the dev route is refused outside local.
+- Backup drill: `bash scripts/backup-drill.sh` -> "dump_bytes=1957790 seconds=2 restore_errors=0", "row counts match for every public table (26 tables)", auth.users 2 = 2.
+- Evals after the agent and schema changes: `pnpm evals --function product` -> "190/190 checks passed, 70 items to rate, 0 pipeline errors"; `pnpm evals --function bd` -> same.
+- Full suite at commit 0330b76: `pnpm verify` -> 173 unit, 146 integration passed.
+Deviations from SPEC/PLAN: D82 to D88.
+Open questions: Q15, Q16, Q17 (see the final report for recommended answers).
+Cost so far: $0 LLM, $0 vendor.
+Needs from Manish: see the final report.
+
+## Final autopilot report: 2026-10-05
+Phases A, 0, 1, 2, 3, 4 and 5 are built. Tags: phase-A-done to phase-4-done, phase-5-done. LLM and vendor spend for the whole build: $0 (offline demo model and recorded fixtures). Honest status per phase:
+
+| Phase | Status |
+|---|---|
+| A audit | complete |
+| 0 foundations | complete; live-service checks (Langfuse trace, Sentry event, staging) pending keys |
+| 1 engine and agents | passed on fixtures; live check pending: one live headless run on your CV and measured cost per user (ANTHROPIC_API_KEY; full workflow also APIFY_TOKEN, APOLLO_API_KEY) |
+| 2 web app and billing | complete locally; staging checks need keys (Stripe test keys, Resend) and a staging deploy |
+| 3 UX | complete |
+| 4 Gmail sending | passed on fixtures; live check pending: 20 real sends from your mailbox (GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_OAUTH_REDIRECT_URI, EMAIL_ALLOWLIST, staging deploy), plus the "Re:" threading test (D86) |
+| 5 hardening | passed on fixtures; live checks pending: 10 live-Claude users and cost per user (ANTHROPIC_API_KEY), ledger reconciliation (live vendor keys), Slack delivery (N8N_ALERT_WEBHOOK_URL), staging backup drill (staging Supabase project) |
+
+### (a) What works end to end, with commands (local stack, no keys)
+1. `pnpm install`, `pnpm exec supabase start`, then `pnpm env:check` to see which variables are SET or MISSING (names only).
+2. Env files: see "Environment files" below. For the local stack, `pnpm env:local` prints the local Supabase values.
+3. `APP_ENV=local LLM_MODE=demo pnpm dev:worker` and `pnpm dev`: sign up by magic link (Mailpit at http://127.0.0.1:54324), upload a CV, correct it, set preferences, local test payment, Gates 1 to 5, copy-to-send or Gmail states, mark sent, mark reply, follow-ups, pipeline, settings, export, deletion, /admin console (concierge release, gate decisions, retry, pause all sending, metrics).
+4. `pnpm verify`: typecheck, lint, 173 unit tests, 146 integration and RLS tests.
+5. `pnpm e2e`: the full cycle in a real browser (last run "1 passed (55.6s)").
+6. `pnpm evals --function product` and `--function bd`: 190/190 automated checks each, reports in `evals/reports/`.
+7. `pnpm loadtest --users 100 --llm-latency-ms 1500 --claude-limit 40 --per-user-pipelines 3 --gmail-share 0.5 --distinct-contacts`: every SPEC 2 SLO on fixtures (run C in Phase 5).
+8. `pnpm lcp` (after `next build` and `next start`): mobile LCP per page. `bash scripts/backup-drill.sh`: local dump, restore and row-count check.
+
+### Environment files (what reads what)
+- Web app: `next dev` / `next start` run in `apps/web` and Next.js loads `.env`, `.env.local`, `.env.development(.local)` from `apps/web/` only, not the repo root (https://nextjs.org/docs/app/guides/environment-variables).
+- Trigger.dev: `trigger dev` loads `.env`, `.env.development`, `.env.local`, `.env.development.local`, `dev.vars` (https://trigger.dev/docs/deploy-environment-variables); run it from `trigger/`. Which folder it resolves them from: not verified, assume its working directory. Deployed tasks read only the variables set in the Trigger.dev dashboard.
+- Scripts (`pnpm dev:worker`, `live-run`, `loadtest`, `evals`, `smoke:observability`) and Vitest load no env file at all; they see only the shell environment. The local worker runs the workflow, so it needs the same values as the web app.
+- So one root `.env.local` is not enough on its own. Recommended: keep one root `.env.local`, symlink it (`ln -s ../../.env.local apps/web/.env.local`, `ln -s ../.env.local trigger/.env.local`), and run scripts with Node's loader: `pnpm exec tsx --env-file-if-exists=.env.local scripts/<name>.ts` (checked: tsx passes `--env-file` and `--env-file-if-exists` through to Node 24). The package.json scripts do not add this flag yet. `pnpm env:check` shows whether both symlinks exist and point at the checked file.
+- `.gitignore` ignores `.env*` and re-includes only `.env.example`, so `.env.local` and the symlinks are never committed.
+
+### (b) Stubbed, and what unlocks it
+| Stub (code marked NEEDS-KEY) | Unlocks with |
+|---|---|
+| Claude calls (demo model and fixtures today), live evals, cost per user, 10 live users in the load test | ANTHROPIC_API_KEY with a spend limit; DEV_MAX_LLM_USD |
+| Job listings beyond ATS feeds (Indeed, Google Jobs, Naukri actors) | APIFY_TOKEN |
+| Contacts and verified emails | APOLLO_API_KEY (and the Apollo terms check) |
+| Gmail connect and sending | GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET, GOOGLE_OAUTH_REDIRECT_URI; GOOGLE_OAUTH_APP_TESTING stays true until verification |
+| Checkout, portal, webhooks | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICE_ID_MONTHLY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (test mode) |
+| Product notifications (gate ready, reminders, digest, reconnect) | RESEND_API_KEY, NOTIFY_FROM_EMAIL, EMAIL_ALLOWLIST |
+| Durable runs and schedules (local worker today) | TRIGGER_SECRET_KEY, TRIGGER_PROJECT_REF |
+| Traces and errors | LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL; SENTRY_DSN |
+| Alerts to Slack | N8N_ALERT_WEBHOOK_URL |
+| Apollo credits alert | APOLLO_API_KEY plus a documented credits endpoint (not verified) |
+| BD engine release | your answers in engines/bd/INTERVIEW.md |
+
+### (c) Decisions made on autopilot ("auto" in DECISIONS.md)
+- D34: Q-A3: LinkedIn backup actor company data is moot; no LinkedIn actors at all (D15)
+- D35: Q-A4: follow-up 1 becomes eligible 3 business days after the initial email, follow-up 2 at 7 business days; each still needs the user's "no reply yet" confirmation
+- D36: Q-A5: Product engine penalises CXO/SVP targets by default; a user's own seniority preference (Gate 1) can include C-level and overrides the engine default
+- D37: Q-A6: Apollo verified emails only; no second verifier (NeverBounce) in V1
+- D38: Q-A7: no Gods-i database data used in V1; calibration starts from synthetic eval profiles and live usage
+- D39: Q-A8: all engine-level (E) rows in audit section 7 become DRAFT engine content; personal (P) rows only appear as example preferences in eval fixtures
+- D40: TypeScript pinned to 6.0.3, not 7.0.2
+- D41: Supabase CLI as a dev dependency (`supabase` 2.119.0 via pnpm), not the global brew install
+- D42: JSON Schema for structured outputs via zod 4 built-in `z.toJSONSchema`, no zod-to-json-schema dependency
+- D43: Workspace packages export TypeScript source (no build step); Next.js `transpilePackages`; Trigger.dev and Vitest compile TS directly
+- D44: Architecture invariants enforced by ESLint `no-restricted-imports`: vendor SDKs only in packages/integrations (and the Trigger.dev SDK in trigger/); the Claude ...
+- D45: CI runs RLS tests against the Supabase local stack inside GitHub Actions (Docker on ubuntu runners), not a staging branch DB
+- D46: RLS access model: clients get SELECT on their own rows only (plus column-limited UPDATE on profiles); every write goes through server code with the secret key; ...
+- D47: Model tiers from live docs on 2026-10-04: Small `claude-haiku-4-5` ($1/$5), Mid `claude-sonnet-5-5` ($2/$10; Sonnet 5.5 exists), Top `claude-opus-5-5` ($4/$20, cache ...
+- D48: Claude adapter uses `messages.parse` with `zodOutputFormat` (SDK 0.131.0), SDK retries off (our retry layer owns backoff), automatic prompt caching, adaptive thinking ...
+- D49: Langfuse via `@langfuse/tracing` + `@langfuse/otel` 5.11.1 on OpenTelemetry NodeSDK; env var `LANGFUSE_BASE_URL` (was LANGFUSE_HOST in the kit); no-op tracer when ...
+- D50: SPEC 12.4 queues map to Trigger.dev 4.7 `concurrencyLimit()` named limits (claude-realtime 20, apify 5, apollo 2, ats-feeds 10, doc-render 4) and inline `perKey` ...
+- D51: Gate decisions are claimed in the DB (`status waiting -> decided`, conditional update) before the Trigger.dev token is completed; on a resume failure the claim is ...
+- D52: Stripe: stripe-node 23.0.0 (API 2026-09-30.endive); `current_period_end` read from the subscription item; webhooks re-fetch the subscription (source of truth) instead ...
+- D53: Code rail: the Stripe adapter refuses any non-test key outside APP_ENV=production
+- D54: Sentry 11 (`@sentry/nextjs`, `@sentry/node` 11.4.0) with `sendDefaultPii: false` and `dataCollection` turned off for bodies, headers, cookies, query params, user ...
+- D55: Non-admins requesting /admin get a 404 (`notFound()`), not 403
+- D56: Engine schema adds `role_rubric` (A9 role scoring) beside the SPEC company `selection_rubric`; role rubric seeded from the Gods-i job rubric (5 criteria, weights ...
+- D57: Engine loader refuses `status: released` while any rubric, signal, stakeholder, angle or critic item is still DRAFT
+- D58: D21b resolved: PDF text extraction with `unpdf` 1.8.1 (MIT, pdf.js serverless build, updated 2026-08); DOCX with `mammoth` 1.13.0; scanned PDFs rejected when average ...
+- D59: A1 output is verified in code against the CV text (employer/title/bullet token coverage, no numbers absent from the CV) and ids, metrics and facts are assigned by code
+- D60: Job sources (D14 implemented): Greenhouse, Lever (global + EU host), Ashby keyless feeds via `fetch` (no SDKs); ATS detected from careers URL/HTML; careers-page ...
+- D61: Apify cost logged as an estimate ($0.005 per item) until a live run measures real actor pricing
+- D62: Fact-lock rules in code: employer/title/dates copied exactly; exactly one source bullet per tailored bullet, same role, used once; numeric tokens identical; at most 3 ...
+- D63: Apollo: free People API Search, then Bulk Enrichment only for ranked people who pass collision control, in batches of up to 3; `reveal_personal_emails` and phones ...
+- D64: Workflow: `campaign` task (Gate 1, payment wait, shortlist, Gate 2, start pipelines) and `company-pipeline` task per approved company (concurrencyKey user_id, 3 per ...
+- D65: Offline demo model (`LLM_MODE=demo`, APP_ENV=local only, outputs marked [DEMO]) so the pipeline, admin console and load tests run without an Anthropic key; it is not ...
+- D66: Eval runner: 10 synthetic DRAFT profiles (fictional; engines/product/evals/v1), headless pipeline per profile (shortlist, 2 companies: brief, problems, assignment ...
+- D67: Task 1.17 tooling: `pnpm live-run --cv <file> --prefs <json>` parses a real CV with A1 and runs the headless pipeline against Claude in FIXTURE_MODE=record.
+- D68: Local in-process runner: when APP_ENV=local and TRIGGER_SECRET_KEY is unset, the web server runs the same workflow code in-process (tokens held in memory, not ...
+- D69: Demo model gains an A1 responder that structures "Employer, Title, YYYY-MM to YYYY-MM" CV lines (local demo and e2e only)
+- D70: Local runner moved out of the Next.js process into `scripts/local-worker.ts` (`pnpm dev:worker`, localhost only); `apps/web/lib/runner.ts` calls it over HTTP.
+- D71: Notifications via Resend REST with Idempotency-Key; outside production only EMAIL_ALLOWLIST recipients (others logged and skipped, enforced in the adapter); ...
+- D72: Collision control and suppression are re-checked at "mark as sent" (another user's touch in 30 days blocks; a suppressed address skips the email) in addition to ...
+- D73: Cancel flow captures a reason to `events` (`billing.cancel_reason`), then hands off to the Stripe Customer Portal for the actual cancellation; live vs test billing ...
+- D74: Browser e2e runs on the local stack with `next dev`, the local worker and the offline demo model (demo stand-ins for job boards and Apollo when LLM_MODE=demo); the ...
+- D75: Export and deletion need a sign-in within 15 minutes (session `iat`); deletion request stops work immediately (cycle closed, unsent emails cancelled), a daily job ...
+- D76: Edits to generated drafts are stored in `draft_edits` (before, after, diff) for the SPEC 18 feedback loop
+- D77: Draft editing uses plain-text fields (assignment sections, email subject and body) instead of Tiptap; every edit stored as a word diff in draft_edits; edited ...
+- D78: Mobile LCP is measured two ways: Lighthouse 12 (simulated slow 4G, mobile) on public pages, median of 3; and a Playwright + DevTools Protocol script (`pnpm lcp`) on ...
+- D79: Send window uses the company HQ timezone (US: America/New_York, IN: Asia/Kolkata), then the user's browser timezone (stored on profiles), then UTC; weekdays 09:00 to ...
+- D80: Gmail sends are at most once: a conditional claim (approved -> sending) shared with copy-to-send, one Gmail call with no automatic retry, and an unknown outcome ...
+- D81: Gmail consent requests `openid email gmail.send` with offline access, prompt=consent and PKCE (S256); the address comes from the id_token; mailboxes are keyed on ...
+- D82: SPEC 17 monitor runs every 15 min (`ops-monitor`, concurrency 1) and reads the database: failed steps = `stage.failed` + `stage.needs_human` audit rows vs agent_runs ...
+- D83: Admin pages check the admin role in each page as well as the layout
+- D84: pnpm overrides pin ws ^8.21.0 (high, via @trigger.dev/sdk) and tar ^7.5.21 (critical/high, via the trigger.dev CLI).
+- D87: The service Supabase client retries PostgREST PGRST000 to PGRST003 (no database connection or pool acquisition timeout) up to 5 attempts with backoff; other errors ...
+
+Decisions you made are logged with status "Manish" (D1 to D33 range, D85, D86, D88).
+
+### (d) Eval results and samples to rate
+- Product: `evals/reports/2026-10-05-05-26-product-demo.md`: 190/190 checks (shortlist size, hard filters, sourced signals, cited claims, one-page assignments, fact-locked CVs, stakeholder mapping, email limits, opt-out line), calibration suggests approve 58 / review 48, 70 items listed for blind rating.
+- BD: `evals/reports/2026-10-05-05-26-bd-demo.md`: same 190/190 on the 10 synthetic BD profiles.
+- These are demo-model outputs (marked [DEMO]): they prove the pipeline and guardrails, not writing quality. Rate the 70 items after the first live run: `pnpm evals --function product --mode live` (needs ANTHROPIC_API_KEY, about 10 profiles).
+
+### (e) Manual steps left (yours)
+1. Google: create the OAuth client and consent screen (Testing mode, gmail.send only, yourself as test user; Q18), then submit verification once the domain and legal pages exist. Until then test mailboxes reconnect weekly.
+2. Legal copy: privacy policy and terms (needed for Google verification and Stripe).
+3. Apollo: confirm the terms allow this use before turning on APOLLO_API_KEY.
+4. Stripe: live mode, live price and live keys are your action; the build only runs test mode (code refuses non-test keys outside production).
+5. Domain and product name (D7), Resend DNS.
+6. Staging: Supabase staging project, Trigger.dev project, Vercel project; then staging migrations and deploy are yours.
+7. BD engine content: engines/bd/INTERVIEW.md.
+8. Live checks after keys: Phase 1 live run, Phase 4 20 sends plus the "Re:" test (D86), Phase 5 live load test and ledger reconciliation, staging backup drill.
+
+### Open questions restated, with recommended answers
+- Q15, Small tier after Haiku 4.5: Haiku 4.5 is still the current small model. Recommendation: keep it, check the Anthropic deprecations page before launch, and if a retirement date is announced, move the Small tier to the Mid model in `packages/core/src/models.ts` (one line, higher cost on A1, A3, A5) until a successor is listed.
+- Q16, lane words vs title words: fine for Product. Recommendation: when you fill BD (or any next engine), add a `lane_title_words` map to engine.yaml so lane ids like `program_mgmt` match "Program Manager"; I add the schema field in the same change.
+- Q17, `__pycache__` in the Gods-i reference clone: harmless and git-ignored. Recommendation: delete it yourself with `rm -rf ~/Projects/_reference/gods-i/tasks/__pycache__` (deleting outside this repo is a hard stop for me).
+
+### Push
+Branch `build/v1` and tags are local. Pushing needs your confirmation (see chat).
