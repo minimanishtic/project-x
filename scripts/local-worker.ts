@@ -27,6 +27,9 @@ createServer(async (req, res) => {
       case "/parse-cv":
         localRunner.parseCv(b.userId!, b.path!);
         return send(202, { ok: true });
+      case "/render-assignment":
+        localRunner.renderAssignment(b.assignmentId!);
+        return send(202, { ok: true });
       case "/complete-token":
         await localRunner.completeToken(b.tokenId!, JSON.parse(b.output ?? "null"));
         return send(200, { ok: true });

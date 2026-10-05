@@ -4,6 +4,7 @@
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
 import { parseCv } from "./cv";
+import { renderAssignment } from "./render";
 import { buildDeps, llmFor } from "./deps";
 import type { TokenRuntime } from "./gate";
 import { runCampaign, runCompanyPipeline, type WorkflowDeps } from "./workflow";
@@ -90,6 +91,11 @@ export const localRunner = {
     const db = createServiceClient(env);
     const llm = llmFor(env, db, { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) });
     background(`parse-cv:${userId}`, () => parseCv({ db, llm }, userId, path));
+  },
+  renderAssignment(assignmentId: string): void {
+    assertLocal();
+    const d = deps();
+    background(`render:${assignmentId}`, () => renderAssignment(d.db, d.storage.upload, assignmentId));
   },
   async completeToken(id: string, output: unknown): Promise<void> {
     assertLocal();

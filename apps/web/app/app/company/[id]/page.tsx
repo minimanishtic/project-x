@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/client";
-import { Card, PageTitle, Source, StatusPill } from "@/components/ui";
+import { Card, PageTitle, Source, StageTracker, StatusPill } from "@/components/ui";
+import { defendItChecklist, type Slots } from "@/lib/edits";
+import { AssignmentEditor, Checklist } from "../../editors";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { ownedCompany, problemsFor, releasedAssignment, waitingGates } from "@/lib/data";
@@ -18,12 +20,13 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
   const [problems, assignment, gates] = await Promise.all([problemsFor(db, id), releasedAssignment(db, id), waitingGates(db, uc.campaignId)]);
   const g3 = gates.find((g) => g.kind === "g3" && g.user_company_id === id);
   const pdf = await signedUrl(assignment?.file_path ?? null);
-  const body = assignment?.body_json as { markdown?: string } | undefined;
+  const body = assignment?.body_json as { markdown?: string; slots: Slots; citations: { claim_id: string; text: string; source_url: string; observed_at: string }[] } | undefined;
   const claims = uc.company.brief?.claims ?? [];
   return (
     <main className="space-y-4">
       {["researching"].includes(uc.status) && <AutoRefresh />}
       <PageTitle title={uc.company.name} sub={uc.company.domain} />
+      <StageTracker status={uc.status} />
       <div className="flex flex-wrap gap-3 text-sm">
         <StatusPill status={uc.status} />
         <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
@@ -42,10 +45,18 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
         {assignment && (
           <div className="mt-2 space-y-3">
             <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body?.markdown}</pre>
-            {pdf && <a className="text-sm underline" href={pdf}>Download PDF</a>}
+            {pdf ? <a className="text-sm underline" href={pdf}>Download PDF</a> : <p className="text-sm text-blue-800">Running: updating the PDF.</p>}
+            {g3 && body && <AssignmentEditor id={assignment.id} slots={body.slots} />}
           </div>
         )}
       </Card>
+      {assignment && body && (
+        <Card>
+          <h2 className="font-semibold">Defend it</h2>
+          <p className="mt-1 text-sm text-neutral-700">Hiring managers will test this page. Check you can answer each point.</p>
+          <div className="mt-2"><Checklist items={defendItChecklist(body)} /></div>
+        </Card>
+      )}
       {g3 && assignment && (
         <Card>
           <ProblemDecision gateId={g3.id} problems={problems} selected={uc.selectedProblemId} version={assignment.version} />

@@ -43,3 +43,10 @@ export async function triggerParseCv(secretKey: string | undefined, userId: stri
   const h = await tasks.trigger("parse-cv", { userId, path }, { idempotencyKey: `parse-cv:${userId}:${path}` });
   return h.id;
 }
+
+export async function triggerRenderAssignment(secretKey: string | undefined, assignmentId: string): Promise<string> {
+  ensureConfigured(secretKey);
+  const { tasks } = await import("@trigger.dev/sdk");
+  const h = await tasks.trigger("render-assignment", { assignmentId }, { idempotencyKey: `render:${assignmentId}` });
+  return h.id;
+}

@@ -11,3 +11,5 @@ export * from "./prefilter";
 export * from "./scoring";
 export * from "./factlock";
 export * from "./collision";
+export * from "./diff";
+export * from "./cvfacts";

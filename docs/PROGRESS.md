@@ -174,10 +174,10 @@ Needs from Manish: Stripe test keys + Stripe CLI (real test checkout and webhook
 ## Phase 3 tasks
 - [ ] 3.1 Onboarding polish: parsed profile editing, function picker (released engines only), preferences, progress saving
 - [ ] 3.2 Shortlist cards: fit breakdown, top 3 signals with source and date, one-line why you, batch approve
-- [ ] 3.3 Rich editors for assignments and emails (Tiptap); every edit saved as a diff for the feedback loop
-- [ ] 3.4 CV diff view with fact-lock markers
-- [ ] 3.5 Per-company stage tracker and live status (polling)
-- [ ] 3.6 "Defend it" checklist on each assignment
+- [x] 3.3 Rich editors for assignments and emails (Tiptap); every edit saved as a diff for the feedback loop
+- [x] 3.4 CV diff view with fact-lock markers
+- [x] 3.5 Per-company stage tracker and live status (polling)
+- [x] 3.6 "Defend it" checklist on each assignment
 - [x] 3.7 Settings: data export, account deletion (completes within 7 days)
 - [ ] 3.8 Empty, loading, error and retrying states; mobile QA on gates
 - [ ] 3.9 Events instrumentation for every SPEC 18 metric

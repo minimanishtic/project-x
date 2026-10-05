@@ -2,7 +2,7 @@
 // no Trigger key. The web app never runs workflow code itself.
 import "server-only";
 import { serverEnv } from "@app/core/env";
-import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerParseCv } from "@app/integrations/trigger";
+import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerParseCv, triggerRenderAssignment } from "@app/integrations/trigger";
 
 function isLocal(): boolean {
   const env = serverEnv();
@@ -38,6 +38,13 @@ export const runner = {
       return;
     }
     await triggerParseCv(serverEnv().TRIGGER_SECRET_KEY, userId, path);
+  },
+  async renderAssignment(assignmentId: string): Promise<void> {
+    if (isLocal()) {
+      await worker("/render-assignment", { assignmentId });
+      return;
+    }
+    await triggerRenderAssignment(serverEnv().TRIGGER_SECRET_KEY, assignmentId);
   },
   completeToken(): (tokenId: string, output: unknown) => Promise<void> {
     if (isLocal()) return async (tokenId, output) => void (await worker("/complete-token", { tokenId, output: JSON.stringify(output) }));

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CYCLE_CAPS } from "@app/core";
 import { AutoRefresh } from "@/components/client";
-import { Card, PageTitle, StatusPill } from "@/components/ui";
+import { Card, PageTitle, StageTracker, StatusPill } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, ownedCompanies, waitingGates } from "@/lib/data";
@@ -76,9 +76,12 @@ export default async function Dashboard() {
         <h2 className="font-semibold">Companies</h2>
         <ul className="mt-2 divide-y divide-neutral-100">
           {companies.filter((c) => c.status !== "rejected").map((c) => (
-            <li key={c.id} className="flex items-center justify-between py-2 text-sm">
-              <Link className="underline" href={c.status === "proposed" ? "/app/shortlist" : `/app/company/${c.id}`}>{c.company.name}</Link>
-              <StatusPill status={c.status} />
+            <li key={c.id} className="space-y-1 py-2 text-sm">
+              <div className="flex items-center justify-between">
+                <Link className="underline" href={c.status === "proposed" ? "/app/shortlist" : `/app/company/${c.id}`}>{c.company.name}</Link>
+                <StatusPill status={c.status} />
+              </div>
+              <StageTracker status={c.status} />
             </li>
           ))}
         </ul>

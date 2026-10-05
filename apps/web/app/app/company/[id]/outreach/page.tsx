@@ -5,6 +5,7 @@ import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { outreachFor, ownedCompany, releasedAssignment, waitingGates } from "@/lib/data";
 import { EmailsDecision, SendTools } from "../../../gate-actions";
+import { EmailEditor } from "../../../editors";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
             <p className="text-sm text-neutral-600">To {m.contact.name}, {m.contact.title}{m.contact.email ? ` <${m.contact.email}>` : ""} | {m.status}</p>
             <p className="mt-2 font-medium">{m.subject}</p>
             <pre className="mt-1 whitespace-pre-wrap text-sm">{m.body}</pre>
+            {["draft", "approved"].includes(m.status) && <div className="mt-2"><EmailEditor id={m.id} subject={m.subject ?? ""} body={m.body} /></div>}
             {["approved", "sent"].includes(m.status) && (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {m.contact.email && <CopyButton text={m.contact.email} label="Copy address" />}

@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { sameNumbers } from "@app/core";
+import type { CanonicalCv, TailoredCv } from "@app/schemas";
 import { Card, PageTitle } from "@/components/ui";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
@@ -15,6 +17,12 @@ export default async function RolesPage({ params }: { params: Promise<{ id: stri
   if (!uc) notFound();
   const [roles, gates] = await Promise.all([rolesWithCvs(db, user.id, uc.company.id), waitingGates(db, uc.campaignId)]);
   const g4 = gates.find((g) => g.kind === "g4" && g.user_company_id === id);
+  const { data: prof } = await db.from("profiles").select("cv_json").eq("user_id", user.id).single();
+  const source = prof?.cv_json as CanonicalCv | null;
+  const bulletById = new Map((source?.roles ?? []).flatMap((r) => r.bullets.map((b) => [b.id, b.text] as const)));
+  const cvIds = roles.map((r) => r.cvs[0]?.id).filter(Boolean) as string[];
+  const { data: cvRows } = cvIds.length ? await db.from("tailored_cvs").select("id, cv_json").in("id", cvIds) : { data: [] };
+  const tailoredById = new Map((cvRows ?? []).map((c) => [c.id, c.cv_json as unknown as TailoredCv]));
   const links = await Promise.all(roles.map(async (r) => ({ pdf: await signedUrl(r.cvs[0]?.pdf_path ?? null), docx: await signedUrl(r.cvs[0]?.docx_path ?? null) })));
   return (
     <main className="space-y-4">
@@ -28,6 +36,30 @@ export default async function RolesPage({ params }: { params: Promise<{ id: stri
             {links[i]!.pdf && <a className="underline" href={links[i]!.pdf!}>CV (PDF)</a>}
             {links[i]!.docx && <a className="underline" href={links[i]!.docx!}>CV (Word)</a>}
           </p>
+          {(() => {
+            const t = r.cvs[0] ? tailoredById.get(r.cvs[0].id) : undefined;
+            if (!t) return null;
+            return (
+              <details className="mt-2 text-sm">
+                <summary className="cursor-pointer text-neutral-700">What changed from your CV</summary>
+                <ul className="mt-2 space-y-2">
+                  {t.roles.flatMap((role) =>
+                    role.bullets.map((b, j) => {
+                      const src = bulletById.get(b.source_bullet_ids[0] ?? "") ?? "";
+                      const same = src === b.text;
+                      return (
+                        <li key={`${role.source_role_id}-${j}`} className="rounded border border-neutral-100 p-2">
+                          {!same && <p className="text-neutral-500 line-through">{src}</p>}
+                          <p>{b.text}</p>
+                          <p className="text-xs text-green-800">{same ? "Unchanged" : sameNumbers(src, b.text) ? "Fact-locked: same numbers as your CV" : "Check: numbers differ"}</p>
+                        </li>
+                      );
+                    }),
+                  )}
+                </ul>
+              </details>
+            );
+          })()}
         </Card>
       ))}
       {g4 && <Card><RolesDecision gateId={g4.id} roles={roles.map((r) => ({ id: r.id, title: r.title }))} /></Card>}

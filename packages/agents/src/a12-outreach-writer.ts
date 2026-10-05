@@ -4,7 +4,8 @@ import { extractNumbers } from "@app/core";
 import { Claim, type EngineConfig } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
 
-export const OPT_OUT_LINE = "If this is not relevant, reply \"no thanks\" and I will not write again.";
+export { OPT_OUT_LINE } from "@app/core";
+import { OPT_OUT_LINE } from "@app/core";
 
 export const A12Input = z.object({
   sender_name: z.string(),

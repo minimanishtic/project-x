@@ -58,3 +58,27 @@ export function Source({ url, date }: { url: string; date: string }) {
     </a>
   );
 }
+
+const STAGES = [
+  ["Research", ["researching"]],
+  ["Assignment", ["await_g3"]],
+  ["Roles and CV", ["await_g4"]],
+  ["Contacts", ["enriching"]],
+  ["Emails", ["drafting", "await_g5"]],
+  ["Sent", ["sending", "tracking", "done"]],
+] as const;
+
+/** Per-company stage tracker (BUILD_PLAN 3.5). */
+export function StageTracker({ status }: { status: string }) {
+  const at = STAGES.findIndex(([, s]) => (s as readonly string[]).includes(status));
+  if (at < 0) return null;
+  return (
+    <ol className="flex flex-wrap gap-1 text-xs" aria-label="Progress">
+      {STAGES.map(([label], i) => (
+        <li key={label} className={`rounded px-2 py-0.5 ${i < at ? "bg-green-100 text-green-900" : i === at ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-500"}`}>
+          {label}
+        </li>
+      ))}
+    </ol>
+  );
+}
