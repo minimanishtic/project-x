@@ -204,3 +204,31 @@ Deviations from SPEC/PLAN: D77 (plain-text editors instead of Tiptap), D78 (how 
 Open questions: Q15, Q16, Q17 (unchanged).
 Cost so far: $0 LLM, $0 vendor.
 Needs from Manish before next phase: nothing for Phase 4 build work (Gmail runs on fixtures until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and Google OAuth verification exist). Rating a few Phase 3 screens on a real phone is welcome but does not block.
+
+## Phase 4 tasks
+- [x] 4.1 OAuth connect flow (gmail.send only, plus openid email), refresh token in Supabase Vault, mailbox status tracking. Google docs read first (D81)
+- [x] 4.2 Send dispatcher: one email per mailbox per tick, daily cap 10 (rolling 24 h), spacing with jitter, recipient business hours (D79)
+- [x] 4.3 Idempotent sends keyed send:{message_id} with a conditional claim; assignment PDF attached; opt-out line enforced (D80)
+- [x] 4.4 Follow-ups in the same thread (threadId, In-Reply-To, References); only after "no reply yet"; cancelled on reply
+- [x] 4.5 401 / invalid_grant: mailbox paused, one reconnect email, drafts kept
+- [x] 4.6 Admin "pause all sends" switch (audited); bounce marking adds to suppression
+- [x] 4.7 Copy-to-send stays available on every email, and is the fallback for send_unknown and non-allowlisted recipients
+- [x] 4.8 EMAIL_ALLOWLIST enforced outside production in the Gmail adapter (test proves skip)
+
+## Phase 4 report: 2026-10-05
+Status: complete for everything that runs without keys; the live check (20 real sends) is blocked on Google OAuth keys (Q18).
+Built:
+- Gmail adapter (plain fetch): `packages/integrations/src/gmail/index.ts` (consent URL with PKCE, code exchange, refresh, revoke, send with no automatic retry, MailboxRevokedError and SendRejectedError), MIME builder `packages/integrations/src/gmail/mime.ts` (UTF-8 headers, PDF attachment, Message-ID, thread headers, header-injection safe)
+- Migration `supabase/migrations/20261005000200_gmail_send.sql`: Vault-backed `mailbox_token_put` / `mailbox_token_get` (service_role only), secret deleted with the mailbox, send states `sending`, `send_unknown`, `bounced`, `profiles.timezone`
+- Send rules `packages/core/src/send-schedule.ts`; shared send-time checks `packages/integrations/src/db/outreach-checks.ts` (copy-to-send and Gmail use the same suppression and collision rules)
+- Dispatcher `trigger/src/send.ts`, scheduled task `trigger/src/tasks/send.ts` (every 5 min, concurrency 1), local worker runs it every 5 min and on POST /send-dispatch
+- Web: `/api/gmail/connect`, `/api/gmail/callback` (state cookie + PKCE, user check), `/api/gmail/disconnect` (revokes at Google), settings "Sending email" section, timezone capture, `/api/outreach/[id]/bounce`, admin pause switch on /admin, send states on the outreach and pipeline pages
+Exit checks:
+- 20 real sends from Manish's mailbox to allowlisted addresses on staging: not run, blocked on GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET and a staging deploy. Simulated instead: `pnpm exec vitest run --project rls trigger/test/send-rehearsal.int.test.ts` -> "Tests 1 passed (1)": the real adapter against a fake Google endpoint sent all 20 exactly once, at most 10 per 24 h, at least 20 min apart, all inside New York business hours.
+- Forced-retry test, zero duplicate sends: `trigger/test/send.int.test.ts` "forced retry" -> passes: a timeout parks the email in send_unknown and 3 later ticks make no second call; two dispatchers racing on one email send it once.
+- Revoked-token test: same file, "revoked token" -> passes: mailbox status revoked, email kept as approved, one reconnect email, later ticks send nothing and email no one.
+- Full suite at commit 3d0b0e4: `pnpm verify` -> 169 unit, 137 integration passed. `pnpm e2e` -> "1 passed (55.6s)" (copy-to-send path unchanged).
+Deviations from SPEC/PLAN: D79, D80, D81. One addition: consent also asks for `openid email` (gmail.send cannot read the address).
+Open questions: Q18 (Google OAuth app, 7-day tokens in Testing), Q19 (follow-up subject prefix vs threading, not verified).
+Cost so far: $0 LLM, $0 vendor.
+Needs from Manish before the live check: Google Cloud OAuth client (web), consent screen with the gmail.send scope, your mailbox and the allowlisted test addresses added as test users, the three GOOGLE_OAUTH_* values, EMAIL_ALLOWLIST, and a staging deploy.
