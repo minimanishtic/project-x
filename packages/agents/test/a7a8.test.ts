@@ -34,13 +34,23 @@ const slots = {
 };
 
 describe("A7 problem checks", () => {
-  it("accepts 3 credible problems tied to real claims and wins", () => {
-    expect(checkProblems({ brief, profile }, { problems: [problem, problem, problem] })).toEqual([]);
+  const out = (problems: (typeof problem)[], extra: Partial<{ insufficient_public_evidence: boolean; missing_evidence: string | null }> = {}) => ({
+    problems, insufficient_public_evidence: false, missing_evidence: null, ...extra,
+  });
+  it("accepts 1 to 3 credible problems tied to real claims and wins", () => {
+    expect(checkProblems({ brief, profile }, out([problem, problem, problem]))).toEqual([]);
+    expect(checkProblems({ brief, profile }, out([problem]))).toEqual([]);
+  });
+  it("accepts insufficient_public_evidence with no problems and a reason, instead of an invented problem", () => {
+    expect(checkProblems({ brief, profile }, out([], { insufficient_public_evidence: true, missing_evidence: "No reviews, changelog or job posts describe product issues." }))).toEqual([]);
+  });
+  it("rejects an empty answer without the fallback, and the fallback without a reason or with problems", () => {
+    expect(checkProblems({ brief, profile }, out([])).join(" ")).toMatch(/1 to 3 problems/);
+    expect(checkProblems({ brief, profile }, out([], { insufficient_public_evidence: true })).join(" ")).toMatch(/what evidence is missing/);
+    expect(checkProblems({ brief, profile }, out([problem], { insufficient_public_evidence: true, missing_evidence: "x" })).join(" ")).toMatch(/must come with no problems/);
   });
   it("rejects single-source evidence, unknown claims and unknown wins", () => {
-    const errs = checkProblems({ brief, profile }, {
-      problems: [{ ...problem, evidence_claim_ids: ["c1"] }, { ...problem, evidence_claim_ids: ["c1", "c9"] }, { ...problem, matching_win_id: "nope" }],
-    });
+    const errs = checkProblems({ brief, profile }, out([{ ...problem, evidence_claim_ids: ["c1"] }, { ...problem, evidence_claim_ids: ["c1", "c9"] }, { ...problem, matching_win_id: "nope" }]));
     expect(errs.join(" ")).toMatch(/different sources/);
     expect(errs.join(" ")).toMatch(/unknown claims c9/);
     expect(errs.join(" ")).toMatch(/not one of the candidate's wins/);

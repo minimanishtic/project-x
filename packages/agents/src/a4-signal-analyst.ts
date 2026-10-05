@@ -40,3 +40,17 @@ export function verifySignals(obs: A4Output["signals"], engine: EngineConfig, no
   }
   return { kept, dropped };
 }
+
+/** Counts dropped signals by reason; for unknown types also counts the type names the model used. */
+export function dropBreakdown(dropped: { signal: unknown; why: string }[]): { byReason: Record<string, number>; unknownTypes: Record<string, number> } {
+  const byReason: Record<string, number> = {};
+  const unknownTypes: Record<string, number> = {};
+  for (const d of dropped) {
+    byReason[d.why] = (byReason[d.why] ?? 0) + 1;
+    if (d.why === "unknown signal type") {
+      const t = String((d.signal as { type?: unknown })?.type ?? "?");
+      unknownTypes[t] = (unknownTypes[t] ?? 0) + 1;
+    }
+  }
+  return { byReason, unknownTypes };
+}

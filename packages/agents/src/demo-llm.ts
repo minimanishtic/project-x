@@ -158,6 +158,8 @@ const RESPONDERS: Record<string, Respond> = {
         matching_win_id: wins[i % Math.max(1, wins.length)]?.id ?? "none",
         why_credible: "[DEMO] Two sources show it.",
       })),
+      insufficient_public_evidence: false,
+      missing_evidence: null,
     };
   },
   A8: (req) => {

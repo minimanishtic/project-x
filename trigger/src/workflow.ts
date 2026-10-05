@@ -9,10 +9,9 @@ import {
   A12OutreachWriter,
   AgentNeedsHumanError,
   buildAssignment,
-  checkAssignment,
-  checkOutreach,
   compileFilters,
-  criticFor,
+  assignmentCritic,
+  emailCritic,
   finaliseBrief,
   finaliseEmails,
   isBriefFresh,
@@ -20,8 +19,6 @@ import {
   profileSummary,
   runAgent,
   runWithCritic,
-  type A12Output,
-  type A8Output,
   type AgentContext,
   type AgentResult,
   type LlmClient,
@@ -77,7 +74,8 @@ export interface WorkflowDeps {
 
 type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed";
 type CompanyStatus =
-  | "researching" | "await_g3" | "await_g4" | "enriching" | "drafting" | "await_g5" | "sending" | "tracking" | "done" | "failed" | "no_contact_available";
+  | "researching" | "await_g3" | "await_g4" | "enriching" | "drafting" | "await_g5" | "sending" | "tracking" | "done" | "failed" | "no_contact_available"
+  | "insufficient_evidence";
 
 function ok<T>(r: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
@@ -324,6 +322,10 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     const problems = await guard(deps, ctx, async () => {
       const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, { ...actx, call: { ...actx.call, step: "problems" } });
       runs.push(r);
+      if (r.output.insufficient_public_evidence) {
+        await audit(deps.db, userId, "stage.insufficient_evidence", "user_companies", userCompanyId, { missing: r.output.missing_evidence });
+        return [];
+      }
       const saved = [];
       for (const p of r.output.problems) {
         const evidence = brief.claims.filter((c) => p.evidence_claim_ids.includes(c.id));
@@ -337,6 +339,12 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       return saved;
     });
     if (!problems) return "stopped";
+    if (problems.length === 0) {
+      // Not enough public evidence for a credible plan: no invented problem. Offer a replacement (like D20).
+      await setCompany(deps.db, userCompanyId, "insufficient_evidence");
+      await bumpCounter(deps.db, campaign.id, "replacements_offered");
+      return "insufficient_evidence";
+    }
 
     // Assignment + Gate 3 (pick a problem, approve). Up to 3 rounds.
     let chosen = problems[0]!;
@@ -434,7 +442,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
           matching_win: body.slots.matching_win,
         };
-        const critic = criticFor({ ...actx, call: { ...actx.call, step: "critic" } }, "email", JSON.stringify({ problem: input.problem, claims: input.claims }), (d) => JSON.stringify(d), (d) => checkOutreach(input, d as A12Output, engine.config), runs);
+        const critic = emailCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, runs);
         const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
         runs.push(r);
         const mail = finaliseEmails(r.output, profile.cv.name);
@@ -483,7 +491,7 @@ async function writeAssignment(
   const win = a.profile.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === a.chosen.problem.matching_win_id);
   const tpl = pickTemplate(a.engine.config, a.round - 1);
   const input = { company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
-  const critic = criticFor({ ...actx, call: { ...actx.call, step: "critic" } }, "assignment", JSON.stringify({ problem: input.problem, claims: a.brief.claims }), (d) => JSON.stringify((d as A8Output).slots), (d) => checkAssignment(input, d as A8Output), a.runs);
+  const critic = assignmentCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, a.runs);
   const r = await runWithCritic(A8AssignmentWriter, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
   a.runs.push(r);
   const body = buildAssignment(input, r.output);

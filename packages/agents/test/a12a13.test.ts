@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadEngine } from "@app/engines";
 import type { Claim } from "@app/schemas";
-import { A12OutreachWriter, OPT_OUT_LINE, checkOutreach, criticFor, finaliseEmails, runWithCritic, ScriptedLlm, staleClaims, type A12Input, type A12Output } from "../src";
+import { A12OutreachWriter, A13Critic, ASSIGNMENT_CRITIC_RULES, OPT_OUT_LINE, assignmentCritic, checkOutreach, criticFor, emailCritic, finaliseEmails, renderEmailForCritic, runWithCritic, ScriptedLlm, staleClaims, type A12Input, type A12Output, type A8Input } from "../src";
 
 const engine = loadEngine("product");
 const claims: Claim[] = [{ id: "c1", section: "product_signals", text: "Reviews mention a 6-step signup.", source_url: "https://reviews.test/1", observed_at: "2026-09-01", source_title: null }];
@@ -56,7 +56,7 @@ describe("A13 critic gate", () => {
     const tooLong = { ...good, body: good.body + " word".repeat(200) };
     const llm = new ScriptedLlm({ A12: [tooLong, good], A13: [{ pass: true, score: 8, reasons: [] }] });
     const actx = { llm, engine: engine.config, call };
-    const critic = criticFor(actx, "email", "context", (d) => JSON.stringify(d), (d) => checkOutreach(input, d as A12Output, engine.config));
+    const critic = emailCritic(actx, input);
     // runWithCritic with the agent's own check disabled so the critic is what fails the first draft.
     const r = await runWithCritic({ ...A12OutreachWriter, check: undefined }, input, actx, critic);
     expect(r.critic.pass).toBe(true);
@@ -64,10 +64,69 @@ describe("A13 critic gate", () => {
     expect(llm.requests[1]!.user).toContain("reviewer_feedback");
   });
 
+  const evidence = { company: "Acme", problem: "Signup has 6 steps.", claims, matching_win: input.matching_win };
+
   it("uses the mid tier to critique assignments", async () => {
     const llm = new ScriptedLlm({ A13: [{ pass: false, score: 4, reasons: ["generic"] }] });
-    const v = await criticFor({ llm, engine: engine.config, call }, "assignment", "ctx", String)("draft");
+    const v = await criticFor({ llm, engine: engine.config, call }, "assignment", evidence, String)("draft");
     expect(v.pass).toBe(false);
     expect(llm.requests[0]!.tier).toBe("mid");
+  });
+
+  it("judges assignments with the assignment rubric, not email rules", () => {
+    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    for (const r of ASSIGNMENT_CRITIC_RULES) expect(sys).toContain(r);
+    expect(sys).toMatch(/not an email: do not ask for a greeting, sign-off, opt-out line/);
+    expect(sys).not.toMatch(/Every email carries an opt-out line/);
+    expect(sys).not.toMatch(/30 seconds/);
+    const email = A13Critic.system({ kind: "email", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    expect(email).toMatch(/Every email carries an opt-out line/);
+  });
+
+  it("passes the evidence (problem, cited claims with sources, matching win) to the critic", async () => {
+    const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [] }] });
+    await criticFor({ llm, engine: engine.config, call }, "assignment", evidence, String)("draft");
+    const user = llm.requests[0]!.user;
+    expect(user).toContain("https://reviews.test/1");
+    expect(user).toContain("Signup has 6 steps.");
+    expect(user).toContain(input.matching_win);
+  });
+
+  it("fails loudly when called without cited evidence", () => {
+    const llm = new ScriptedLlm({});
+    expect(() => criticFor({ llm, engine: engine.config, call }, "assignment", { ...evidence, claims: [] }, String)).toThrow(/at least one cited claim/);
+  });
+
+  it("shows the email critic the email as sent, with signature and opt-out line", async () => {
+    const rendered = renderEmailForCritic(good, "Asha Rao");
+    expect(rendered).toContain(OPT_OUT_LINE);
+    expect(rendered).toMatch(/^Subject: A shorter signup for Acme/);
+    const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [] }] });
+    await emailCritic({ llm, engine: engine.config, call }, input)(good);
+    expect(llm.requests[0]!.user).toContain(OPT_OUT_LINE);
+    expect(llm.requests[0]!.tier).toBe("small");
+  });
+
+  it("assignmentCritic builds evidence from the A8 input and reviews the rendered page", async () => {
+    const a8in: A8Input = {
+      company_name: "Acme", template_id: "t", template: "x",
+      problem: { statement: "Signup has 6 steps.", evidence_claim_ids: ["c1"], matching_win_id: "w1", why_credible: "r" },
+      brief: { company_domain: "acme.test", company_tier: "startup", verdict: "yes", verdict_summary: "s", claims, limited_sources: false, dropped_claims: 0, generated_at: "2026-10-05" } as never,
+      matching_win: { id: "w1", text: input.matching_win },
+    };
+    const llm = new ScriptedLlm({ A13: [{ pass: true, score: 7, reasons: [] }] });
+    const critic = assignmentCritic({ llm, engine: engine.config, call }, a8in);
+    const draft = { slots: { title: "Shorter signup", problem_statement: "Signup has 6 steps.", why_it_matters: "Drop-off.", move_1: "a", move_2: "b", move_3: "c", matching_win: input.matching_win, opening_question: "q?" }, citation_claim_ids: ["c1"] };
+    // Code checks pass (claim c1 is in the brief and cited, the win text matches), so the LLM review runs.
+    const v = await critic(draft);
+    expect(v.pass).toBe(true);
+    expect(llm.requests).toHaveLength(1);
+    expect(llm.requests[0]!.tier).toBe("mid");
+    expect(llm.requests[0]!.user).toContain("https://reviews.test/1");
+    expect(llm.requests[0]!.user).toContain("Signup has 6 steps.");
+    // A draft citing an unknown claim fails in code, before any LLM call.
+    const bad = await critic({ ...draft, citation_claim_ids: ["c9"] });
+    expect(bad.pass).toBe(false);
+    expect(llm.requests).toHaveLength(1);
   });
 });

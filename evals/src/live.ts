@@ -8,9 +8,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  A1ProfileParser, A6ResearchAnalyst, A7ProblemFinder, A8AssignmentWriter, A11StakeholderMapper, A12OutreachWriter,
-  buildAssignment, checkAssignment, checkOutreach, compileFilters, criticFor, finaliseBrief, finaliseEmails, pickTemplate,
-  profileSummary, runAgent, runWithCritic, toCanonicalCv, withFacts, type A12Output, type A8Output, type AgentContext, type LlmClient,
+  A1ProfileParser, A6ResearchAnalyst, dropBreakdown, A7ProblemFinder, A8AssignmentWriter, A11StakeholderMapper, A12OutreachWriter,
+  buildAssignment, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
+  profileSummary, runAgent, runWithCritic, toCanonicalCv, withFacts, type AgentContext, type LlmClient,
 } from "@app/agents";
 import { CYCLE_CAPS, prefilterCompany } from "@app/core";
 import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/docs";
@@ -164,6 +164,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
   out("02-shortlist.md", shortlistMarkdown(sl.picked, sl.rejected));
   out("02-shortlist.json", JSON.stringify({ picked: sl.picked, rejected: sl.rejected, droppedSignals: sl.droppedSignals }, null, 2));
   const cand = candidateLog(sl.candidates, i.llm);
+  checks.push(`signal drops by reason: ${Object.entries(cand.dropSummary.byReason).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ") || "none"}`);
   out("03-candidates.md", cand.markdown);
   out("03-candidates.csv", cand.csv);
   sl.picked.forEach((p, n) => addRate("shortlist_company", p.company.name, `#${n + 1}: is this a company you would want to approach? (fit ${p.fit.fit_score})`, "02-shortlist.md"));
@@ -182,9 +183,15 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
 
       log(`4/6 problems ${c.name}`);
       const a7 = await runAgent(A7ProblemFinder, { brief, profile: summary }, actx(`4-problems:${c.domain}`));
-      const chosen = a7.output.problems[0]!;
-      out(`${dir}/brief-and-problems.md`, briefMarkdown(c, brief, a7.output.problems, cv));
+      out(`${dir}/brief-and-problems.md`, briefMarkdown(c, brief, a7.output.problems, cv, a7.output.missing_evidence));
       addRate("brief", c.name, "Research brief: accurate, current and useful?", `${dir}/brief-and-problems.md`);
+      if (a7.output.insufficient_public_evidence) {
+        // No invented problem: no assignment for this company (the workflow offers a replacement).
+        checks.push(`${c.name}: insufficient public evidence for a credible problem (${a7.output.missing_evidence})`);
+        addRate("insufficient_evidence", c.name, "We found no credible problem from public evidence. Agree?", `${dir}/brief-and-problems.md`);
+        continue;
+      }
+      const chosen = a7.output.problems[0]!;
       addRate("problem_statement", c.name, "Problem statement #1: real, specific, and one you could credibly solve?", `${dir}/brief-and-problems.md`);
 
       log(`5/6 assignment ${c.name}`);
@@ -192,7 +199,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
       const tpl = pickTemplate(engine, n);
       const a8in = { company_name: c.name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
       const step5 = actx(`5-assignment:${c.domain}`);
-      const a8 = await runWithCritic(A8AssignmentWriter, a8in, step5, criticFor(step5, "assignment", c.domain, (d) => JSON.stringify((d as A8Output).slots), (d) => checkAssignment(a8in, d as A8Output)));
+      const a8 = await runWithCritic(A8AssignmentWriter, a8in, step5, assignmentCritic(step5, a8in));
       const body = buildAssignment(a8in, a8.output);
       checks.push(`${c.name}: assignment within one page: ${body.word_count <= 450 ? "yes" : "NO"} (${body.word_count} words); cites only kept claims: ${body.citations.every((x) => brief.claims.some((k) => k.id === x.claim_id)) ? "yes" : "NO"}; critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
       out(`${dir}/assignment.pdf`, await renderAssignmentPdf(body, { candidateName: cv.name, companyName: c.name }));
@@ -216,7 +223,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
         angle: { id: angle.id, description: angle.description, template: loaded.templates[angle.id]! },
         problem: chosen.statement, assignment_title: body.slots.title, claims: brief.claims.filter((x) => chosen.evidence_claim_ids.includes(x.id)), matching_win: body.slots.matching_win,
       };
-      const a12 = await runWithCritic(A12OutreachWriter, a12in, step7, criticFor(step7, "email", c.domain, (d) => JSON.stringify(d), (d) => checkOutreach(a12in, d as A12Output, engine)));
+      const a12 = await runWithCritic(A12OutreachWriter, a12in, step7, emailCritic(step7, a12in));
       const mail = finaliseEmails(a12.output, cv.name);
       out(`${dir}/email.md`, `# Email to ${top.first_name}, ${top.title} at ${c.name}\n\n> Contact is a FIXTURE (Apollo Free plan); the email text is live.\n\n**Subject:** ${mail.subject}\n\n${mail.initial}\n\n---\n\n**Follow-up 1** (same subject, same thread)\n\n${mail.follow_up_1}\n\n---\n\n**Follow-up 2**\n\n${mail.follow_up_2}\n`);
       addRate("email", c.name, "First email: would you send it as is?", `${dir}/email.md`);
@@ -285,13 +292,14 @@ function shortlistMarkdown(picked: ShortlistItem[], rejected: { company: Company
   return lines.join("\n") + "\n";
 }
 
-function briefMarkdown(c: CompanyCandidate, brief: Brief, problems: ProblemCandidate[], cv: CanonicalCv): string {
+function briefMarkdown(c: CompanyCandidate, brief: Brief, problems: ProblemCandidate[], cv: CanonicalCv, missing: string | null = null): string {
   const wins = new Map(cv.roles.flatMap((r) => r.bullets).map((b) => [b.id, b.text]));
   return [
     `# ${c.name}: research brief and problem statements`, "", `Tier: ${brief.company_tier} | Verdict: ${brief.verdict} | ${brief.verdict_summary}`,
     brief.limited_sources ? "\n> Limited public sources for this company." : "", "", "## Claims (each with its source)", "",
     ...brief.claims.map((k) => `- **${k.id}** [${k.section}] ${k.text} ([${k.source_title ?? "source"}](${k.source_url}), observed ${k.observed_at.slice(0, 10)})`),
     "", `${brief.dropped_claims} claims dropped for missing or invalid sources.`, "", "## Problem statements", "",
+    ...(problems.length ? [] : [`**Insufficient public evidence.** No problem statement written. Missing: ${missing ?? "not stated"}`, ""]),
     ...problems.flatMap((p, n) => [`### ${n + 1}. ${p.statement}${n === 0 ? " (used for the assignment)" : ""}`, "", `Evidence: ${p.evidence_claim_ids.join(", ")}`, "", `Your matching win: ${wins.get(p.matching_win_id) ?? p.matching_win_id}`, "", `Why credible: ${p.why_credible}`, ""]),
   ].join("\n");
 }
@@ -330,17 +338,18 @@ export function foundBy(url: string, searches: SearchTrace[]): string {
   return hit >= 0 ? `search ${hit + 1}: "${searches[hit]!.query}"` : "not in this call's search results";
 }
 
-export function candidateLog(cands: CandidateLog[], llm: MeteredLlm): { markdown: string; csv: string } {
+export function candidateLog(cands: CandidateLog[], llm: MeteredLlm): { markdown: string; csv: string; dropSummary: { kept: number; dropped: number; byReason: Record<string, number>; unknownTypes: Record<string, number> } } {
   const ordered = [...cands].sort((a, b) => a.scoutOrder - b.scoutOrder);
   const md = ["# Candidates (every company the scout proposed)", "", "Free rank uses free data only (domain overlap with your CV, then the scout's order). Rank after signals is by fit score.", "", "| # | Company | Prefilter | Free rank | Signals checked | Searches | Signals kept | Dropped | Fit | Rank after signals | Picked | Signal cost |", "|---|---|---|---|---|---|---|---|---|---|---|---|"];
-  const rows = ["scout_order,company,domain,prefilter,free_score,free_rank,signals_checked,from_cache,web_searches,input_tokens,output_tokens,signal_usd,signals_kept,signals_dropped,fit_score,rank_after_signals,picked,queries"];
+  const rows = ["scout_order,company,domain,prefilter,free_score,free_rank,signals_checked,from_cache,web_searches,input_tokens,output_tokens,signal_usd,signals_kept,signals_dropped,drop_reasons,fit_score,rank_after_signals,picked,queries"];
+  const fmt = (r: Record<string, number>) => Object.entries(r).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n}`).join("; ");
   const details: string[] = ["", "## Signals per candidate", ""];
   for (const c of ordered) {
     const searches = c.signalStep ? (llm.searches.get(c.signalStep) ?? []) : [];
     const cost = c.signalStep ? llm.step(c.signalStep) : { input_tokens: 0, output_tokens: 0, web_searches: 0, usd: 0 };
     const pre = c.prefilter.decision === "pass" ? "pass" : `reject (${c.prefilter.rule})`;
     md.push(`| ${c.scoutOrder} | ${c.company.name} | ${pre} | ${c.freeRank ?? "-"} | ${c.signalsChecked ? (c.fromCache ? "cache" : "yes") : "no"} | ${cost.web_searches} | ${c.signalsKept.length} | ${c.signalsDropped.length} | ${c.fit?.fit_score ?? "-"} | ${c.rankAfterSignals ?? "-"} | ${c.picked ? "yes" : ""} | $${cost.usd.toFixed(4)} |`);
-    rows.push([c.scoutOrder, c.company.name, c.company.domain, pre, c.freeScore ?? "", c.freeRank ?? "", c.signalsChecked, c.fromCache, cost.web_searches, cost.input_tokens, cost.output_tokens, cost.usd.toFixed(4), c.signalsKept.length, c.signalsDropped.length, c.fit?.fit_score ?? "", c.rankAfterSignals ?? "", c.picked, searches.map((x) => x.query).join(" | ")].map(csv).join(","));
+    rows.push([c.scoutOrder, c.company.name, c.company.domain, pre, c.freeScore ?? "", c.freeRank ?? "", c.signalsChecked, c.fromCache, cost.web_searches, cost.input_tokens, cost.output_tokens, cost.usd.toFixed(4), c.signalsKept.length, c.signalsDropped.length, fmt(dropBreakdown(c.signalsDropped).byReason), c.fit?.fit_score ?? "", c.rankAfterSignals ?? "", c.picked, searches.map((x) => x.query).join(" | ")].map(csv).join(","));
     if (!c.signalsChecked) continue;
     details.push(`### ${c.company.name} (${c.company.domain})`, "", `Searches: ${searches.length ? searches.map((x, n) => `${n + 1}. "${x.query}" (${x.urls.length} results)`).join("; ") : "none recorded"}`, "");
     for (const k of c.signalsKept) details.push(`- kept: ${k.type}, ${k.summary} ([source](${k.source_url}), ${k.observed_at.slice(0, 10)}), found by ${foundBy(k.source_url, searches)}`);
@@ -350,5 +359,13 @@ export function candidateLog(cands: CandidateLog[], llm: MeteredLlm): { markdown
     }
     details.push("");
   }
-  return { markdown: [...md, ...details].join("\n") + "\n", csv: rows.join("\n") + "\n" };
+  const all = dropBreakdown(cands.flatMap((c) => c.signalsDropped));
+  const kept = cands.reduce((n, c) => n + c.signalsKept.length, 0);
+  const dropped = cands.reduce((n, c) => n + c.signalsDropped.length, 0);
+  const breakdown = [
+    "## Signals: kept and dropped", "", `Kept ${kept}, dropped ${dropped}.`, "", "| Drop reason | Count |", "|---|---|",
+    ...Object.entries(all.byReason).sort((a, b) => b[1] - a[1]).map(([k, n]) => `| ${k} | ${n} |`),
+    ...(Object.keys(all.unknownTypes).length ? ["", `Unknown signal types the model used (not in the engine): ${fmt(all.unknownTypes)}`] : []), "",
+  ];
+  return { markdown: [...md, "", ...breakdown, ...details].join("\n") + "\n", csv: rows.join("\n") + "\n", dropSummary: { kept, dropped, ...all } };
 }

@@ -4,8 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   A6ResearchAnalyst, A7ProblemFinder, A8AssignmentWriter, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter,
-  buildAssignment, checkAssignment, checkOutreach, compileFilters, criticFor, finaliseBrief, finaliseEmails, pickTemplate,
-  profileSummary, runAgent, runWithCritic, withFacts, OPT_OUT_LINE, type A12Output, type A8Output, type AgentContext, type LlmClient,
+  buildAssignment, checkOutreach, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
+  profileSummary, runAgent, runWithCritic, withFacts, OPT_OUT_LINE, type AgentContext, type LlmClient,
 } from "@app/agents";
 import { CYCLE_CAPS, factLock, prefilterCompany, weightedScore } from "@app/core";
 import { loadEngine } from "@app/engines";
@@ -95,11 +95,17 @@ export async function runEval(opts: {
         check(p.id, "brief claims cited", brief.claims.every((c) => c.source_url.startsWith("http") && c.observed_at), `${brief.claims.length} kept, ${brief.dropped_claims} dropped`);
         const summary = profileSummary(p.cv, filters);
         const a7 = await runAgent(A7ProblemFinder, { brief, profile: summary }, actx);
+        if (a7.output.insufficient_public_evidence) {
+          // Valid outcome: no invented problem. The rest of this company's pipeline is skipped, as in the workflow.
+          check(p.id, "problem finder: insufficient evidence has a reason", !!a7.output.missing_evidence, a7.output.missing_evidence ?? "");
+          res.costUsd += a6.costUsd + a7.costUsd;
+          continue;
+        }
         const prob = a7.output.problems[0]!;
         const win = p.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === prob.matching_win_id);
         const tpl = pickTemplate(engine, 0);
         const a8in = { company_name: pick.company.name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: prob, brief, matching_win: { id: win?.id ?? "", text: win?.text ?? "" } };
-        const a8 = await runWithCritic(A8AssignmentWriter, a8in, actx, criticFor(actx, "assignment", "eval", (d) => JSON.stringify((d as A8Output).slots), (d) => checkAssignment(a8in, d as A8Output)));
+        const a8 = await runWithCritic(A8AssignmentWriter, a8in, actx, assignmentCritic(actx, a8in));
         const body = buildAssignment(a8in, a8.output);
         check(p.id, "assignment within one page", body.word_count <= 450, `${body.word_count} words`);
         check(p.id, "assignment cites only kept claims", body.citations.every((c) => brief.claims.some((k) => k.id === c.claim_id)));
@@ -128,7 +134,7 @@ export async function runEval(opts: {
           angle: { id: engine.outreach_angles[0]!.id, description: engine.outreach_angles[0]!.description, template: loaded.templates[engine.outreach_angles[0]!.id]! },
           problem: prob.statement, assignment_title: body.slots.title, claims: brief.claims.filter((c) => prob.evidence_claim_ids.includes(c.id)), matching_win: body.slots.matching_win,
         };
-        const a12 = await runWithCritic(A12OutreachWriter, a12in, actx, criticFor(actx, "email", "eval", (d) => JSON.stringify(d), (d) => checkOutreach(a12in, d as A12Output, engine)));
+        const a12 = await runWithCritic(A12OutreachWriter, a12in, actx, emailCritic(actx, a12in));
         const mail = finaliseEmails(a12.output, p.cv.name);
         check(p.id, "email within word limits", checkOutreach(a12in, a12.output, engine).length === 0);
         check(p.id, "opt-out line on every email", [mail.initial, mail.follow_up_1, mail.follow_up_2].every((m) => m.endsWith(OPT_OUT_LINE)));

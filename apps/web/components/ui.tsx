@@ -29,6 +29,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   failed: { label: "Failed: our team is on it", tone: "bg-red-100 text-red-900" },
   rejected: { label: "Skipped", tone: "bg-neutral-100 text-neutral-700" },
   no_contact_available: { label: "No contact available this cycle", tone: "bg-neutral-100 text-neutral-700" },
+  insufficient_evidence: { label: "Not enough public information for a credible plan", tone: "bg-neutral-100 text-neutral-700" },
   queued: { label: "Queued", tone: "bg-neutral-100 text-neutral-700" },
 };
 

@@ -41,3 +41,18 @@ describe("A6 brief finalisation", () => {
     expect(isBriefFresh(null, now)).toBe(false);
   });
 });
+
+describe("signal drop breakdown", () => {
+  it("counts drops by reason and names the unknown types", async () => {
+    const { dropBreakdown } = await import("../src/a4-signal-analyst");
+    const r = dropBreakdown([
+      { signal: { type: "made_up" }, why: "unknown signal type" },
+      { signal: { type: "made_up" }, why: "unknown signal type" },
+      { signal: { type: "other_new" }, why: "unknown signal type" },
+      { signal: { type: "funding_round" }, why: "outside the signal window" },
+      { signal: { type: "funding_round" }, why: "no source_url" },
+    ]);
+    expect(r.byReason).toEqual({ "unknown signal type": 3, "outside the signal window": 1, "no source_url": 1 });
+    expect(r.unknownTypes).toEqual({ made_up: 2, other_new: 1 });
+  });
+});
