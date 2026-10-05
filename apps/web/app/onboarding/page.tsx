@@ -7,6 +7,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { hasActiveSubscription } from "@/lib/billing";
 import { currentCampaign } from "@/lib/data";
+import { TimezoneCapture } from "../app/settings/settings-client";
 import { CvEditor, CvUpload, PayButton, PreferencesForm, StartButton, Waitlist } from "./onboarding-steps";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function Onboarding() {
   const user = await requireUser("/onboarding");
   const db = adminDb();
   if (await currentCampaign(db, user.id)) redirect("/app");
-  const { data: p } = await db.from("profiles").select("cv_status, cv_error, cv_json, function, preferences_json").eq("user_id", user.id).single();
+  const { data: p } = await db.from("profiles").select("cv_status, cv_error, cv_json, function, preferences_json, timezone").eq("user_id", user.id).single();
   const cv = p?.cv_json as CanonicalCv | null;
   const prefs = (p?.preferences_json ?? null) as Partial<Preferences> | null;
   const hasPrefs = !!prefs?.target_markets?.length;
@@ -78,6 +79,7 @@ export default async function Onboarding() {
           <div className="mt-3"><StartButton /></div>
         </Card>
       )}
+      <TimezoneCapture saved={p?.timezone ?? null} />
     </main>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ErrorText, usePost } from "@/components/client";
 
 const REASONS = [
@@ -87,4 +87,28 @@ export function DataControls() {
       )}
     </div>
   );
+}
+
+export function GmailDisconnect() {
+  const { post, busy, error } = usePost();
+  return (
+    <div>
+      <button disabled={busy} onClick={() => void post("/api/gmail/disconnect")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
+        Disconnect Gmail
+      </button>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+/** Saves the browser's time zone once, so the send window has a fallback when a company's HQ is unknown. */
+export function TimezoneCapture({ saved }: { saved: string | null }) {
+  const [tz] = useState(() => (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : null));
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!tz || tz === saved || done) return;
+    setDone(true);
+    void fetch("/api/profile/timezone", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ timezone: tz }) });
+  }, [tz, saved, done]);
+  return <p className="mt-2 text-xs text-neutral-500">Your time zone: {saved ?? tz ?? "unknown"}</p>;
 }
