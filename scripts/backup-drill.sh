@@ -21,7 +21,9 @@ dump_bytes=$(docker exec "$CONTAINER" stat -c %s "$DUMP")
 # Supabase roles and extensions exist cluster-wide, so a plain restore into a fresh database works.
 "${PSQL[@]}" -d "$SCRATCH" -c "create extension if not exists pgcrypto;" >/dev/null
 docker exec "$CONTAINER" pg_restore -U postgres -d "$SCRATCH" --no-owner --no-privileges "$DUMP" 2> "$ERR" || true
-restore_errors=$(grep -c "error:" "$ERR" || true)
+# A fresh database already has schema "public"; that one restore error is expected and ignored.
+restore_errors=$(grep "error:" "$ERR" | grep -vc 'schema "public" already exists' || true)
+grep "error:" "$ERR" | grep -v 'schema "public" already exists' | head -5 >&2 || true
 end=$(date +%s)
 
 counts() {
