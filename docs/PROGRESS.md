@@ -416,3 +416,16 @@ Same CV (`~/Downloads/Product Manager.pdf`) and preferences (`./my-preferences.j
 - Test 2 command: same plus `--signals-top-n 20 --max-searches 3 --search-cache off`.
 - Test 3: the Tavily adapter is built only after Manish approves Test 3, after reading Tavily's current docs and pricing (CLAUDE.md zero-assumption rule).
 - Results of each test are appended below this section.
+
+### Test 1 results (2026-10-05, run folder `evals/reports/live-2026-10-05-10-54`, git-ignored)
+Settings: signals_top_n 40, max_searches_per_company 8, Claude web search, search_cache on (empty before the run; 40 entries after), FIXTURE_MODE=record. Wall clock 834 s.
+- Cost: Claude $5.1945 total, 223 web searches; Apify $0 (no deep dive reached the roles step). By agent: A4 signals $3.91 (40 calls, 201 searches, about $0.10 per company), A5 fit $0.35 (68 calls), A6 research $0.50 (3 calls, 22 searches), A8 assignment $0.21, A3 discovery $0.12, A7 $0.07, A13 $0.03, A1 $0.007.
+- Shortlist: 46 candidates, 0 rejected by hard filters, 40 signal-checked, 53 signals kept, 76 dropped (no source, unknown type or stale), 15 picked. Checks passed: hard filters respected, every kept signal sourced and dated, every brief claim cited.
+- Deep dives: 0 of 3 completed. CleverTap: A7 returned 0 problems twice (A6 hit its search limit, 8 mostly company-fact claims). Darwinbox, Chargebee: the A8 critic failed twice.
+- Findings (not fixed yet, waiting for Manish):
+  1. Product bug: the A13 critic prompt and the engine critic_rules are email-only, so assignments are judged as emails (opt-out line, 30-second read, greeting). Affects the production workflow too; demo mode hid it.
+  2. Live-run bug: the critic received only the company domain as context (copied from the eval runner, which passes "eval"); the workflow passes problem and claims.
+  3. A7 requires exactly 3 problems; with thin evidence it correctly refuses to invent but then fails the company instead of returning fewer.
+  4. A3 discovery ran 0 web searches (1 call, budget 10): companies came from model knowledge, not live sources. Needs a prompt or setting change so discovery searches.
+  5. The CV used (`~/Downloads/Product Manager.pdf`) parses as a template resume ("FIRST LAST", "Product Manager, Resume Worded"), not Manish's CV.
+- Rating sheet: 20 items (CV parse 1, shortlist companies 15, briefs 2, problem statements 2); no assignments, roles or emails.
