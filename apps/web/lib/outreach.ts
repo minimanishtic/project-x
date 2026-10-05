@@ -27,6 +27,20 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
   if (m.status !== "approved") return { status: 409, body: { error: "Approve this email first." } };
   const { data: paused } = await db.from("app_settings").select("value_json").eq("key", "global_send_pause").single();
   if (paused?.value_json === true) return { status: 409, body: { error: "Sending is paused right now. Try again later." } };
+  // Re-check at send time (SPEC 15): the contact may have opted out, or another user may have written since drafting.
+  if (m.kind === "initial") {
+    const email = await contactEmail(db, m.contact_id);
+    const { data: sup } = await db.from("suppression_list").select("id").eq("email", email).maybeSingle();
+    if (sup) {
+      await db.from("outreach_messages").update({ status: "skipped" }).eq("id", messageId);
+      return { status: 409, body: { error: "This person asked not to be contacted. We skipped this email." } };
+    }
+    const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
+    const { data: recent } = await db.from("contact_touches").select("user_id").eq("contact_id", m.contact_id).neq("user_id", userId).gte("touched_at", since).limit(1);
+    if (recent?.length) {
+      return { status: 409, body: { error: "Someone else contacted this person in the last 30 days. Skip this email; we will suggest another contact." } };
+    }
+  }
   await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString() }).eq("id", messageId);
   await db.from("contact_touches").insert({ contact_id: m.contact_id, user_id: userId, company_id: m.companyId, touched_at: now.toISOString() });
   await event(db, userId, "outreach.marked_sent", { messageId, kind: m.kind });
