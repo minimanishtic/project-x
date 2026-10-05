@@ -4,6 +4,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NeedsKeyError } from "@app/core/env";
 import type { Database } from "@app/schemas";
 import type { LedgerEntry, LedgerWriter } from "../base/ledger";
+import { pgrstRetryFetch } from "./retry-fetch";
+
+export { pgrstRetryFetch } from "./retry-fetch";
 
 export type Db = SupabaseClient<Database>;
 
@@ -11,6 +14,7 @@ export function createServiceClient(env: { NEXT_PUBLIC_SUPABASE_URL: string; SUP
   if (!env.SUPABASE_SECRET_KEY) throw new NeedsKeyError("SUPABASE_SECRET_KEY");
   return createClient<Database>(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: pgrstRetryFetch() },
   });
 }
 

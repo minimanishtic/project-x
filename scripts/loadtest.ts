@@ -7,6 +7,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { DemoLlm, type LlmClient } from "@app/agents";
 import { FixtureStore, MemoryLedger } from "@app/integrations/base";
+import { pgrstRetryFetch } from "@app/integrations/db";
 import { GmailAdapter } from "@app/integrations/gmail";
 import type { OpsAlert } from "@app/integrations/ops";
 import { MemoryTracer } from "@app/integrations/langfuse";
@@ -78,7 +79,8 @@ class PooledLlm implements LlmClient {
 async function main() {
   const pgc = await connect();
   const k = localKeys();
-  const db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
+  // Same client options as production (createServiceClient), including the PostgREST no-connection retry.
+  const db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false }, global: { fetch: pgrstRetryFetch() } });
   const tokens = new MemoryTokens();
   const pipelines: Promise<unknown>[] = [];
   const userPools = new Map<string, Pool>();
@@ -104,7 +106,11 @@ async function main() {
     ops: { send: async () => ({ delivered: false }) },
     appEnv: "local",
     now: () => new Date(),
-    startCompanyPipeline: async (id, userId) => void pipelines.push(poolFor(userId).run(() => runCompanyPipeline(deps, id))),
+    startCompanyPipeline: async (id, userId) => {
+      const p = poolFor(userId).run(() => runCompanyPipeline(deps, id));
+      p.catch(() => {}); // counted as a lost run below, never an unhandled rejection
+      pipelines.push(p);
+    },
   };
 
   const users: { userId: string; campaignId: string }[] = [];
