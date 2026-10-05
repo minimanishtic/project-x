@@ -151,3 +151,22 @@ Resume: free disk space, then run `bash scripts/vcommit.sh "feat(web): user gate
 Command: `pnpm loadtest --users 10` (local stack, offline demo model, stubbed job boards and Apollo, gates decided automatically, 2 approved companies per user). `real 7.94` s.
 Result: lostCampaigns 0, lostPipelines 0 (20 of 20 companies reached `tracking`), crossUserRowsVisible 0, duplicateSends 0, gate decisions 80, gate resume latency p50 72 ms / p95 217 ms / max 149 to 217 ms across two runs. All four SLO checks true.
 Note: only 4 of 40 approved emails could be marked sent: every synthetic user targeted the same demo companies, so the 30-day collision rule (D72) correctly blocked the other users. Real users with different shortlists will not overlap this much. Live LLM latency is not represented (NEEDS-KEY); Phase 5 repeats this at 100 users with realistic latency.
+
+## Phase 2 report: 2026-10-05
+Status: complete locally; staging checks need keys and a staging deploy.
+Built:
+- User gate pages (`apps/web/app/onboarding`, `apps/web/app/app/**`): CV upload and parse status, preferences (Gate 1 inputs), payment step, Gate 1 confirm, shortlist with fit breakdown, sourced signals and reject reason chips (Gate 2), company workspace with cited brief and problem choice (Gate 3), roles and tailored CV downloads (Gate 4), outreach queue with email reveal only at Gate 5, copy-to-send and "I sent it" (Gate 5), pipeline with reply capture and follow-up confirmation, settings with cancel reason capture.
+- Concierge: drafts held until admin release (DB-enforced), admin QA queue (`apps/web/app/admin/qa`).
+- Send-time collision and suppression checks (D72); reply rate with completeness on the dashboard.
+- Resend notifications with allowlist rail, gate-ready emails, 24 h / 72 h reminders, daily digest (`trigger/src/notify.ts`, scheduled tasks).
+- Local worker (`pnpm dev:worker`) and demo sources so the product runs end to end on a laptop without vendor keys (D68, D70, D74).
+- Google sign-in behind `NEXT_PUBLIC_GOOGLE_SIGNIN` (NEEDS-KEY).
+Exit checks:
+- e2e passes on staging: NOT VERIFIED (no staging deploy; needs Supabase staging, Trigger.dev, Stripe test keys). Locally: `pnpm e2e` printed `✓ 1 e2e/full-cycle.spec.ts:42:1 › full cycle in the browser (31.0s)`, `1 passed (42.1s)`.
+- Concierge hold: `supabase/tests/rls.test.ts -t concierge` `Tests 3 passed`; `trigger/test/workflow.int.test.ts -t no_contact` `Tests 1 passed` (assignment held as admin_review, released_to_user false); admin release tested in `apps/web/test/admin.int.test.ts` `Tests 3 passed (3)`.
+- Mini load test: `pnpm loadtest --users 10`: 0 lost runs, 0 cross-user rows, 0 duplicate sends, gate resume p95 217 ms (target under 10 minutes). Details above.
+- `pnpm verify`: unit `Tests 149 passed (149)`, DB/integration `Tests 103 passed (103)`.
+Deviations from SPEC/PLAN: D68 to D74. Shadcn/ui not yet used (plain Tailwind components); polish is Phase 3.
+Open questions: Q15, Q16, Q17.
+Cost so far: $0 LLM, $0 vendor.
+Needs from Manish: Stripe test keys + Stripe CLI (real test checkout and webhooks), RESEND_API_KEY + verified sending domain + EMAIL_ALLOWLIST, Trigger.dev and Supabase staging keys for the staging e2e, Google OAuth client for Supabase Auth, D7 name and domain, final Terms and Privacy copy.
