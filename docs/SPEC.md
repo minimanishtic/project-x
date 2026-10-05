@@ -120,8 +120,8 @@ repo/
   packages/integrations/     claude, apify, apollo, gmail, stripe, resend, langfuse adapters
   packages/docs/             CV parse, CV render (PDF/DOCX), assignment render
   packages/core/             scoring math, caps, fact-lock, idempotency keys, cost ledger
-  engines/product/           engine package (rubric, signals, playbook, templates, evals)
-  engines/bd/                second launch engine (D1)
+  engines/product/           engine package (rubric, signals, playbook, templates, evals); second launch engine, draft (D89)
+  engines/bd/                first launch engine (D89; was second under D1)
   supabase/migrations/       SQL migrations, RLS policies, seed
   supabase/tests/            RLS and constraint tests
   evals/                     eval runner, fixtures, practitioner scores

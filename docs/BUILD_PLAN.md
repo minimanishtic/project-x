@@ -229,7 +229,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] 5.5 Reconcile usage_ledger against vendor dashboards for the load test window.
 - [ ] 5.6 Security pass: RLS review, secret scan of repo history, dependency audit, admin route checks.
 - [ ] 5.7 Backup and restore drill on staging.
-- [ ] 5.8 BD engine release if Product engine passed evals (D1): fill engine content from Manish's input, eval, release.
+- [ ] 5.8 BD engine release (first launch function since D89): fill engine content from Manish's input, eval, release.
 
 **Exit checks**
 - Load test meets every SLO in SPEC 2: zero lost runs, zero duplicate sends, no cross-user access, cost per live user within budget.
