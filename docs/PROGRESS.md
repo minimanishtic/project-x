@@ -180,5 +180,5 @@ Needs from Manish: Stripe test keys + Stripe CLI (real test checkout and webhook
 - [x] 3.6 "Defend it" checklist on each assignment
 - [x] 3.7 Settings: data export, account deletion (completes within 7 days)
 - [ ] 3.8 Empty, loading, error and retrying states; mobile QA on gates
-- [ ] 3.9 Events instrumentation for every SPEC 18 metric
-- [ ] 3.10 Application status per role in /app/pipeline
+- [x] 3.9 Events instrumentation for every SPEC 18 metric
+- [x] 3.10 Application status per role in /app/pipeline

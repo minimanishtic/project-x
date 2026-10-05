@@ -52,6 +52,18 @@ export async function decideGate(
     return { status: 502, body: { error: `Could not resume the workflow: ${e instanceof Error ? e.message : "unknown error"}` } };
   }
 
+  const { data: g2 } = await deps.db.from("gates").select("created_at").eq("id", gateId).single();
+  await deps.db.from("events").insert({
+    user_id: userId,
+    name: "gate.decided",
+    props_json: {
+      kind: decision.kind,
+      byAdmin: actorId !== userId,
+      minutesToDecide: g2 ? Math.round((Date.now() - Date.parse(g2.created_at)) / 60_000) : null,
+      ...(decision.kind === "g2" ? { rejected: decision.companies.filter((c) => !c.approve).map((c) => c.reason ?? "other") } : {}),
+      ...(decision.kind === "g3" ? { problemStatementId: decision.problemStatementId, approve: decision.approve } : {}),
+    } as never,
+  });
   await deps.db.from("audit_log").insert({
     actor_id: actorId,
     subject_user_id: userId,

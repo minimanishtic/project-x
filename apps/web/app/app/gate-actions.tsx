@@ -159,3 +159,25 @@ export function ConfirmFollowUp({ id }: { id: string }) {
     </div>
   );
 }
+
+export function ApplicationStatus({ userCompanyId, roleId, current }: { userCompanyId: string; roleId: string; current: string | null }) {
+  const { post, error } = usePost();
+  return (
+    <label className="text-sm">
+      Application:{" "}
+      <select
+        defaultValue={current ?? ""}
+        onChange={(e) => e.target.value && void post("/api/applications", { userCompanyId, roleId, status: e.target.value })}
+        className="rounded border border-neutral-300 px-1 py-0.5"
+      >
+        <option value="">Not applied</option>
+        <option value="applied">Applied</option>
+        <option value="interviewing">Interviewing</option>
+        <option value="offer">Offer</option>
+        <option value="not_pursuing">Not pursuing</option>
+        <option value="rejected">Rejected</option>
+      </select>
+      <ErrorText error={error} />
+    </label>
+  );
+}

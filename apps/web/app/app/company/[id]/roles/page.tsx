@@ -5,7 +5,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { ownedCompany, rolesWithCvs, waitingGates } from "@/lib/data";
-import { RolesDecision } from "../../../gate-actions";
+import { ApplicationStatus, RolesDecision } from "../../../gate-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +23,8 @@ export default async function RolesPage({ params }: { params: Promise<{ id: stri
   const cvIds = roles.map((r) => r.cvs[0]?.id).filter(Boolean) as string[];
   const { data: cvRows } = cvIds.length ? await db.from("tailored_cvs").select("id, cv_json").in("id", cvIds) : { data: [] };
   const tailoredById = new Map((cvRows ?? []).map((c) => [c.id, c.cv_json as unknown as TailoredCv]));
+  const { data: apps } = await db.from("applications").select("role_id, status").eq("user_id", user.id);
+  const appStatus = new Map((apps ?? []).map((a) => [a.role_id, a.status]));
   const links = await Promise.all(roles.map(async (r) => ({ pdf: await signedUrl(r.cvs[0]?.pdf_path ?? null), docx: await signedUrl(r.cvs[0]?.docx_path ?? null) })));
   return (
     <main className="space-y-4">
@@ -32,6 +34,7 @@ export default async function RolesPage({ params }: { params: Promise<{ id: stri
         <Card key={r.id}>
           <h2 className="font-semibold">{r.title}</h2>
           <p className="text-sm text-neutral-600">{r.location ?? "Location not stated"} <a className="underline" href={r.url} target="_blank" rel="noreferrer">Job posting</a></p>
+          <div className="mt-1"><ApplicationStatus userCompanyId={id} roleId={r.id} current={appStatus.get(r.id) ?? null} /></div>
           <p className="mt-2 flex gap-3 text-sm">
             {links[i]!.pdf && <a className="underline" href={links[i]!.pdf!}>CV (PDF)</a>}
             {links[i]!.docx && <a className="underline" href={links[i]!.docx!}>CV (Word)</a>}

@@ -11,6 +11,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <span className="font-semibold">Admin</span>
         <Link href="/admin">Overview</Link>
         <Link href="/admin/qa">QA queue</Link>
+        <Link href="/admin/metrics">Metrics</Link>
         <span className="text-neutral-500">Contact emails and held drafts are visible here only (admin, server side).</span>
       </nav>
       {children}
