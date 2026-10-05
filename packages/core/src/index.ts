@@ -13,3 +13,4 @@ export * from "./factlock";
 export * from "./collision";
 export * from "./diff";
 export * from "./cvfacts";
+export * from "./send-schedule";
