@@ -1,17 +1,15 @@
-// Phase 1 exit check helper (task 1.17): one live headless run on a real CV, recording fixtures.
-//   FIXTURE_MODE=record pnpm live-run --cv ~/path/to/cv.pdf --prefs ./my-preferences.json [--companies 3]
-// Needs ANTHROPIC_API_KEY (spend capped by DEV_MAX_LLM_USD). Apollo and Apify are not called here; the full
-// pipeline with real job boards and contacts runs through the workflow (admin console) once those keys exist.
-// The CV and preferences stay on your machine; nothing is committed (reports and fixtures are git-ignored by name).
-import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+// Phase 1 exit check (task 1.17): one live run on a real CV. Live everywhere except contacts (fixtures).
+//   DEV_MAX_LLM_USD=20 FIXTURE_MODE=record pnpm live-run --cv "~/Downloads/Product Manager.pdf" --prefs ./my-preferences.json [--deep-dives 3]
+// Needs ANTHROPIC_API_KEY (stops at DEV_MAX_LLM_USD) and APIFY_TOKEN (job listings fallback; ATS feeds are keyless).
+// Output goes to evals/reports/live-<timestamp>/ (git-ignored): CV, shortlist, briefs, PDFs, costs, rating sheet.
+import { readFileSync, mkdirSync } from "node:fs";
 import { extname, join } from "node:path";
-import { A1ProfileParser, runAgent, toCanonicalCv } from "@app/agents";
 import { serverEnv } from "@app/core/env";
-import { DOCX_MIME, PDF_MIME, extractCvText } from "@app/docs";
-import { loadEngine } from "@app/engines";
+import { FixtureStore, MemoryLedger } from "@app/integrations/base";
+import { AtsFeeds, ApifyJobs, CareersPage, type ApifySource } from "@app/integrations/jobs";
 import { Preferences } from "@app/schemas";
 import { evalLlm } from "../evals/src/llm";
-import { renderReport, runEval } from "../evals/src/run";
+import { MeteredLlm, runLive } from "../evals/src/live";
 
 const arg = (n: string) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -20,33 +18,44 @@ const arg = (n: string) => {
 
 async function main() {
   const env = serverEnv();
-  if (!env.ANTHROPIC_API_KEY) {
-    console.log("NEEDS-KEY: ANTHROPIC_API_KEY. Add it to .env.local and set DEV_MAX_LLM_USD to your budget.");
+  const missing = [!env.ANTHROPIC_API_KEY && "ANTHROPIC_API_KEY", !env.APIFY_TOKEN && "APIFY_TOKEN"].filter(Boolean);
+  if (missing.length) {
+    console.log(`NEEDS-KEY: ${missing.join(", ")}. Add to .env.local.`);
+    process.exitCode = 2;
+    return;
+  }
+  if (env.FIXTURE_MODE === "replay") {
+    console.log("FIXTURE_MODE=replay would read recordings instead of calling live services. Run with FIXTURE_MODE=record.");
     process.exitCode = 2;
     return;
   }
   const cvPath = arg("cv");
   const prefsPath = arg("prefs");
-  if (!cvPath || !prefsPath) throw new Error("usage: pnpm live-run --cv <pdf|docx> --prefs <preferences.json>");
-  const { llm, spent: spentFn } = evalLlm(env, "live");
-  const engine = loadEngine("product").config;
-  const bytes = new Uint8Array(readFileSync(cvPath));
-  const text = await extractCvText(bytes, extname(cvPath).toLowerCase() === ".docx" ? DOCX_MIME : PDF_MIME);
-  const a1 = await runAgent(A1ProfileParser, { cvText: text.text }, { llm, engine, call: { userId: null, campaignId: null, step: "live:a1" } });
-  const cv = toCanonicalCv(a1.output);
+  if (!cvPath || !prefsPath) throw new Error('usage: pnpm live-run --cv "<pdf|docx>" --prefs <preferences.json> [--deep-dives 3]');
   const preferences = Preferences.parse(JSON.parse(readFileSync(prefsPath, "utf8")));
+
+  const ledger = new MemoryLedger();
+  const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger };
+  const runs = new Map<ApifySource, number>();
+  const counter = { increment: async (s: ApifySource) => runs.set(s, (runs.get(s) ?? 0) + 1).get(s)! };
   const now = new Date();
-  const result = await runEval({
-    fn: "product", llm, mode: `live (${env.FIXTURE_MODE})`, now, companiesPerProfile: Number(arg("companies") ?? 3),
-    profiles: [{ id: "live", cv, preferences, expected: { markets: preferences.target_markets, excluded_industries: preferences.industries_out, stages: preferences.company_stages, min_companies: 10 } }],
+  const outDir = join(process.cwd(), "evals", "reports", `live-${now.toISOString().slice(0, 16).replace(/[:T]/g, "-")}`);
+  mkdirSync(outDir, { recursive: true });
+
+  const llm = new MeteredLlm(evalLlm(env, "live").llm);
+  const r = await runLive({
+    llm,
+    cvBytes: new Uint8Array(readFileSync(cvPath)),
+    cvIsDocx: extname(cvPath).toLowerCase() === ".docx",
+    preferences,
+    sources: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, counter) },
+    vendorLedger: ledger,
+    outDir,
+    now,
+    deepDives: Number(arg("deep-dives") ?? 3),
+    log: (l) => console.log(`[live-run] ${l}`),
   });
-  const { markdown, csv, summary } = renderReport(result, now);
-  const dir = join(process.cwd(), "evals", "reports");
-  mkdirSync(dir, { recursive: true });
-  const base = join(dir, `${now.toISOString().slice(0, 16).replace(/[:T]/g, "-")}-live.local`);
-  writeFileSync(`${base}.md`, markdown);
-  writeFileSync(`${base}-scores.csv`, csv);
-  writeFileSync(`${base}-summary.json`, JSON.stringify({ ...summary, a1Cost: a1.costUsd, totalLlmUsd: spentFn() }, null, 2));
-  console.log(`live run: ${result.checks.filter((c) => c.pass).length}/${result.checks.length} checks, LLM spend $${spentFn().toFixed(4)}, report ${base}.md`);
+  console.log(`live run done: Claude $${r.llmUsd.toFixed(4)}, Apify estimate $${r.vendorUsd.toFixed(4)}, ${r.errors.length} errors`);
+  console.log(`output: ${r.outDir}`);
 }
 void main();

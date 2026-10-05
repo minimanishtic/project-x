@@ -29,3 +29,4 @@ fixtures/anthropic/
 # Personal live-run inputs (never committed)
 my-preferences.json
 *.local.json
+evals/reports/live-*/
