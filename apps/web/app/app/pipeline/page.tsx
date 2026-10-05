@@ -2,8 +2,8 @@ import { CopyButton } from "@/components/client";
 import { Card, PageTitle } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
-import { currentCampaign } from "@/lib/data";
-import { ConfirmFollowUp, ReplyButtons, SendTools } from "../gate-actions";
+import { currentCampaign, gmailConnected } from "@/lib/data";
+import { ConfirmFollowUp, SendTools } from "../gate-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,9 +12,10 @@ export default async function Pipeline() {
   const db = adminDb();
   const campaign = await currentCampaign(db, user.id);
   if (!campaign) return <p>No active search.</p>;
+  const gmail = await gmailConnected(db, user.id);
   const { data } = await db
     .from("outreach_messages")
-    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, contact_id, user_company_id, contacts!inner(name, title, email), user_companies!inner(campaign_id, companies!inner(name))")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, contact_id, user_company_id, send_via, contacts!inner(name, title, email), user_companies!inner(campaign_id, companies!inner(name))")
     .eq("user_companies.campaign_id", campaign.id)
     .eq("released_to_user", true)
     .order("sent_at", { ascending: false, nullsFirst: false });
@@ -32,21 +33,21 @@ export default async function Pipeline() {
         return (
           <Card key={m.id}>
             <p className="text-sm"><span className="font-medium">{c.name}</span>, {c.title} at {co} | sent {m.sent_at?.slice(0, 10)}</p>
-            {m.reply_type ? <p className="mt-1 text-sm text-green-800">Reply: {m.reply_type.replace("_", " ")}</p> : <div className="mt-2"><ReplyButtons id={m.id} /></div>}
+            {m.reply_type ? <p className="mt-1 text-sm text-green-800">Reply: {m.reply_type.replace("_", " ")}</p> : <div className="mt-2"><SendTools id={m.id} status="sent" /></div>}
             {!m.reply_type && pending && pending.status === "draft" && (
               <div className="mt-2 text-sm">
                 <p className="text-neutral-600">{pending.kind.replace(/_/g, " ")} {pending.eligible_at ? `from ${pending.eligible_at.slice(0, 10)}` : ""}</p>
                 <ConfirmFollowUp id={pending.id} />
               </div>
             )}
-            {!m.reply_type && pending && pending.status === "approved" && (
+            {!m.reply_type && pending && ["approved", "sending", "send_unknown"].includes(pending.status) && (
               <div className="mt-2 space-y-2 text-sm">
                 <pre className="whitespace-pre-wrap">{pending.body}</pre>
                 <div className="flex flex-wrap gap-2">
                   {c.email && <CopyButton text={c.email} label="Copy address" />}
                   <CopyButton text={pending.subject ?? ""} label="Copy subject" />
                   <CopyButton text={pending.body} label="Copy body" />
-                  <SendTools id={pending.id} sent={false} />
+                  <SendTools id={pending.id} status={pending.status} gmail={gmail && pending.send_via !== "manual"} />
                 </div>
               </div>
             )}

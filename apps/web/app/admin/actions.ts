@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { serverEnv } from "@app/core/env";
-import { adminDecideGate, adminEditMessage, adminRelease } from "@/lib/admin";
+import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
 import { adminDb } from "@/lib/admin-db";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
@@ -80,4 +80,12 @@ export async function retryCompanyAction(_prev: ActionResult, form: FormData): P
   await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "pipeline.retried_by_admin", entity: "user_companies", entity_id: ucId });
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Retry started." };
+}
+
+export async function sendPauseAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const paused = form.get("paused") === "true";
+  await setSendPause(adminDb(), admin.id, paused);
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: paused ? "All sending is paused." : "Sending resumed." };
 }

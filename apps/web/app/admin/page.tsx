@@ -1,25 +1,36 @@
 import Link from "next/link";
 import { adminDb } from "@/lib/admin-db";
+import { ActionForm } from "./action-form";
+import { sendPauseAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminHome() {
   const db = adminDb();
-  const [profiles, campaigns, waiting, failed] = await Promise.all([
+  const [profiles, campaigns, waiting, failed, pause, unknown] = await Promise.all([
     db.from("profiles").select("user_id, email, function, concierge, role, created_at").order("created_at", { ascending: false }).limit(100),
     db.from("campaigns").select("id, user_id, state, paused_reason, created_at").order("created_at", { ascending: false }).limit(50),
     db.from("gates").select("id", { count: "exact", head: true }).eq("status", "waiting"),
     db.from("user_companies").select("id", { count: "exact", head: true }).eq("status", "failed"),
+    db.from("app_settings").select("value_json").eq("key", "global_send_pause").single(),
+    db.from("outreach_messages").select("id", { count: "exact", head: true }).eq("status", "send_unknown"),
   ]);
+  const paused = pause.data?.value_json === true;
   const stats = [
     ["Users", profiles.data?.length ?? 0],
     ["Campaigns", campaigns.data?.length ?? 0],
     ["Gates waiting", waiting.count ?? 0],
     ["Failed companies", failed.count ?? 0],
+    ["Sends to check", unknown.count ?? 0],
   ] as const;
   return (
     <main className="space-y-8">
       <h1 className="text-2xl font-semibold">Overview</h1>
+      <section className={`rounded border p-4 ${paused ? "border-red-300 bg-red-50" : "border-neutral-200"}`}>
+        <h2 className="font-semibold">Sending</h2>
+        <p className="mb-2 text-sm text-neutral-700">{paused ? "All sending is paused: Gmail sends and copy-to-send are blocked." : "Sending is on."}</p>
+        <ActionForm action={sendPauseAction} submit={paused ? "Resume sending" : "Pause all sending"} hidden={{ paused: String(!paused) }} />
+      </section>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {stats.map(([k, v]) => (
           <div key={k} className="rounded border border-neutral-200 p-4">

@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
 import { outreachFor, ownedCompany } from "../lib/data";
-import { confirmFollowUp, markReply, markSent, replyStats } from "../lib/outreach";
+import { setSendPause } from "../lib/admin";
+import { confirmFollowUp, markBounce, markReply, markSent, replyStats } from "../lib/outreach";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
@@ -95,5 +96,33 @@ describe("copy-to-send, follow-ups and replies", () => {
       { kind: "initial", status: "approved", reply_type: null, contact_id: "d", followup_confirmed_at: null },
     ]);
     expect(s).toEqual({ sent: 3, replies: 1, replyRate: 1 / 3, completeness: 2 / 3 });
+  });
+});
+
+describe("bounce marking and the global pause (4.6)", () => {
+  it("a bounce suppresses the address, marks the contact unavailable and cancels follow-ups", async () => {
+    const c = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ((select company_id from user_companies where id=$1),'Di','PM',$2,'verified') returning id`, [ucId, `di-${tag}@acme.test`])).rows[0].id;
+    const sent = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user, sent_at) values ($1,$2,'initial','b','sent',true, now()) returning id`, [ucId, c])).rows[0].id;
+    const fu = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'follow_up_1','f','approved',true) returning id`, [ucId, c])).rows[0].id;
+    expect((await markBounce(db, other, sent, now)).status).toBe(404);
+    expect((await markBounce(db, owner, sent, now)).status).toBe(200);
+    expect((await pgc.query(`select status from outreach_messages where id=$1`, [sent])).rows[0].status).toBe("bounced");
+    expect((await pgc.query(`select status from outreach_messages where id=$1`, [fu])).rows[0].status).toBe("cancelled");
+    expect((await pgc.query(`select reason from suppression_list where email=$1`, [`di-${tag}@acme.test`])).rows[0].reason).toBe("bounced");
+    expect((await pgc.query(`select email_status from contacts where id=$1`, [c])).rows[0].email_status).toBe("unavailable");
+    await pgc.query(`delete from suppression_list where email=$1`, [`di-${tag}@acme.test`]);
+  });
+
+  it("the admin pause blocks copy-to-send and is audited", async () => {
+    const c = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ((select company_id from user_companies where id=$1),'Ed','PM',$2,'verified') returning id`, [ucId, `ed-${tag}@acme.test`])).rows[0].id;
+    const msg = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'initial','b','approved',true) returning id`, [ucId, c])).rows[0].id;
+    await setSendPause(db, owner, true);
+    try {
+      expect((await markSent(db, owner, msg, now)).body).toMatchObject({ error: expect.stringMatching(/paused/) });
+    } finally {
+      await setSendPause(db, owner, false);
+    }
+    expect((await markSent(db, owner, msg, now)).status).toBe(200);
+    expect((await pgc.query(`select action from audit_log where actor_id=$1 order by created_at`, [owner])).rows.map((r) => r.action)).toEqual(["sends.paused", "sends.resumed"]);
   });
 });

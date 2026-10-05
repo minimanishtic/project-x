@@ -104,7 +104,7 @@ export async function rolesWithCvs(db: Db, userId: string, companyId: string) {
 export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
   const { data } = await db
     .from("outreach_messages")
-    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, contacts!inner(name, title, email)")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, contacts!inner(name, title, email)")
     .eq("user_company_id", uc.id)
     .eq("released_to_user", true)
     .order("kind");
@@ -113,4 +113,10 @@ export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
     const c = m.contacts as unknown as { name: string; title: string; email: string | null };
     return { ...m, contacts: undefined, contact: { name: c.name, title: c.title, email: reveal ? c.email : null } };
   });
+}
+
+/** True when the user's Gmail is connected and can send (BUILD_PLAN 4.7). */
+export async function gmailConnected(db: Db, userId: string): Promise<boolean> {
+  const { data } = await db.from("mailboxes").select("status").eq("user_id", userId).maybeSingle();
+  return data?.status === "connected";
 }

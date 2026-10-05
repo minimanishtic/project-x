@@ -121,17 +121,32 @@ export function EmailsDecision({ gateId, messages }: { gateId: string; messages:
   );
 }
 
-export function SendTools({ id, sent }: { id: string; sent: boolean }) {
+/** Send controls per email (BUILD_PLAN 4.7): Gmail sending when connected, copy-to-send always available. */
+export function SendTools({ id, status, gmail = false }: { id: string; status: string; gmail?: boolean }) {
   const { post, busy, error } = usePost();
+  if (status === "sent") {
+    return (
+      <div className="space-y-2">
+        <ReplyButtons id={id} />
+        <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/bounce`)} className="text-xs text-neutral-600 underline">
+          It bounced
+        </button>
+        <ErrorText error={error} />
+      </div>
+    );
+  }
+  if (status === "bounced") return <p className="text-sm text-neutral-700">Bounced. We will not email this address again.</p>;
+  if (status === "sending") return <p role="status" className="text-sm text-neutral-700">Sending from your Gmail now.</p>;
   return (
     <div className="space-y-1">
-      {sent ? (
-        <ReplyButtons id={id} />
-      ) : (
-        <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/mark-sent`)} className="rounded bg-green-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">
-          I sent it
-        </button>
-      )}
+      {status === "send_unknown" ? (
+        <p className="text-sm text-amber-800">We are not sure this email went out. Check the Sent folder in Gmail. If it is there, confirm below. If not, send it yourself. We will not send it again on our own.</p>
+      ) : gmail ? (
+        <p className="text-sm text-neutral-700">Queued: sends from your Gmail on a weekday between 9:00 and 17:00 in the recipient&apos;s time zone. You can also send it yourself now.</p>
+      ) : null}
+      <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/mark-sent`)} className="rounded bg-green-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+        {status === "send_unknown" ? "It was sent" : "I sent it"}
+      </button>
       <ErrorText error={error} />
     </div>
   );

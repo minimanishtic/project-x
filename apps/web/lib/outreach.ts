@@ -104,3 +104,16 @@ export function replyStats(messages: { kind: string; status: string; reply_type:
     completeness: initials.length ? settled.length / initials.length : 0,
   };
 }
+
+/** "It bounced": the address is bad, so it goes on the suppression list and follow-ups stop (BUILD_PLAN 4.6). */
+export async function markBounce(db: Db, userId: string, messageId: string, now = new Date()): Promise<Result> {
+  const m = await ownedMessage(db, userId, messageId);
+  if (!m) return notFound;
+  if (m.status !== "sent") return { status: 409, body: { error: "Only sent emails can bounce." } };
+  await db.from("outreach_messages").update({ status: "bounced", bounced_at: now.toISOString() }).eq("id", messageId);
+  await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).neq("kind", "initial").in("status", ["draft", "admin_review", "approved", "scheduled"]);
+  await db.from("suppression_list").upsert({ email: await contactEmail(db, m.contact_id), reason: "bounced" }, { onConflict: "email" });
+  await db.from("contacts").update({ email_status: "unavailable" }).eq("id", m.contact_id);
+  await event(db, userId, "outreach.bounced", { messageId });
+  return { status: 200, body: { ok: true } };
+}

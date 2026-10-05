@@ -68,3 +68,10 @@ export async function campaignCost(db: Db, campaignId: string): Promise<{ total:
   }
   return { total: Object.values(byVendor).reduce((a, b) => a + b, 0), byVendor, fixtureCalls };
 }
+
+/** Global "pause all sends" switch (BUILD_PLAN 4.6). The dispatcher and copy-to-send both read it. Audited. */
+export async function setSendPause(db: Db, adminId: string, paused: boolean): Promise<void> {
+  const { error } = await db.from("app_settings").update({ value_json: paused as never, updated_at: new Date().toISOString() }).eq("key", "global_send_pause");
+  if (error) throw new Error(`send pause: ${error.message}`);
+  await db.from("audit_log").insert({ actor_id: adminId, action: paused ? "sends.paused" : "sends.resumed", entity: "app_settings" });
+}
