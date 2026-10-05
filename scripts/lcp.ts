@@ -49,7 +49,7 @@ async function main() {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
 
   const pages = ["/login", "/app", "/app/shortlist", "/app/outreach", "/app/pipeline", "/app/settings", ...(uc ? [`/app/company/${uc}`] : [])];
-  const results: { path: string; lcpMs: number | null; pass: boolean }[] = [];
+  const results: { path: string; lcpMs: number | null; overflowPx: number; pass: boolean }[] = [];
   for (const path of pages) {
     const samples: number[] = [];
     for (let i = 0; i < 3; i++) {
@@ -66,9 +66,11 @@ async function main() {
       );
       if (lcp !== null) samples.push(lcp);
     }
+    // Mobile QA: nothing may scroll sideways at phone width.
+    const overflowPx = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     samples.sort((a, b) => a - b);
     const median = samples.length ? Math.round(samples[Math.floor(samples.length / 2)]!) : null;
-    results.push({ path: path.replace(/[0-9a-f-]{36}/, "[id]"), lcpMs: median, pass: median !== null && median <= 2500 });
+    results.push({ path: path.replace(/[0-9a-f-]{36}/, "[id]"), lcpMs: median, overflowPx, pass: median !== null && median <= 2500 && overflowPx <= 0 });
   }
   await browser.close();
   console.log(JSON.stringify({ conditions: "Moto G4 viewport, 4x CPU, 150 ms RTT, 1.6 Mbps, cold cache, median of 3", results }, null, 2));

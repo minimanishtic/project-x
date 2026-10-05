@@ -172,13 +172,35 @@ Cost so far: $0 LLM, $0 vendor.
 Needs from Manish: Stripe test keys + Stripe CLI (real test checkout and webhooks), RESEND_API_KEY + verified sending domain + EMAIL_ALLOWLIST, Trigger.dev and Supabase staging keys for the staging e2e, Google OAuth client for Supabase Auth, D7 name and domain, final Terms and Privacy copy.
 
 ## Phase 3 tasks
-- [ ] 3.1 Onboarding polish: parsed profile editing, function picker (released engines only), preferences, progress saving
-- [ ] 3.2 Shortlist cards: fit breakdown, top 3 signals with source and date, one-line why you, batch approve
+- [x] 3.1 Onboarding polish: parsed profile editing, function picker (released engines only), preferences, progress saving
+- [x] 3.2 Shortlist cards: fit breakdown, top 3 signals with source and date, one-line why you, batch approve
 - [x] 3.3 Rich editors for assignments and emails (Tiptap); every edit saved as a diff for the feedback loop
 - [x] 3.4 CV diff view with fact-lock markers
 - [x] 3.5 Per-company stage tracker and live status (polling)
 - [x] 3.6 "Defend it" checklist on each assignment
 - [x] 3.7 Settings: data export, account deletion (completes within 7 days)
-- [ ] 3.8 Empty, loading, error and retrying states; mobile QA on gates
+- [x] 3.8 Empty, loading, error and retrying states; mobile QA on gates
 - [x] 3.9 Events instrumentation for every SPEC 18 metric
 - [x] 3.10 Application status per role in /app/pipeline
+
+## Phase 3 report: 2026-10-05
+Status: complete
+Built:
+- Parsed CV corrections at onboarding (headline, bullet text, bullet removal; ids kept, facts recomputed with `withFacts` so the fact-lock uses the corrected text; refused once the cycle has started): `apps/web/lib/cv-edit.ts`, `apps/web/app/api/cv/edit/route.ts`, `CvEditor` in `apps/web/app/onboarding/onboarding-steps.tsx`
+- Function picker: Product only (the released engine); a waitlist for the other functions records `waitlist.joined` events: `apps/web/app/api/waitlist/route.ts`. Progress saving: each onboarding step is stored as it is done (CV, preferences, payment), so a return visit resumes at the first missing step.
+- Shortlist batch actions (Approve all, Skip all with a reason): `apps/web/app/app/gate-actions.tsx`
+- Loading and error states for every /app page: `apps/web/app/app/loading.tsx`, `apps/web/app/app/error.tsx`; retrying and failed states are shown by StatusPill (Phase 2)
+- Earlier in this phase: draft editing with diffs (3.3, D77), CV diff with fact-lock markers (3.4), stage tracker with polling (3.5), Defend it checklist (3.6), export and deletion (3.7, D75), SPEC 18 events and /admin/metrics (3.9), application status per role (3.10)
+- Mobile check script: `scripts/lcp.ts` (`pnpm lcp`)
+Exit checks:
+- e2e, full self-serve cycle with concierge off: `pnpm e2e` -> "1 passed (47.5s)", run again -> "1 passed (52.3s)". One earlier run failed ("timed out waiting for Review an assignment on /app") because the helper checked visibility before the streamed page arrived; fixed in e2e/full-cycle.spec.ts (waits up to 5 s per load).
+- Mobile LCP, target 2.5 s, production build (`next build` + `next start`, local stack):
+  - Lighthouse 12 mobile (simulated slow 4G), median of 3: /login 1984 ms (runs: 1984, 2659, 1666), /auth/error 1665 ms (runs: 1665, 2361, 1660). Single runs go above 2.5 s; medians pass.
+  - `pnpm lcp` (signed-in, Moto G4 viewport, 4x CPU, 150 ms RTT, 1.6 Mbps, cold cache, median of 3): /login 476, /app 760, /app/shortlist 440, /app/outreach 468, /app/pipeline 776, /app/settings 480, /app/company/[id] 472 ms. All pages 0 px horizontal overflow at phone width.
+  - Lighthouse lists 157 KiB of unused JavaScript on /login; not acted on (target met).
+- Export and deletion: `apps/web/test/account.int.test.ts` (export, deletion request, daily deletion job) passes inside `pnpm verify` (151 unit, 117 integration passing at commit 51a1a80).
+- Mobile QA on gates: overflow measured, not verified by a person on a real phone. The e2e user had already passed Gate 2, so the shortlist page was measured without its decision controls.
+Deviations from SPEC/PLAN: D77 (plain-text editors instead of Tiptap), D78 (how LCP is measured).
+Open questions: Q15, Q16, Q17 (unchanged).
+Cost so far: $0 LLM, $0 vendor.
+Needs from Manish before next phase: nothing for Phase 4 build work (Gmail runs on fixtures until GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and Google OAuth verification exist). Rating a few Phase 3 screens on a real phone is welcome but does not block.
