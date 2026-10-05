@@ -23,11 +23,11 @@ export function supabaseGateStore(db: Db): GateStore {
       check(error, "open gate");
     },
     async markDecided(tokenId: string, decision: GateDecision) {
-      const { error } = await db
-        .from("gates")
-        .update({ status: "decided", decision_json: decision as never, decided_at: new Date().toISOString() })
-        .eq("token_id", tokenId);
+      // The web route sets decided_at when the user decides; here the workflow records when it resumed (SPEC 2 isolation SLO).
+      const now = new Date().toISOString();
+      const { error } = await db.from("gates").update({ status: "decided", decision_json: decision as never, resumed_at: now }).eq("token_id", tokenId);
       check(error, "mark gate decided");
+      await db.from("gates").update({ decided_at: now }).eq("token_id", tokenId).is("decided_at", null);
     },
     async markTimedOut(tokenId) {
       const { error } = await db.from("gates").update({ status: "timed_out" }).eq("token_id", tokenId).eq("status", "waiting");

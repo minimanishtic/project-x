@@ -28,3 +28,25 @@ export const accountDeletion = schedules.task({
     return processDeletions({ db: s.db, cancelSubscription: stripe ? (id) => stripe.cancelSubscription(id) : undefined, log: console.warn });
   },
 });
+
+// SPEC 17 monitor every 15 minutes (BUILD_PLAN 5.3). Queue depth comes from the Trigger.dev queues API:
+// https://trigger.dev/docs/management/queues/retrieve ({ type: "task", name } -> { queued, running }).
+export const opsMonitor = schedules.task({
+  id: "ops-monitor",
+  cron: "*/15 * * * *",
+  concurrency: { total: 1 },
+  run: async () => {
+    const { runMonitor } = await import("../monitor");
+    const { createOpsAlerter } = await import("@app/integrations/ops");
+    const { queues } = await import("@trigger.dev/sdk");
+    const env = serverEnv();
+    const db = createServiceClient(env);
+    const ops = createOpsAlerter({ webhookUrl: env.N8N_ALERT_WEBHOOK_URL, appEnv: env.APP_ENV });
+    // Both workflow task queues draw on the claude-realtime limit, so their waiting runs are its backlog.
+    const queueDepth = async () => {
+      const qs = await Promise.all(["campaign", "company-pipeline"].map((name) => queues.retrieve({ type: "task", name })));
+      return qs.reduce((n, q) => n + (q.queued ?? 0), 0);
+    };
+    return runMonitor({ db, ops, now: () => new Date(), queueDepth });
+  },
+});

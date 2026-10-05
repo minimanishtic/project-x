@@ -25,13 +25,13 @@ export type Database = {
           Tables: {
             "agent_runs": {
                   Row: {
-                    "agent": string,"campaign_id": string | null,"cost_usd": number,"created_at": string,"critic_score": number | null,"engine_version_id": string | null,"id": string,"input_hash": string,"output_json": Json | null,"prompt_version": string,"trace_id": string | null,"updated_at": string,"user_id": string | null
+                    "agent": string,"campaign_id": string | null,"cost_usd": number,"created_at": string,"critic_passed_first": boolean | null,"critic_score": number | null,"engine_version_id": string | null,"id": string,"input_hash": string,"output_json": Json | null,"prompt_version": string,"trace_id": string | null,"updated_at": string,"user_id": string | null
                   }
                   Insert: {
-                    "agent": string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash": string,"output_json"?: Json | null,"prompt_version": string,"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "agent": string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash": string,"output_json"?: Json | null,"prompt_version": string,"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "agent"?: string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash"?: string,"output_json"?: Json | null,"prompt_version"?: string,"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "agent"?: string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash"?: string,"output_json"?: Json | null,"prompt_version"?: string,"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -260,13 +260,13 @@ isOneToOne: false
                   ]
                 },"gates": {
                   Row: {
-                    "campaign_id": string,"created_at": string,"data_json": Json | null,"decided_at": string | null,"decision_json": Json | null,"id": string,"kind": string,"reminded_24h_at": string | null,"reminded_72h_at": string | null,"status": string,"token_id": string,"updated_at": string,"user_company_id": string | null
+                    "campaign_id": string,"created_at": string,"data_json": Json | null,"decided_at": string | null,"decision_json": Json | null,"id": string,"kind": string,"reminded_24h_at": string | null,"reminded_72h_at": string | null,"resumed_at": string | null,"status": string,"token_id": string,"updated_at": string,"user_company_id": string | null
                   }
                   Insert: {
-                    "campaign_id": string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind": string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"status"?: string,"token_id": string,"updated_at"?: string,"user_company_id"?: string | null
+                    "campaign_id": string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind": string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id": string,"updated_at"?: string,"user_company_id"?: string | null
                   }
                   Update: {
-                    "campaign_id"?: string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind"?: string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"status"?: string,"token_id"?: string,"updated_at"?: string,"user_company_id"?: string | null
+                    "campaign_id"?: string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind"?: string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id"?: string,"updated_at"?: string,"user_company_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -516,6 +516,11 @@ isOneToOne: false
                            },
 "mailbox_token_put":
 { Args: { "p_mailbox_id": string,"p_token": string }; Returns: undefined
+                           },
+"ops_campaign_spend":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "budget_usd": number,"campaign_id": string,"spent_usd": number,"state": string,"user_id": string
+            }[]
                            },
 "owns_campaign":
 { Args: { "cid": string }; Returns: boolean

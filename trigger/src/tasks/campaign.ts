@@ -2,7 +2,7 @@
 import { task } from "@trigger.dev/sdk";
 import { buildDeps } from "../deps";
 import { COMPANY_PIPELINE_PER_USER, claudeRealtime } from "../limits";
-import { runCampaign, runCompanyPipeline } from "../workflow";
+import { recordRunFailure, runCampaign, runCompanyPipeline } from "../workflow";
 
 export const companyPipeline = task({
   id: "company-pipeline",
@@ -12,6 +12,11 @@ export const companyPipeline = task({
   run: async (payload: { userCompanyId: string }) => {
     const deps = buildDeps(startPipeline);
     return { status: await runCompanyPipeline(deps, payload.userCompanyId) };
+  },
+  // Runs once all retries are used up (https://trigger.dev/docs/tasks/overview, onFailure).
+  onFailure: async ({ payload, error }) => {
+    const deps = buildDeps(startPipeline);
+    await recordRunFailure(deps.db, deps.ops, { userCompanyId: payload.userCompanyId, error });
   },
 });
 
@@ -27,4 +32,8 @@ export const campaign = task({
   concurrency: [claudeRealtime],
   maxDuration: 3600,
   run: async (payload: { campaignId: string }) => runCampaign(buildDeps(startPipeline), payload.campaignId),
+  onFailure: async ({ payload, error }) => {
+    const deps = buildDeps(startPipeline);
+    await recordRunFailure(deps.db, deps.ops, { campaignId: payload.campaignId, error });
+  },
 });

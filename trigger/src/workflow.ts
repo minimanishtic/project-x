@@ -529,3 +529,24 @@ export function addBusinessDays(from: Date, days: number): Date {
   }
   return d;
 }
+
+/**
+ * Final failure of a run after all retries (Trigger.dev onFailure). Makes it visible to user and admin (SPEC 2
+ * durability) and counts toward the failed_step_rate alert (SPEC 17).
+ */
+export async function recordRunFailure(db: Db, ops: OpsAlerter, a: { campaignId?: string; userCompanyId?: string; error: unknown }): Promise<void> {
+  const message = a.error instanceof Error ? a.error.message : String(a.error);
+  let userId: string | null = null;
+  let campaignId = a.campaignId ?? null;
+  if (a.userCompanyId) {
+    const { data } = await db.from("user_companies").select("campaign_id, campaigns!inner(user_id)").eq("id", a.userCompanyId).maybeSingle();
+    campaignId = data?.campaign_id ?? campaignId;
+    userId = (data?.campaigns as unknown as { user_id: string } | undefined)?.user_id ?? null;
+    await db.from("user_companies").update({ status: "failed" }).eq("id", a.userCompanyId);
+  } else if (campaignId) {
+    const { data } = await db.from("campaigns").select("user_id").eq("id", campaignId).maybeSingle();
+    userId = data?.user_id ?? null;
+  }
+  await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action: "stage.failed", entity: a.userCompanyId ? "user_companies" : "campaigns", entity_id: a.userCompanyId ?? campaignId, after_json: { error: message.slice(0, 500) } as never });
+  await ops.send({ level: "warning", kind: "run_failed", title: `${a.userCompanyId ? "Company pipeline" : "Campaign"} failed after retries`, details: { campaignId, userCompanyId: a.userCompanyId ?? null, error: message.slice(0, 300) } });
+}

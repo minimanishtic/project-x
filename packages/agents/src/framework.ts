@@ -140,13 +140,13 @@ export async function runWithCritic<I, O>(
   input: I,
   actx: AgentContext,
   critic: (output: O) => Promise<CriticVerdict & { costUsd?: number }>,
-): Promise<AgentResult<O> & { critic: CriticVerdict }> {
+): Promise<AgentResult<O> & { critic: CriticVerdict; criticPassedFirst: boolean }> {
   const first = await runAgent(def, input, actx);
   const v1 = await critic(first.output);
-  if (v1.pass) return { ...first, costUsd: first.costUsd + (v1.costUsd ?? 0), critic: v1 };
+  if (v1.pass) return { ...first, costUsd: first.costUsd + (v1.costUsd ?? 0), critic: v1, criticPassedFirst: true };
   const second = await runAgent(def, input, actx, v1.reasons);
   const v2 = await critic(second.output);
   const costUsd = first.costUsd + second.costUsd + (v1.costUsd ?? 0) + (v2.costUsd ?? 0);
   if (!v2.pass) throw new AgentNeedsHumanError(def.id, [`critic failed twice: ${v2.reasons.join("; ")}`]);
-  return { ...second, costUsd, attempts: first.attempts + second.attempts, critic: v2 };
+  return { ...second, costUsd, attempts: first.attempts + second.attempts, critic: v2, criticPassedFirst: false };
 }

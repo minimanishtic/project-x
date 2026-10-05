@@ -7,7 +7,7 @@ import { parseCv } from "./cv";
 import { renderAssignment } from "./render";
 import { buildDeps, llmFor } from "./deps";
 import type { TokenRuntime } from "./gate";
-import { runCampaign, runCompanyPipeline, type WorkflowDeps } from "./workflow";
+import { recordRunFailure, runCampaign, runCompanyPipeline, type WorkflowDeps } from "./workflow";
 import { FixtureStore } from "@app/integrations/base";
 import { DbLedger } from "@app/integrations/db";
 
@@ -59,30 +59,42 @@ export function assertLocal(): void {
   if (env.APP_ENV !== "local" || env.TRIGGER_SECRET_KEY) throw new Error("The local runner is only for APP_ENV=local without TRIGGER_SECRET_KEY.");
 }
 
-function background(job: string, fn: () => Promise<unknown>): void {
+function background(job: string, fn: () => Promise<unknown>, onFailure?: (e: unknown) => Promise<void>): void {
   const s = state();
   const p = fn()
-    .catch((e) => {
+    .catch(async (e) => {
       s.errors.push({ at: new Date().toISOString(), job, message: e instanceof Error ? e.message : String(e) });
       console.error(`[local-runner] ${job} failed:`, e);
+      // Same as Trigger.dev onFailure (no retries locally).
+      await onFailure?.(e).catch((err) => console.error(`[local-runner] ${job} onFailure failed:`, err));
     })
     .finally(() => s.running.delete(p));
   s.running.add(p);
 }
 
 function deps(): WorkflowDeps {
-  return buildDeps(async (userCompanyId): Promise<void> => background(`company-pipeline:${userCompanyId}`, () => runCompanyPipeline(deps(), userCompanyId)), state().tokens);
+  return buildDeps(async (userCompanyId): Promise<void> => pipeline(userCompanyId), state().tokens);
+}
+
+function pipeline(userCompanyId: string): void {
+  background(`company-pipeline:${userCompanyId}`, () => runCompanyPipeline(deps(), userCompanyId), async (error) => {
+    const d = deps();
+    await recordRunFailure(d.db, d.ops, { userCompanyId, error });
+  });
 }
 
 export const localRunner = {
   startCampaign(campaignId: string): string {
     assertLocal();
-    background(`campaign:${campaignId}`, () => runCampaign(deps(), campaignId));
+    background(`campaign:${campaignId}`, () => runCampaign(deps(), campaignId), async (error) => {
+      const d = deps();
+      await recordRunFailure(d.db, d.ops, { campaignId, error });
+    });
     return `local:${campaignId}`;
   },
   startPipeline(userCompanyId: string): string {
     assertLocal();
-    background(`company-pipeline:${userCompanyId}`, () => runCompanyPipeline(deps(), userCompanyId));
+    pipeline(userCompanyId);
     return `local:${userCompanyId}`;
   },
   parseCv(userId: string, path: string): void {
