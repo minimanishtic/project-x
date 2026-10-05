@@ -177,3 +177,53 @@ export function StartButton() {
     </div>
   );
 }
+
+export function CvEditor({ headline, roles }: { headline: string | null; roles: { id: string; title: string; employer: string; bullets: { id: string; text: string }[] }[] }) {
+  const { post, busy, error } = usePost();
+  const [open, setOpen] = useState(false);
+  const [h, setH] = useState(headline ?? "");
+  const [texts, setTexts] = useState<Record<string, string>>(Object.fromEntries(roles.flatMap((r) => r.bullets.map((b) => [b.id, b.text]))));
+  const [removed, setRemoved] = useState<string[]>([]);
+  if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Correct something</button>;
+  return (
+    <div className="space-y-3">
+      <label className="block text-sm"><span className="font-medium">Headline</span><input value={h} onChange={(e) => setH(e.target.value)} className="mt-1 w-full rounded border border-neutral-300 px-2 py-1" /></label>
+      {roles.map((r) => (
+        <div key={r.id} className="space-y-1">
+          <p className="text-sm font-medium">{r.title}, {r.employer}</p>
+          {r.bullets.map((b) => (
+            <div key={b.id} className="flex gap-2">
+              <textarea value={texts[b.id]} onChange={(e) => setTexts({ ...texts, [b.id]: e.target.value })} disabled={removed.includes(b.id)} rows={2} className="w-full rounded border border-neutral-300 p-1.5 text-sm disabled:opacity-40" />
+              <label className="text-xs"><input type="checkbox" checked={removed.includes(b.id)} onChange={() => setRemoved((x) => (x.includes(b.id) ? x.filter((y) => y !== b.id) : [...x, b.id]))} /> Remove</label>
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="text-xs text-neutral-500">Only fix what the reader got wrong. We tailor every CV from this text and never add facts.</p>
+      <ErrorText error={error} />
+      <button
+        disabled={busy}
+        onClick={() => void post("/api/cv/edit", { headline: h, bullets: Object.entries(texts).map(([id, text]) => ({ id, text, remove: removed.includes(id) })) }, () => setOpen(false))}
+        className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white"
+      >
+        Save corrections
+      </button>
+    </div>
+  );
+}
+
+export function Waitlist() {
+  const { post, error } = usePost();
+  const [joined, setJoined] = useState<string[]>([]);
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-neutral-600">Other functions are on the waitlist:</span>
+      {(["bd", "sales", "marketing", "project_management", "hr"] as const).map((f) => (
+        <button key={f} disabled={joined.includes(f)} onClick={async () => { if (await post("/api/waitlist", { function: f })) setJoined((j) => [...j, f]); }} className="rounded border border-neutral-300 px-2 py-0.5 text-xs disabled:opacity-50">
+          {joined.includes(f) ? "Joined" : { bd: "Business development", sales: "Sales", marketing: "Marketing", project_management: "Project management", hr: "HR" }[f]}
+        </button>
+      ))}
+      <ErrorText error={error} />
+    </div>
+  );
+}

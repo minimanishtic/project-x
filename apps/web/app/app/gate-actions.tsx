@@ -26,6 +26,10 @@ export function ShortlistDecision({ gateId, ids }: { gateId: string; ids: string
   return (
     <div className="space-y-3">
       <p className="text-sm text-neutral-700">Approve the companies you want. For any you skip, pick a reason: it shapes next month's list.</p>
+      <div className="flex gap-2 text-xs">
+        <button type="button" onClick={() => setRejected({})} className="rounded border border-neutral-300 px-2 py-1">Approve all</button>
+        <button type="button" onClick={() => setRejected(Object.fromEntries(ids.map((id) => [id, "not_interested"])))} className="rounded border border-neutral-300 px-2 py-1">Skip all</button>
+      </div>
       <ul className="space-y-2">
         {ids.map((id) => (
           <li key={id} className="flex flex-wrap items-center gap-2 text-sm">

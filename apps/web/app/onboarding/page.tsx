@@ -7,7 +7,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { hasActiveSubscription } from "@/lib/billing";
 import { currentCampaign } from "@/lib/data";
-import { CvUpload, PayButton, PreferencesForm, StartButton } from "./onboarding-steps";
+import { CvEditor, CvUpload, PayButton, PreferencesForm, StartButton, Waitlist } from "./onboarding-steps";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +47,8 @@ export default async function Onboarding() {
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-neutral-600">This is what we will work from. If something is wrong, upload a corrected CV.</p>
+            <p className="mt-2 text-neutral-600">This is what we will work from. Fix anything we read wrong, or upload a new file.</p>
+            <div className="mt-2 flex flex-wrap gap-3"><CvEditor headline={cv.headline} roles={cv.roles} /></div>
             <div className="mt-2"><CvUpload /></div>
           </div>
         )}
@@ -56,7 +57,8 @@ export default async function Onboarding() {
       {cv && (
         <Card>
           <h2 className="font-semibold">2. Function and preferences</h2>
-          <p className="mt-1 text-sm text-neutral-600">Function: Product. Business development and other functions are on the waitlist.</p>
+          <p className="mt-1 text-sm text-neutral-600">Function: Product.</p>
+          <div className="mt-1"><Waitlist /></div>
           <div className="mt-3"><PreferencesForm initial={prefs} /></div>
         </Card>
       )}
