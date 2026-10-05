@@ -277,7 +277,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
   return { outDir: i.outDir, llmUsd: i.llm.total(), vendorUsd, errors };
 }
 
-function cvMarkdown(cv: CanonicalCv): string {
+export function cvMarkdown(cv: CanonicalCv): string {
   return [
     `# Parsed CV: ${cv.name}`, "", `${cv.headline ?? ""}`, "", `Seniority: ${cv.seniority} | Years: ${cv.years_experience ?? "?"} | Industries: ${cv.industries.join(", ")}`, "",
     ...cv.roles.flatMap((r) => [`## ${r.title}, ${r.employer} (${r.start} to ${r.end})`, ...r.bullets.map((b) => `- [${b.id}] ${b.text} _(${b.category})_`), ""]),
