@@ -8,7 +8,7 @@ import { DemoLlm } from "@app/agents";
 import { MemoryLedger } from "@app/integrations/base";
 import { Preferences } from "@app/schemas";
 import { syntheticPdf } from "../../packages/docs/test/fixtures";
-import { MeteredLlm, runLive } from "../src/live";
+import { foundBy, LIVE_DEFAULTS, MeteredLlm, runLive } from "../src/live";
 
 const prefs = Preferences.parse({
   target_markets: ["US", "IN"], locations: { preferred: ["Remote"], relocation_ok: [], excluded_onsite: ["Noida"] }, remote: "any",
@@ -26,9 +26,9 @@ describe("live run pipeline (dry run, demo model)", () => {
       careers: { read: async () => ({ html: '<a href="https://boards.greenhouse.io/demo">Jobs</a>', jobs: [] }) },
       apify: { search: async () => { await ledger.write({ userId: null, campaignId: null, step: "6-roles:x", vendor: "apify", units: 1, costUsd: 0.005, isFixture: false }); return []; } },
     };
-    const r = await runLive({ llm: new MeteredLlm(new DemoLlm()), cvBytes: await syntheticPdf(), cvIsDocx: false, preferences: prefs, sources: sources as never, vendorLedger: ledger, outDir, now: new Date("2026-10-05T10:00:00Z"), deepDives: 3 });
+    const r = await runLive({ llm: new MeteredLlm(new DemoLlm()), cvBytes: await syntheticPdf(), cvIsDocx: false, preferences: prefs, sources: sources as never, vendorLedger: ledger, outDir, now: new Date("2026-10-05T10:00:00Z"), deepDives: 3, settings: LIVE_DEFAULTS });
     expect(r.errors).toEqual([]);
-    for (const f of ["00-README.md", "01-cv-parsed.md", "02-shortlist.md", "02-shortlist.json", "90-cost-per-step.csv", "91-rating-sheet.csv"]) expect(existsSync(join(outDir, f))).toBe(true);
+    for (const f of ["00-README.md", "00-settings.json", "01-cv-parsed.md", "02-shortlist.md", "02-shortlist.json", "03-candidates.md", "03-candidates.csv", "90-cost-per-step.csv", "90-cost-per-phase.csv", "91-rating-sheet.csv"]) expect(existsSync(join(outDir, f))).toBe(true);
     const companies = readdirSync(join(outDir, "companies"));
     expect(companies).toHaveLength(3);
     for (const c of companies) {
@@ -39,7 +39,12 @@ describe("live run pipeline (dry run, demo model)", () => {
     const shortlist = readFileSync(join(outDir, "02-shortlist.md"), "utf8");
     expect(shortlist).toMatch(/\| Criterion \| Score \| Weight \| Judge \| Reason \|/);
     expect(shortlist).toMatch(/\[source\]\(https?:\/\//);
+    const cands = readFileSync(join(outDir, "03-candidates.csv"), "utf8").trim().split("\n");
+    expect(cands[0]).toMatch(/^scout_order,company,domain,prefilter,free_score,free_rank,signals_checked/);
+    expect(cands.length).toBeGreaterThan(15);
+    expect(JSON.parse(readFileSync(join(outDir, "00-settings.json"), "utf8"))).toMatchObject({ signals_top_n: 40, max_searches_per_company: 8, search_cache: false });
     const costs = readFileSync(join(outDir, "90-cost-per-step.csv"), "utf8");
+    expect(costs).toMatch(/"2-shortlist:signals:[^"]+","A4"/);
     expect(costs).toMatch(/"1-parse-cv","A1"/);
     expect(costs).toMatch(/"2-shortlist","A3"/);
     expect(costs).toMatch(/^"TOTAL"/m);
@@ -47,4 +52,11 @@ describe("live run pipeline (dry run, demo model)", () => {
     expect(sheet[0]).toBe("item_id,type,company,what_to_rate,file,score_1_to_10,notes");
     expect(sheet.filter((l) => l.includes('"assignment"'))).toHaveLength(3);
   }, 120_000);
+
+  it("finds which search returned a signal's URL", () => {
+    const s = [{ query: "acme funding", urls: ["https://www.news.example/a/"] }, { query: "acme hiring", urls: ["https://jobs.example/1"] }];
+    expect(foundBy("https://news.example/a", s)).toBe('search 1: "acme funding"');
+    expect(foundBy("https://jobs.example/1#apply", s)).toBe('search 2: "acme hiring"');
+    expect(foundBy("https://other.example", s)).toBe("not in this call's search results");
+  });
 });

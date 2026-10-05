@@ -400,3 +400,19 @@ Decisions you made are logged with status "Manish" (D1 to D33 range, D85, D86, D
 
 ### Push
 Branch `build/v1` and tags are local. Pushing needs your confirmation (see chat).
+
+## TEST PLAN: live runs on Manish's CV (agreed 2026-10-05)
+Same CV (`~/Downloads/Product Manager.pdf`) and preferences (`./my-preferences.json`, git-ignored) in every run, so only one thing changes per test. Contacts are fixtures in all three (Apollo Free plan). Live evals are skipped. Manish rates the outputs before Tests 2 and 3 are decided.
+
+| Test | When | signals_top_n | max_searches_per_company | Search provider | search_cache | Replay of earlier recordings |
+|---|---|---|---|---|---|---|
+| 1 Baseline | now | 40 (about all scout candidates) | 8 | Claude web search | off | none (FIXTURE_MODE=record) |
+| 2 Lean | on Manish's go | 20 (by free-data rank) | 3 | Claude web search | off | none, so its cost is real |
+| 3 Tavily | on Manish's go | 40 | 8 | Tavily instead of Claude web search | off | none |
+
+- Settings are config values: `pnpm live-run ... --signals-top-n N --max-searches N --search-cache on|off` (defaults in `evals/src/live.ts` LIVE_DEFAULTS) and are written to `00-settings.json` in each run folder.
+- Logged per candidate (`03-candidates.md` / `.csv`): prefilter result, rank from free data only (domain overlap, then scout order), signals kept and dropped with the search that found each, rank after signals, picked or not. Searches, tokens and cost per step and per phase (`90-cost-per-step.csv`, `90-cost-per-phase.csv`).
+- Test 1 command: `DEV_MAX_LLM_USD=15 FIXTURE_MODE=record pnpm live-run --cv ~/Downloads/"Product Manager.pdf" --prefs ./my-preferences.json`
+- Test 2 command: same plus `--signals-top-n 20 --max-searches 3 --search-cache off`.
+- Test 3: the Tavily adapter is built only after Manish approves Test 3, after reading Tavily's current docs and pricing (CLAUDE.md zero-assumption rule).
+- Results of each test are appended below this section.

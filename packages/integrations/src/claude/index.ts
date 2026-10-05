@@ -38,6 +38,13 @@ export interface StructuredResult<T> {
   costUsd: number;
   usage: Anthropic.Usage;
   fellBack: boolean;
+  /** Web searches Claude ran for this answer: query and result URLs, in order (empty when none). */
+  searches?: SearchTrace[];
+}
+
+export interface SearchTrace {
+  query: string;
+  urls: string[];
 }
 
 /** Called before every live LLM call. Throws to stop (DEV_MAX_LLM_USD, campaign budget). */
@@ -49,6 +56,25 @@ interface RawResult {
   output: unknown;
   usage: Anthropic.Usage;
   model: string;
+  searches?: SearchTrace[];
+}
+
+/**
+ * Pairs each web_search server_tool_use block (the query) with its web_search_tool_result block (the URLs).
+ * Works for direct and dynamic-filtering calls (nested pairs share the same block types).
+ * https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool ("Response")
+ */
+export function searchTrace(content: unknown[]): SearchTrace[] {
+  const queries = new Map<string, string>();
+  const out: SearchTrace[] = [];
+  for (const b of content as { type?: string; id?: string; name?: string; input?: { query?: string }; tool_use_id?: string; content?: unknown }[]) {
+    if (b.type === "server_tool_use" && b.name === "web_search" && b.id) queries.set(b.id, b.input?.query ?? "");
+    if (b.type === "web_search_tool_result" && b.tool_use_id) {
+      const urls = Array.isArray(b.content) ? (b.content as { url?: string }[]).map((r) => r.url).filter((u): u is string => !!u) : [];
+      out.push({ query: queries.get(b.tool_use_id) ?? "", urls });
+    }
+  }
+  return out;
 }
 
 export class ClaudeAdapter {
@@ -124,7 +150,7 @@ export class ClaudeAdapter {
       costUsd: cost,
       metadata: { promptVersion: req.promptVersion, tier, fellBack },
     });
-    return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack };
+    return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack, searches: raw.searches ?? [] };
   }
 
   private buildParams<S extends z.ZodType>(spec: ModelSpec, req: StructuredRequest<S>, format: ReturnType<typeof zodOutputFormat<S>>) {
@@ -154,6 +180,7 @@ export class ClaudeAdapter {
     // https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool ("pause_turn stop reason")
     let messages: Anthropic.MessageParam[] = [...params.messages];
     let usage: Anthropic.Usage | null = null;
+    const searches: SearchTrace[] = [];
     for (let attempt = 0; ; attempt++) {
       let res;
       try {
@@ -162,6 +189,7 @@ export class ClaudeAdapter {
         throw toVendorError(err);
       }
       usage = usage ? addUsage(usage, res.usage) : res.usage;
+      searches.push(...searchTrace((res.content ?? []) as unknown[]));
       if (res.stop_reason === "pause_turn") {
         if (attempt >= ClaudeAdapter.MAX_PAUSE_CONTINUATIONS) {
           throw new VendorError(`Turn still paused after ${attempt} continuations.`, "anthropic", "needs_human");
@@ -178,7 +206,7 @@ export class ClaudeAdapter {
       if (res.parsed_output == null) {
         throw new VendorError("No structured output in response.", "anthropic", "needs_human");
       }
-      return { output: res.parsed_output, usage, model: res.model };
+      return { output: res.parsed_output, usage, model: res.model, searches };
     }
   }
 }

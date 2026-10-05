@@ -1,5 +1,6 @@
 // Phase 1 exit check (task 1.17): one live run on a real CV. Live everywhere except contacts (fixtures).
-//   DEV_MAX_LLM_USD=20 FIXTURE_MODE=record pnpm live-run --cv "~/Downloads/Product Manager.pdf" --prefs ./my-preferences.json [--deep-dives 3]
+//   DEV_MAX_LLM_USD=20 FIXTURE_MODE=record pnpm live-run --cv "~/Downloads/Product Manager.pdf" --prefs ./my-preferences.json
+//     [--deep-dives 3] [--signals-top-n 40] [--max-searches 8] [--search-cache off|on]
 // Needs ANTHROPIC_API_KEY (stops at DEV_MAX_LLM_USD) and APIFY_TOKEN (job listings fallback; ATS feeds are keyless).
 // Output goes to evals/reports/live-<timestamp>/ (git-ignored): CV, shortlist, briefs, PDFs, costs, rating sheet.
 import { readFileSync, mkdirSync } from "node:fs";
@@ -9,7 +10,7 @@ import { FixtureStore, MemoryLedger } from "@app/integrations/base";
 import { AtsFeeds, ApifyJobs, CareersPage, type ApifySource } from "@app/integrations/jobs";
 import { Preferences } from "@app/schemas";
 import { evalLlm } from "../evals/src/llm";
-import { MeteredLlm, runLive } from "../evals/src/live";
+import { LIVE_DEFAULTS, MeteredLlm, runLive } from "../evals/src/live";
 
 const arg = (n: string) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -53,6 +54,12 @@ async function main() {
     outDir,
     now,
     deepDives: Number(arg("deep-dives") ?? 3),
+    settings: {
+      signals_top_n: Number(arg("signals-top-n") ?? LIVE_DEFAULTS.signals_top_n),
+      max_searches_per_company: Number(arg("max-searches") ?? LIVE_DEFAULTS.max_searches_per_company),
+      search_cache: (arg("search-cache") ?? (LIVE_DEFAULTS.search_cache ? "on" : "off")) === "on",
+    },
+    cachePath: join(process.cwd(), "evals", "reports", ".signal-cache.local.json"),
     log: (l) => console.log(`[live-run] ${l}`),
   });
   console.log(`live run done: Claude $${r.llmUsd.toFixed(4)}, Apify estimate $${r.vendorUsd.toFixed(4)}, ${r.errors.length} errors`);

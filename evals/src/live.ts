@@ -5,7 +5,7 @@
 //     Naukri). No LinkedIn.
 //   - Contacts: fixed fixture people (Apollo is on the Free plan). Marked as fixtures in every output.
 // Writes a folder of reviewable files plus a rating sheet. Agents stay pure; this file only orchestrates and writes.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   A1ProfileParser, A6ResearchAnalyst, A7ProblemFinder, A8AssignmentWriter, A11StakeholderMapper, A12OutreachWriter,
@@ -16,11 +16,38 @@ import { CYCLE_CAPS, prefilterCompany } from "@app/core";
 import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/docs";
 import { loadEngine } from "@app/engines";
 import type { MemoryLedger } from "@app/integrations/base";
-import type { StructuredRequest, StructuredResult } from "@app/integrations/claude";
+import type { SearchTrace, StructuredRequest, StructuredResult } from "@app/integrations/claude";
 import type { Brief, CanonicalCv, CompanyCandidate, Preferences, ProblemCandidate } from "@app/schemas";
 import type { z } from "zod";
 import { findRoles, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
-import { runShortlist, type ShortlistItem } from "../../trigger/src/stages/shortlist";
+import { runShortlist, type CandidateLog, type ShortlistItem, type SignalCache } from "../../trigger/src/stages/shortlist";
+
+/** Run settings (TEST PLAN in docs/PROGRESS.md). Test 1 baseline = full width, Claude web search, cache off. */
+export interface LiveSettings {
+  /** Signal search only for the top N candidates by free-data rank (the scout returns about 40). */
+  signals_top_n: number;
+  /** Web searches per company for signals. */
+  max_searches_per_company: number;
+  /** Reuse signal results per company from earlier runs (evals/reports/.signal-cache.local.json, 14 days). */
+  search_cache: boolean;
+}
+export const LIVE_DEFAULTS: LiveSettings = { signals_top_n: 40, max_searches_per_company: 8, search_cache: false };
+
+/** File-backed signal cache for search_cache=on (git-ignored). Entries older than 14 days are ignored. */
+export function fileSignalCache(path: string, now: Date): SignalCache {
+  const read = (): Record<string, { at: string; output: unknown }> => (existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {});
+  return {
+    async get(domain) {
+      const e = read()[domain];
+      return e && now.getTime() - Date.parse(e.at) < 14 * 86_400_000 ? (e.output as never) : null;
+    },
+    async set(domain, output) {
+      const all = read();
+      all[domain] = { at: now.toISOString(), output };
+      writeFileSync(path, JSON.stringify(all, null, 1));
+    },
+  };
+}
 
 /** Fixture contacts: the only stubbed input (Apollo Free plan). */
 export const FIXTURE_CONTACTS = [
@@ -42,6 +69,8 @@ export interface StepCost {
 /** Wraps the Claude client and records tokens, searches and cost per step and agent. */
 export class MeteredLlm implements LlmClient {
   readonly rows = new Map<string, StepCost>();
+  /** Web searches per step, in order (query and result URLs). */
+  readonly searches = new Map<string, SearchTrace[]>();
   constructor(private readonly inner: LlmClient) {}
   async structured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<StructuredResult<z.infer<S>>> {
     const r = await this.inner.structured(req);
@@ -53,10 +82,21 @@ export class MeteredLlm implements LlmClient {
     row.web_searches += r.usage.server_tool_use?.web_search_requests ?? 0;
     row.usd += r.costUsd;
     this.rows.set(key, row);
+    if (r.searches?.length) this.searches.set(req.ctx.step, [...(this.searches.get(req.ctx.step) ?? []), ...r.searches]);
     return r;
   }
   total(): number {
     return [...this.rows.values()].reduce((s, r) => s + r.usd, 0);
+  }
+  /** Tokens, searches and cost for one step across agents. */
+  step(step: string): { input_tokens: number; output_tokens: number; web_searches: number; usd: number } {
+    const rows = [...this.rows.values()].filter((r) => r.step === step);
+    return {
+      input_tokens: rows.reduce((s, r) => s + r.input_tokens, 0),
+      output_tokens: rows.reduce((s, r) => s + r.output_tokens, 0),
+      web_searches: rows.reduce((s, r) => s + r.web_searches, 0),
+      usd: rows.reduce((s, r) => s + r.usd, 0),
+    };
   }
 }
 
@@ -70,6 +110,9 @@ export interface LiveRunInput {
   outDir: string;
   now: Date;
   deepDives: number;
+  settings: LiveSettings;
+  /** Where the search cache lives when settings.search_cache is on. */
+  cachePath?: string;
   log?: (line: string) => void;
 }
 
@@ -108,13 +151,21 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
   // 2. Shortlist: discovery (A3, web), signals (A4, web), fit (A5), all live.
   log("2/6 shortlist: discovery, signals, fit");
   const filters = compileFilters({ preferences: i.preferences, rejections: [] }, null, engine);
-  const sl = await runShortlist(actx("2-shortlist"), { cv, filters, excludeDomains: [], n: CYCLE_CAPS.approvedCompanies, now: i.now });
+  out("00-settings.json", JSON.stringify({ ...i.settings, search: "Claude web search", replay_of_recordings: false }, null, 2));
+  const sl = await runShortlist(actx("2-shortlist"), { cv, filters, excludeDomains: [], n: CYCLE_CAPS.approvedCompanies, now: i.now }, {
+    signalsTopN: i.settings.signals_top_n,
+    maxSearchesPerCompany: i.settings.max_searches_per_company,
+    signalCache: i.settings.search_cache && i.cachePath ? fileSignalCache(i.cachePath, i.now) : undefined,
+  });
   const violations = sl.picked.filter((x) => prefilterCompany(x.company, filters).decision === "reject");
   checks.push(`hard filters respected: ${violations.length === 0 ? "yes" : `NO (${violations.map((v) => v.company.domain).join(", ")})`}`);
   checks.push(`every kept signal has a source URL and date: ${sl.picked.every((x) => x.signals.every((s) => s.source_url && s.observed_at)) ? "yes" : "NO"}`);
   checks.push(`companies picked: ${sl.picked.length} of ${CYCLE_CAPS.approvedCompanies}; candidates rejected by hard filters: ${sl.rejected.length}; signals dropped (no source or stale): ${sl.droppedSignals}`);
   out("02-shortlist.md", shortlistMarkdown(sl.picked, sl.rejected));
   out("02-shortlist.json", JSON.stringify({ picked: sl.picked, rejected: sl.rejected, droppedSignals: sl.droppedSignals }, null, 2));
+  const cand = candidateLog(sl.candidates, i.llm);
+  out("03-candidates.md", cand.markdown);
+  out("03-candidates.csv", cand.csv);
   sl.picked.forEach((p, n) => addRate("shortlist_company", p.company.name, `#${n + 1}: is this a company you would want to approach? (fit ${p.fit.fit_score})`, "02-shortlist.md"));
 
   // 3 to 6. Deep dives on the top companies.
@@ -188,6 +239,20 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
     ["TOTAL", "", "", "", "", "", steps.reduce((s, r) => s + r.web_searches, 0), (i.llm.total() + vendorUsd).toFixed(4)].map(csv).join(","),
   ];
   out("90-cost-per-step.csv", costRows.join("\n") + "\n");
+  const phases = new Map<string, { calls: number; input_tokens: number; output_tokens: number; web_searches: number; usd: number }>();
+  for (const r of steps) {
+    const ph = r.step.split(":")[0]!;
+    const p = phases.get(ph) ?? { calls: 0, input_tokens: 0, output_tokens: 0, web_searches: 0, usd: 0 };
+    p.calls += r.calls; p.input_tokens += r.input_tokens; p.output_tokens += r.output_tokens; p.web_searches += r.web_searches; p.usd += r.usd;
+    phases.set(ph, p);
+  }
+  for (const e of vendor) {
+    const ph = `${e.step.split(":")[0]} (${e.vendor})`;
+    const p = phases.get(ph) ?? { calls: 0, input_tokens: 0, output_tokens: 0, web_searches: 0, usd: 0 };
+    p.calls++; p.usd += e.isFixture ? 0 : e.costUsd;
+    phases.set(ph, p);
+  }
+  out("90-cost-per-phase.csv", ["phase,calls,input_tokens,output_tokens,web_searches,usd", ...[...phases.entries()].sort().map(([k, p]) => [k, p.calls, p.input_tokens, p.output_tokens, p.web_searches, p.usd.toFixed(4)].map(csv).join(","))].join("\n") + "\n");
   out("91-rating-sheet.csv", ["item_id,type,company,what_to_rate,file,score_1_to_10,notes", ...rate.map((r) => [r.item_id, r.type, r.company, r.what_to_rate, r.file, "", ""].map(csv).join(","))].join("\n") + "\n");
   out("00-README.md", readme(i, steps, vendorUsd, checks, errors, rate.length));
   return { outDir: i.outDir, llmUsd: i.llm.total(), vendorUsd, errors };
@@ -244,12 +309,46 @@ function readme(i: LiveRunInput, steps: StepCost[], vendorUsd: number, checks: s
     `# Live run ${i.now.toISOString()}`, "",
     "Live: CV parsing, company discovery, hiring signals, fit scoring, research (Claude with web search), problems, assignments, critic, job listings (ATS feeds, careers pages, Apify), role matching, email text.",
     "Fixtures: contacts only (Apollo Free plan).", "",
+    `Settings: signals_top_n ${i.settings.signals_top_n}, max_searches_per_company ${i.settings.max_searches_per_company}, search_cache ${i.settings.search_cache ? "on" : "off"}, Claude web search, no replay of recordings.`, "",
     `Spend: Claude $${llm.toFixed(4)} (${steps.reduce((s, r) => s + r.web_searches, 0)} web searches included), Apify estimate $${vendorUsd.toFixed(4)}, total $${(llm + vendorUsd).toFixed(4)}.`, "",
     "## Files", "",
     "- `01-cv-parsed.md`: what the CV parser read", "- `02-shortlist.md` / `.json`: 15 companies with fit breakdown and signal sources",
     "- `companies/<n>-<name>/brief-and-problems.md`, `assignment.pdf`, `assignment.md`, `roles.md`, `email.md`",
-    "- `90-cost-per-step.csv`: tokens, searches and USD per step and agent", `- \`91-rating-sheet.csv\`: ${items} items to score 1 to 10`, "",
+    "- `03-candidates.md` / `.csv`: every candidate with free-data rank, signals (and the search that found each), rank after signals",
+    "- `90-cost-per-step.csv`: tokens, searches and USD per step and agent (signal steps are per company); `90-cost-per-phase.csv`: totals per phase", `- \`91-rating-sheet.csv\`: ${items} items to score 1 to 10`, "",
     "## Automated checks", "", ...checks.map((c) => `- ${c}`), "",
     errors.length ? `## Errors\n\n${errors.map((e) => `- ${e}`).join("\n")}\n` : "No pipeline errors.\n",
   ].join("\n");
+}
+
+const normUrl = (u: string) => u.trim().replace(/#.*$/, "").replace(/\/+$/, "").replace(/^https?:\/\/(www\.)?/i, "").toLowerCase();
+
+/** Which search returned this URL (first match), or why none did. */
+export function foundBy(url: string, searches: SearchTrace[]): string {
+  const n = normUrl(url);
+  const hit = searches.findIndex((s) => s.urls.some((u) => normUrl(u) === n));
+  return hit >= 0 ? `search ${hit + 1}: "${searches[hit]!.query}"` : "not in this call's search results";
+}
+
+export function candidateLog(cands: CandidateLog[], llm: MeteredLlm): { markdown: string; csv: string } {
+  const ordered = [...cands].sort((a, b) => a.scoutOrder - b.scoutOrder);
+  const md = ["# Candidates (every company the scout proposed)", "", "Free rank uses free data only (domain overlap with your CV, then the scout's order). Rank after signals is by fit score.", "", "| # | Company | Prefilter | Free rank | Signals checked | Searches | Signals kept | Dropped | Fit | Rank after signals | Picked | Signal cost |", "|---|---|---|---|---|---|---|---|---|---|---|---|"];
+  const rows = ["scout_order,company,domain,prefilter,free_score,free_rank,signals_checked,from_cache,web_searches,input_tokens,output_tokens,signal_usd,signals_kept,signals_dropped,fit_score,rank_after_signals,picked,queries"];
+  const details: string[] = ["", "## Signals per candidate", ""];
+  for (const c of ordered) {
+    const searches = c.signalStep ? (llm.searches.get(c.signalStep) ?? []) : [];
+    const cost = c.signalStep ? llm.step(c.signalStep) : { input_tokens: 0, output_tokens: 0, web_searches: 0, usd: 0 };
+    const pre = c.prefilter.decision === "pass" ? "pass" : `reject (${c.prefilter.rule})`;
+    md.push(`| ${c.scoutOrder} | ${c.company.name} | ${pre} | ${c.freeRank ?? "-"} | ${c.signalsChecked ? (c.fromCache ? "cache" : "yes") : "no"} | ${cost.web_searches} | ${c.signalsKept.length} | ${c.signalsDropped.length} | ${c.fit?.fit_score ?? "-"} | ${c.rankAfterSignals ?? "-"} | ${c.picked ? "yes" : ""} | $${cost.usd.toFixed(4)} |`);
+    rows.push([c.scoutOrder, c.company.name, c.company.domain, pre, c.freeScore ?? "", c.freeRank ?? "", c.signalsChecked, c.fromCache, cost.web_searches, cost.input_tokens, cost.output_tokens, cost.usd.toFixed(4), c.signalsKept.length, c.signalsDropped.length, c.fit?.fit_score ?? "", c.rankAfterSignals ?? "", c.picked, searches.map((x) => x.query).join(" | ")].map(csv).join(","));
+    if (!c.signalsChecked) continue;
+    details.push(`### ${c.company.name} (${c.company.domain})`, "", `Searches: ${searches.length ? searches.map((x, n) => `${n + 1}. "${x.query}" (${x.urls.length} results)`).join("; ") : "none recorded"}`, "");
+    for (const k of c.signalsKept) details.push(`- kept: ${k.type}, ${k.summary} ([source](${k.source_url}), ${k.observed_at.slice(0, 10)}), found by ${foundBy(k.source_url, searches)}`);
+    for (const d of c.signalsDropped) {
+      const sig = d.signal as { type?: string; summary?: string; source_url?: string | null };
+      details.push(`- dropped (${d.why}): ${sig.type ?? "?"}, ${sig.summary ?? ""}${sig.source_url ? `, found by ${foundBy(sig.source_url, searches)}` : ""}`);
+    }
+    details.push("");
+  }
+  return { markdown: [...md, ...details].join("\n") + "\n", csv: rows.join("\n") + "\n" };
 }

@@ -10,6 +10,7 @@ import {
   type AgentResult,
 } from "@app/agents";
 import { band, domainOverlap, isBorderline, prefilterCompany, shortlist, signalStrength, weightedScore } from "@app/core";
+import type { A4Output } from "@app/agents";
 import type { CanonicalCv, CompanyCandidate, CompiledFilters, FitBreakdown, VerifiedSignal } from "@app/schemas";
 
 export interface ShortlistItem {
@@ -19,7 +20,44 @@ export interface ShortlistItem {
   whyYou: string;
 }
 
+/** Per-candidate audit trail (live runs and tests): free-data rank, signals, rank after signals. */
+export interface CandidateLog {
+  company: CompanyCandidate;
+  /** Position in the scout's list (1-based). */
+  scoutOrder: number;
+  prefilter: { decision: "pass" | "reject"; rule?: string; detail?: string };
+  /** Rank among passing candidates using free data only (domain overlap, then scout order). Null when rejected. */
+  freeRank: number | null;
+  freeScore: number | null;
+  /** False when outside signalsTopN (no signal search, no fit score). */
+  signalsChecked: boolean;
+  /** Step name used for this company's signal search, to join with per-step cost and search logs. */
+  signalStep: string | null;
+  fromCache: boolean;
+  signalsKept: VerifiedSignal[];
+  signalsDropped: { signal: unknown; why: string }[];
+  fit: FitBreakdown | null;
+  /** Rank by fit after signals, among scored candidates. */
+  rankAfterSignals: number | null;
+  picked: boolean;
+}
+
+/** Cache of A4 output per company domain (search_cache). Off unless one is passed in. */
+export interface SignalCache {
+  get(domain: string): Promise<A4Output | null>;
+  set(domain: string, output: A4Output): Promise<void>;
+}
+
+export interface ShortlistOptions {
+  /** Run signal search only for the top N candidates by free-data rank. Default: all. */
+  signalsTopN?: number;
+  /** Web searches per company for signals. Default: the A4 agent budget (8). */
+  maxSearchesPerCompany?: number;
+  signalCache?: SignalCache;
+}
+
 export interface ShortlistResult {
+  candidates: CandidateLog[];
   picked: ShortlistItem[];
   rejected: { company: CompanyCandidate; rule: string; detail: string }[];
   droppedSignals: number;
@@ -30,6 +68,7 @@ export interface ShortlistResult {
 export async function runShortlist(
   actx: AgentContext,
   input: { cv: CanonicalCv; filters: CompiledFilters; excludeDomains: string[]; n: number; now: Date; concurrency?: number },
+  opts: ShortlistOptions = {},
 ): Promise<ShortlistResult> {
   const runs: AgentResult<unknown>[] = [];
   const profile = profileSummary(input.cv, input.filters);
@@ -47,22 +86,47 @@ export async function runShortlist(
   });
 
   const rejected: ShortlistResult["rejected"] = [];
-  const passed = candidates.filter((c) => {
+  const logs = new Map<string, CandidateLog>();
+  candidates.forEach((c, i) => {
     const r = prefilterCompany(c, input.filters);
     if (r.decision === "reject") rejected.push({ company: c, rule: r.rule, detail: r.detail });
-    return r.decision === "pass";
+    logs.set(c.domain, {
+      company: c, scoutOrder: i + 1, prefilter: r.decision === "reject" ? { decision: "reject", rule: r.rule, detail: r.detail } : { decision: "pass" },
+      freeRank: null, freeScore: null, signalsChecked: false, signalStep: null, fromCache: false, signalsKept: [], signalsDropped: [], fit: null, rankAfterSignals: null, picked: false,
+    });
   });
+  const lanes = input.filters.target_lanes.concat(input.cv.industries);
+  // Free-data rank: no paid calls. Domain overlap (code criterion), then the scout's own order.
+  const passed = candidates
+    .filter((c) => logs.get(c.domain)!.prefilter.decision === "pass")
+    .map((c) => ({ c, free: domainOverlap(c.industry, input.cv.industries, lanes), order: logs.get(c.domain)!.scoutOrder }))
+    .sort((a, b) => b.free - a.free || a.order - b.order);
+  passed.forEach((p, i) => Object.assign(logs.get(p.c.domain)!, { freeRank: i + 1, freeScore: p.free }));
+  const toCheck = passed.slice(0, opts.signalsTopN ?? passed.length).map((p) => p.c);
+  const a4def = opts.maxSearchesPerCompany === undefined ? A4SignalAnalyst : { ...A4SignalAnalyst, budget: { ...A4SignalAnalyst.budget, maxSearches: opts.maxSearchesPerCompany } };
 
   let droppedSignals = 0;
-  const scored = await mapLimit(passed, input.concurrency ?? 5, async (company) => {
-    const a4 = await runAgent(A4SignalAnalyst, { company, as_of: input.now.toISOString().slice(0, 10) }, actx);
-    runs.push(a4);
-    const { kept, dropped } = verifySignals(a4.output.signals, engine, input.now);
+  const scored = await mapLimit(toCheck, input.concurrency ?? 5, async (company) => {
+    const log = logs.get(company.domain)!;
+    // One step per company so searches, tokens and cost can be traced per candidate.
+    const step = `${actx.call.step}:signals:${company.domain}`;
+    Object.assign(log, { signalsChecked: true, signalStep: step });
+    let a4out = await opts.signalCache?.get(company.domain);
+    if (a4out) {
+      log.fromCache = true;
+    } else {
+      const a4 = await runAgent(a4def, { company, as_of: input.now.toISOString().slice(0, 10) }, { ...actx, call: { ...actx.call, step } });
+      runs.push(a4);
+      a4out = a4.output;
+      await opts.signalCache?.set(company.domain, a4out);
+    }
+    const { kept, dropped } = verifySignals(a4out.signals, engine, input.now);
     droppedSignals += dropped.length;
+    Object.assign(log, { signalsKept: kept, signalsDropped: dropped });
 
     const codeScores = [
       { id: "hiring_signal_strength", score: signalStrength(kept, engine, input.now), reason: `${kept.length} sourced signals` },
-      { id: "domain_overlap", score: domainOverlap(company.industry, input.cv.industries, input.filters.target_lanes.concat(input.cv.industries)), reason: `industry ${company.industry}` },
+      { id: "domain_overlap", score: domainOverlap(company.industry, input.cv.industries, lanes), reason: `industry ${company.industry}` },
     ];
     const t = engine.selection_rubric.thresholds;
     let a5 = await runAgent(A5FitScorer, { company, signals: kept, profile }, actx);
@@ -73,11 +137,14 @@ export async function runShortlist(
       runs.push(a5);
       fit = combine(a5.output.scores, codeScores, input.filters.criteria_weights, engine, t, true);
     }
+    log.fit = fit;
     return { item: { company, signals: kept, fit, whyYou: a5.output.why_you }, fit };
   });
+  [...scored].sort((a, b) => b.fit.fit_score - a.fit.fit_score).forEach((x, i) => (logs.get(x.item.company.domain)!.rankAfterSignals = i + 1));
 
   const { picked, shadowMode } = shortlist(scored, engine, input.n);
-  return { picked: picked.map((p) => p.item), rejected, droppedSignals, shadowMode, runs };
+  for (const p of picked) logs.get(p.item.company.domain)!.picked = true;
+  return { candidates: [...logs.values()], picked: picked.map((p) => p.item), rejected, droppedSignals, shadowMode, runs };
 }
 
 function combine(

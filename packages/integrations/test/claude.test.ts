@@ -88,6 +88,26 @@ describe("ClaudeAdapter", () => {
     expect(res.costUsd).toBeCloseTo(2 * 0.004 + 0.05, 9);
   });
 
+  it("returns the search trace (query and result URLs) across paused turns", async () => {
+    const r = await rt("off");
+    const block = (id: string, q: string, urls: string[]) => [
+      { type: "server_tool_use", id, name: "web_search", input: { query: q } },
+      { type: "web_search_tool_result", tool_use_id: id, content: urls.map((url) => ({ type: "web_search_result", url, title: "t" })) },
+    ];
+    let n = 0;
+    const client = fakeClient(() =>
+      n++ === 0
+        ? { stop_reason: "pause_turn", parsed_output: null, content: block("s1", "acme funding", ["https://news.example/a"]), usage, model: "claude-haiku-4-5" }
+        : { ...ok("claude-haiku-4-5"), content: [...block("s2", "acme hiring product", ["https://jobs.example/1", "https://blog.example/2"]), { type: "web_search_tool_result", tool_use_id: "s3", content: { type: "web_search_tool_result_error", error_code: "max_uses_exceeded" } }] },
+    );
+    const res = await new ClaudeAdapter(r, "key", undefined, client).structured({ ...req("small"), maxWebSearches: 3 });
+    expect(res.searches).toEqual([
+      { query: "acme funding", urls: ["https://news.example/a"] },
+      { query: "acme hiring product", urls: ["https://jobs.example/1", "https://blog.example/2"] },
+      { query: "", urls: [] },
+    ]);
+  });
+
   it("gives up after repeated pauses instead of looping", async () => {
     const r = await rt("off");
     const client = fakeClient(() => ({ stop_reason: "pause_turn", parsed_output: null, content: [], usage, model: "claude-sonnet-5-5" }));

@@ -55,4 +55,48 @@ describe("shortlist stage", () => {
     expect(res.picked.some((p) => p.fit.escalated) || escalations.length > 0).toBe(true);
     expect(res.runs.length).toBe(1 + 11 * 2 + escalations.length);
   });
+
+  const scripted = (candidates: ReturnType<typeof company>[]) =>
+    new ScriptedLlm({
+      A3: [{ companies: candidates }],
+      A4: () => ({ signals: [{ type: "funding_round", summary: "Series B", source_url: "https://news.test/a", observed_at: "2026-09-01" }] }),
+      A5: () => ({ scores: engine.selection_rubric.criteria.filter((c) => c.judge === "llm").map((c) => ({ criterion_id: c.id, score: 80, reason: "r" })), why_you: "w" }),
+    });
+  const ctx = (llm: ScriptedLlm) => ({ llm, engine, call: { userId: "u", campaignId: "c", step: "shortlist" } });
+
+  it("lean settings: signals only for the top N by free-data rank, with a per-company search cap", async () => {
+    const llm = scripted(Array.from({ length: 10 }, (_, i) => company(i + 1)));
+    const res = await runShortlist(ctx(llm), { cv: SYNTHETIC_CV, filters: FILTERS, excludeDomains: [], n: 3, now }, { signalsTopN: 4, maxSearchesPerCompany: 3 });
+    const a4 = llm.requests.filter((r) => r.agent === "A4");
+    expect(a4).toHaveLength(4);
+    expect(a4.every((r) => r.maxWebSearches === 3)).toBe(true);
+    // One step per company, so cost and searches can be traced per candidate.
+    expect(new Set(a4.map((r) => r.ctx.step)).size).toBe(4);
+    expect(a4[0]!.ctx.step).toMatch(/^shortlist:signals:/);
+    const checked = res.candidates.filter((c) => c.signalsChecked);
+    expect(checked.map((c) => c.freeRank).sort()).toEqual([1, 2, 3, 4]);
+    expect(res.candidates.filter((c) => !c.signalsChecked).every((c) => c.fit === null && c.rankAfterSignals === null)).toBe(true);
+    expect(checked.map((c) => c.rankAfterSignals).sort()).toEqual([1, 2, 3, 4]);
+    expect(res.candidates.filter((c) => c.picked)).toHaveLength(3);
+  });
+
+  it("defaults keep the full width: every passing candidate gets signals at the agent's search budget", async () => {
+    const llm = scripted(Array.from({ length: 12 }, (_, i) => company(i + 1)));
+    const res = await runShortlist(ctx(llm), { cv: SYNTHETIC_CV, filters: FILTERS, excludeDomains: [], n: 3, now });
+    const a4 = llm.requests.filter((r) => r.agent === "A4");
+    expect(a4).toHaveLength(12);
+    expect(a4.every((r) => r.maxWebSearches === 8)).toBe(true);
+    expect(res.candidates.every((c) => c.signalsChecked && c.freeRank !== null)).toBe(true);
+  });
+
+  it("search cache on: a cached company skips the signal search", async () => {
+    const llm = scripted(Array.from({ length: 12 }, (_, i) => company(i + 1)));
+    const store = new Map<string, unknown>([["example-co-1.test", { signals: [] }]]);
+    const cache = { get: async (d: string) => (store.get(d) as never) ?? null, set: async (d: string, o: unknown) => void store.set(d, o) };
+    const res = await runShortlist(ctx(llm), { cv: SYNTHETIC_CV, filters: FILTERS, excludeDomains: [], n: 2, now }, { signalCache: cache });
+    expect(llm.requests.filter((r) => r.agent === "A4")).toHaveLength(11);
+    expect(res.candidates.find((c) => c.company.domain === "example-co-1.test")!.fromCache).toBe(true);
+    expect(store.has("example-co-2.test")).toBe(true);
+  });
 });
+
