@@ -65,7 +65,7 @@ These rules are always in force. Details live in `docs/`. Keep this file short.
 
 ## Testing
 - Vitest for unit and integration tests. Vendor calls in tests use recorded fixtures. No live vendor calls in CI.
-- `pnpm verify` runs typecheck, lint, unit, integration and RLS tests. It must pass before every commit.
+- `pnpm verify` runs typecheck, lint, unit, integration and RLS tests. It must pass before every commit, except commits that only change files under `docs/` or `CLAUDE.md`, which skip it.
 - Any change under `engines/` or `packages/agents` also runs `pnpm evals`.
 
 ## Copy and UX

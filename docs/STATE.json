@@ -1,0 +1,53 @@
+{
+  "updated_at": "2026-10-07T11:00:13Z",
+  "updated_by_session": "2026-10-07 project memory setup (Claude Code session 3d4e12e2)",
+  "branch": "docs/project-memory",
+  "last_commit": "61e27d4",
+  "phase": "Build phases A to 5 done on fixtures (tags phase-A-done to phase-5-done, branch build/v1). Live testing per the TEST PLAN in PROGRESS.md: Test 1 ran 2026-10-05. Launch segments changed to PMM and partnerships in US B2B SaaS (D93); their engines are not started.",
+  "engines": {
+    "pmm_b2b_saas": "not started: no engine package; expert questionnaire answers pending (D96)",
+    "partnerships_b2b_saas": "not started: follows PMM with the same method (D96)",
+    "bd_category_b2c": "draft, hidden: engines/bd v0.1.0 status draft (D93); my-preferences-bd.json is stale (D97)",
+    "product_pm": "draft: engines/product v0.1.0 status draft; still the only function offered in the onboarding picker although BRIEF says hidden (Q23)"
+  },
+  "next_actions": [
+    "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text) found in the 2026-10-05 parse: code only, no spend",
+    "Build the PMM (US B2B SaaS) engine from the expert answers once they are in docs/research/interviews/ (D96)",
+    "Run a live test of the PMM engine on a consented practitioner CV (Q21)"
+  ],
+  "blockers": [
+    "PMM expert questionnaire answers pending (D96)",
+    "No practitioner test CV for the PMM and partnerships engines (Q21)",
+    "docs/research/launch-niche-report.md and docs/research/pmm-playbook-research.md are not in the repo yet"
+  ],
+  "waiting_on_manish": [
+    "Q21 test CV",
+    "Q22 confirm the segment decision rule",
+    "Q23 update SPEC and BUILD_PLAN for the new segments",
+    "Q24 spec the planned features",
+    "Q25 payments: Razorpay (BRIEF) vs Stripe (built)",
+    "Q26 markets: US only (BRIEF) vs US and India (SPEC)",
+    "Q15 small model after Haiku 4.5 (retires not sooner than 2026-10-15)",
+    "Q16 lane words",
+    "Q17 pycache in the Gods-i clone",
+    "The two research files for docs/research/",
+    "Razorpay recurring charges on US cards (deferred, D95)"
+  ],
+  "spend_usd": {
+    "llm_total": 5.2147,
+    "vendors_total": 0.0,
+    "last_paid_run": {
+      "date": "2026-10-05",
+      "what": "pnpm parse-cv: one A1 call on ~/Downloads/CV_2026 Manish Dwivedi).pdf",
+      "cost": 0.0202,
+      "report_path": "evals/reports/cv-parse-2026-10-05-11-42/01-cv-parsed.md"
+    }
+  },
+  "unknowns": [
+    "Billed amounts in the Anthropic and Apify consoles were not checked; llm_total = Test 1 ($5.1945, evals/reports/live-2026-10-05-10-54/90-cost-per-step.csv) + CV parse ($0.0202) + one 14-token key check, computed from token usage at list prices",
+    "vendors_total counts live vendor calls in the run outputs: Test 1 made no Apify calls and Apollo was never called live; Apify's own billing was not checked",
+    "LLM spend in the claude.ai strategy sessions is not tracked in the repo",
+    "The local usage_ledger table holds test rows (158 non-fixture anthropic rows, $765.62; 52 apollo rows, $3.12) written by integration and load tests; it is not real spend",
+    "Contents of the two research files BRIEF and D93 cite: not in the repo"
+  ]
+}
