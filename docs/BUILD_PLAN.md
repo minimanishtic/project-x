@@ -229,13 +229,27 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] 5.5 Reconcile usage_ledger against vendor dashboards for the load test window.
 - [ ] 5.6 Security pass: RLS review, secret scan of repo history, dependency audit, admin route checks.
 - [ ] 5.7 Backup and restore drill on staging.
-- [ ] 5.8 BD engine release (first launch function since D89): fill engine content from Manish's input, eval, release.
+- [ ] 5.8 BD engine release: superseded. The B2C BD/category engine stays draft and hidden (D93); launch engines are PMM and partnerships in US B2B SaaS (see Segment test).
 
 **Exit checks**
 - Load test meets every SLO in SPEC 2: zero lost runs, zero duplicate sends, no cross-user access, cost per live user within budget.
 - Every alert fired once in test.
 
 **STOP.** Production launch is Manish's call.
+
+---
+
+## Segment test: PMM vs partnerships, US B2B SaaS (D93, D99; not started, each task needs Manish's go)
+
+**Goal:** sell both segments side by side and keep the one with more paid seats (decision rule proposed in BRIEF, Q22).
+
+**Tasks (not yet specced or approved; order to be confirmed)**
+- [ ] S.1 PMM engine (`engines/pmm_b2b_saas`) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
+- [ ] S.2 Partnerships engine (`engines/partnerships_b2b_saas`), same method, after PMM.
+- [ ] S.3 Razorpay subscription billing replacing Stripe (D98); separate billing prompt to follow.
+- [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.
+- [ ] S.5 Function picker: offer only the launch segment engines; product management and B2C BD/category hidden (D93).
+- [ ] S.6 Planned features from BRIEF (rolling replacement, status and next action, weekly scoreboard, connection-note and post-idea drafts): spec first (Q24).
 
 ---
 
@@ -256,4 +270,5 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 | 2 | Name + domain (D7), final legal copy, Resend + DNS, Google OAuth client for Supabase Auth, Stripe live keys |
 | 3 | Feedback on UX from first users |
 | 4 | Google OAuth client (`gmail.send`), verification status, test mailboxes |
-| 5 | Approval for live-call spend in load test, BD engine input |
+| 5 | Approval for live-call spend in load test |
+| Segment test | Expert questionnaire answers (PMM first), consented practitioner CV (Q21), Razorpay account and billing spec (D98) |

@@ -9,10 +9,10 @@ Evidence tags used below: `[R#]` primary source, `[3P-#]` third-party source, `[
 
 ## 1. Product summary
 
-A human-in-the-loop job search agent for mid-senior professionals. Low volume, high intent.
+A human-in-the-loop job search agent for mid-senior professionals. Low volume, high intent. Launch segments (D93): product marketing / demand gen and partnerships / BD, both in US B2B SaaS, tested side by side; direction lives in docs/BRIEF.md.
 
 For each user, every billing cycle:
-1. A **function engine** (Product, BD, and later Sales, Marketing, Project Management, HR) shortlists 15 best-fit companies using hiring signals and practitioner-defined fit rules.
+1. A **function engine** (launch: product marketing / demand gen and partnerships / BD in US B2B SaaS, built from expert answers and cited research (D93, D96); product management and B2C BD/category engines stay draft and hidden; Sales, Project Management, HR later) shortlists 15 best-fit companies using hiring signals and practitioner-defined fit rules.
 2. The system researches each approved company, finds 3 problem statements where the user's experience fits, and writes a **one-page assignment** (proof of work).
 3. It matches open roles, tailors the CV per selected role (fact-locked), finds 2 to 4 stakeholders per company, and drafts personalised outreach plus 2 follow-ups.
 4. The user approves at 5 gates. Nothing is sent without approval. 80 to 85% of the work is automated; approvals and preferences stay manual [founder input].
@@ -46,7 +46,7 @@ For each user, every billing cycle:
 
 ## 3. Scope
 
-**Markets (D13):** candidates targeting jobs in the US and India. UK and EU users are waitlisted until a GDPR legal review. Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
+**Markets (D13, revised by D99):** US only for the segment test: candidates targeting US B2B SaaS jobs. India paths (IN market, Naukri listings, India send windows) stay in the code, hidden. Originally (D13): candidates targeting jobs in the US and India. UK and EU users are waitlisted until a GDPR legal review. Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
 
 **In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; one-page assignments; open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
 
@@ -117,11 +117,13 @@ repo/
   packages/schemas/          zod schemas: DB rows, API payloads, agent outputs
   packages/agents/           one folder per agent: prompt, schema, tools, tests
   packages/engines/          loader and validator for engine packages
-  packages/integrations/     claude, apify, apollo, gmail, stripe, resend, langfuse adapters
+  packages/integrations/     claude, apify, apollo, gmail, stripe (unused; Razorpay replaces it, D98), resend, langfuse adapters
   packages/docs/             CV parse, CV render (PDF/DOCX), assignment render
   packages/core/             scoring math, caps, fact-lock, idempotency keys, cost ledger
-  engines/product/           engine package (rubric, signals, playbook, templates, evals); second launch engine, draft (D89)
-  engines/bd/                first launch engine (D89; was second under D1)
+  engines/pmm_b2b_saas/      launch engine, not started: built from expert answers (D93, D96)
+  engines/partnerships_b2b_saas/  launch engine, not started: after PMM, same method (D93, D96)
+  engines/product/           product management engine package (rubric, signals, playbook, templates, evals); draft, hidden (D93)
+  engines/bd/                B2C BD/category engine; draft, hidden (D93)
   supabase/migrations/       SQL migrations, RLS policies, seed
   supabase/tests/            RLS and constraint tests
   evals/                     eval runner, fixtures, practitioner scores
@@ -135,7 +137,7 @@ repo/
 |---|---|---|---|---|
 | Local | next dev | Trigger.dev dev | Supabase local (CLI, needs Docker) | Fixtures; live only when explicitly enabled |
 | Preview | Vercel preview | Trigger.dev preview branch [R7] | Staging project | Fixtures |
-| Staging | Vercel staging | Trigger.dev staging | Supabase staging | Real APIs, Stripe test, allowlisted mailboxes |
+| Staging | Vercel staging | Trigger.dev staging | Supabase staging | Real APIs, billing in test mode (Razorpay, D98), allowlisted mailboxes |
 | Production | Vercel prod | Trigger.dev prod | Supabase prod | Real |
 
 ---
@@ -163,7 +165,7 @@ Pin exact versions at install. Verify current docs before use.
 | Enrichment | Apollo REST API [R12][R13] | |
 | Outreach email | Gmail API, scope `gmail.send` only (D3) [R2] | |
 | Notifications | Resend (D11) | |
-| Billing | Stripe Checkout, Customer Portal, webhooks | |
+| Billing | Razorpay subscription, $99/month (D95, D98); integration spec pending. The Stripe Checkout, Portal and webhook code built earlier stays unused | D98 |
 | Documents | react-pdf (PDF), docx (Word) (D8); PDF text extraction library chosen in Phase 1 and logged in DECISIONS (text-layer PDFs only, scanned PDFs rejected with a clear message) (D21b); mammoth (DOCX to text) | |
 | Observability | Langfuse (LLM traces, cost per user), Sentry (errors) | |
 | Ops alerts | n8n webhook to Slack | Off the critical path |
@@ -181,7 +183,7 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 | Table | Key columns | Scope |
 |---|---|---|
 | profiles | user_id (fk auth.users), function, cv_json, seniority, target_markets text[] (e.g. {'US','IN'}), preferences_json, compiled_filters_json, style_notes, concierge bool, role ('user'\|'admin') | Per user |
-| subscriptions | user_id, stripe_customer_id, stripe_subscription_id, status, current_period_end | Per user |
+| subscriptions | user_id, stripe_customer_id, stripe_subscription_id, status, current_period_end (provider columns change with the Razorpay work, D98) | Per user |
 | mailboxes | user_id, email, vault_secret_id, status ('connected'\|'revoked'), daily_send_cap default 10 | Per user |
 | engine_versions | function, semver, config_json, eval_score, released_at | Global |
 | campaigns | user_id, engine_version_id, cycle_start, cycle_end, state ('draft'\|'onboarding'\|'shortlisting'\|'await_g2'\|'active'\|'paused'\|'closed'), paused_reason, caps_json, counters_json (includes `replacements_offered`, `replacements_used`), budget_usd | Per user |
@@ -231,7 +233,7 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 | POST /api/outreach/:id/mark-sent | Concierge copy-to-send confirmation | Session + owner |
 | POST /api/replies/:messageId | Mark reply and type; cancels pending follow-ups | Session + owner |
 | POST /api/followups/:id/confirm | "No reply yet" so a follow-up may send | Session + owner |
-| POST /api/webhooks/stripe | Subscription lifecycle | Stripe signature |
+| POST /api/webhooks/stripe | Subscription lifecycle (unused; a Razorpay webhook replaces it, D98) | Stripe signature |
 | POST /api/webhooks/apify, /apollo | Run finished; async enrichment results | Shared secret |
 | GET /api/export, DELETE /api/account | Export and deletion | Session + re-auth |
 | /api/admin/* | Admin console actions (retry step, override draft, pause sends globally) | Admin role check server side |
@@ -429,10 +431,10 @@ await wait.completeToken(gate.tokenId, decision);
 | Claude web search tool | Research | Server tool in request; max 8 searches per company [DEFAULT]; fee per search [unverified] | Fall back to Apify page data, mark brief "limited sources" |
 | ATS feeds (Greenhouse, Lever, Ashby) | Open roles and posting velocity per approved company | Keyless public job board endpoints; read each vendor's official docs before building; ATS detected from the company careers page (D14) | Retry with backoff; cache roles under 24h; unknown ATS falls through to careers page |
 | Careers page fetch | Roles for companies on no supported ATS | Web fetch of the careers page, parsed as quoted data | Fall back to Apify |
-| Apify | Fallback job listings (Indeed, Google Jobs, Naukri for India), company pages | Primary and backup actor per source, canary health check, per-source daily run caps (D26); existing credits | Retry once, then backup actor; cache under 7 days |
+| Apify | Fallback job listings (Indeed, Google Jobs; Naukri for India, hidden during the US-only test, D99), company pages | Primary and backup actor per source, canary health check, per-source daily run caps (D26); existing credits | Retry once, then backup actor; cache under 7 days |
 | Apollo | Stakeholders | People Enrichment; Bulk People Enrichment up to 10 per call; personal emails/phones not returned by default; waterfall results via webhook [R12][R13] | No credits: pause enrichment queue, alert; contacts cached 90 days |
 | Gmail API | Send approved emails | OAuth `gmail.send` (sensitive scope, no security assessment) [R2]; unverified apps capped at 100 new users for the project lifetime [R1]; follow-ups in the same thread [unverified] | 401: pause mailbox, email reconnect link |
-| Stripe | Billing | Checkout, Portal, webhooks | Dedupe on event id |
+| Razorpay | Billing (D98) | Subscription, webhooks: spec pending (separate billing prompt). Stripe adapter unused | Dedupe on event id |
 | Resend | Notifications | Digest + alerts from product domain | Retry; non-critical |
 | Langfuse, Sentry | Observability | SDKs in web and workers | Non-blocking |
 | n8n | Ops alerts | App posts to n8n webhook, n8n posts to Slack | Non-critical |
