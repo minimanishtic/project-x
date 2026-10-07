@@ -2,6 +2,9 @@
 
 These rules are always in force. Details live in `docs/`. Keep this file short.
 
+@docs/BRIEF.md
+@docs/STATE.json
+
 ## Source of truth
 - `docs/SPEC.md`: what to build.
 - `docs/BUILD_PLAN.md`: phase order, tasks, exit checks, stop points.
@@ -9,6 +12,13 @@ These rules are always in force. Details live in `docs/`. Keep this file short.
 - `docs/PROGRESS.md`: task status and phase reports (create it if missing).
 - `docs/QUESTIONS.md`: open questions for Manish (create it if missing).
 - If code and docs disagree, stop that task, log it in QUESTIONS.md, and move to another task. Never silently pick.
+
+### Session routine
+- Start: BRIEF and STATE load automatically. Read the top 3 entries of docs/JOURNAL.md and the open items in docs/QUESTIONS.md. Before any work, reply in 5 lines or fewer with the current goal, the next action, and anything in BRIEF or STATE that conflicts with the repo. Wait for my "go".
+- During: decisions go to DECISIONS.md, never only to the journal. If BRIEF conflicts with SPEC, BUILD_PLAN or code, log it in QUESTIONS.md and ask. Never edit BRIEF.md unless I tell you to or a handoff block lists a BRIEF change.
+- End: when I say "wrap up", before /compact, or when context passes about 70%, add a journal entry, overwrite STATE.json with real values, and commit "chore(journal): session YYYY-MM-DD". Then tell me it's safe to /clear.
+- Handoff blocks: a message starting "HANDOFF FROM CLAUDE.AI" comes from my strategy sessions. Apply it: log each decision in DECISIONS.md with the source "claude.ai strategy session <date>", apply only the BRIEF changes it lists, open or close the questions it lists, add a journal entry, then show me the diff.
+- Transcripts: past session transcripts are an archive. Don't read them by default. Search them only when DECISIONS.md lacks the reason for something, and quote what you find. Never commit transcripts or copies of them.
 
 ## Working loop (AUTOPILOT, approved by Manish 2026-10-04; replaces the per-phase STOP)
 1. Run Phases 0, 1, 2, 3, 4, 5 in order without waiting for Manish. All work on branch `build/v1`; small conventional commits; push once at the very end.
@@ -26,7 +36,7 @@ These rules are always in force. Details live in `docs/`. Keep this file short.
 - Before calling any vendor API or SDK (Trigger.dev, Anthropic, Supabase, Apollo, Gmail, Stripe, Resend, Apify, Langfuse, Sentry), read its current official docs. Never write API calls from memory. Put the doc URL in a comment above any non-obvious call.
 - Never say something works, passes or is fixed without running it. Phase reports quote real command results.
 - Missing product decision: choose the safest reversible option, mark the code `// DECISION-NEEDED: <question>`, log it in QUESTIONS.md, keep going.
-- Never invent practitioner knowledge for function engines. Build the structure, mark content `DRAFT: needs founder input`.
+- Never invent practitioner knowledge for function engines. Build the structure, mark content `DRAFT: needs expert input`.
 - If you could not verify something, write "not verified". Do not guess.
 
 ## Architecture invariants (never break)

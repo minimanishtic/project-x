@@ -1,0 +1,32 @@
+# BRIEF: current direction
+Updated 2026-10-07 from Manish's strategy sessions in claude.ai. This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
+
+## Product
+An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a one-page proof of work, identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
+We sell the quality and completeness of the effort. We never promise replies, interviews or offers.
+
+## User
+Experienced professionals (manager to director) in US B2B SaaS who are laid off or 3+ months into a search.
+
+## Segments under test
+| Segment | Playbook status |
+|---|---|
+| Product marketing / demand gen, US B2B SaaS | Public research done (docs/research/pmm-playbook-research.md). Expert questionnaires for a senior PMM and a PMM hiring manager drafted 2026-10-06; answers pending. The engine is built from their answers. |
+| Partnerships / BD, US B2B SaaS | Not started. Same questionnaire method, after PMM. |
+
+The founder has no B2B function experience (his BD background is B2C edtech), so engine content comes only from expert answers and cited research. The BD/category (B2C) and product management engines stay draft and hidden.
+
+## Price
+$99/month subscription through Razorpay. Recurring charges on US cards are untested; Manish has deferred this.
+
+## Choosing the segment (proposed, not yet confirmed by Manish)
+Pitch both with the same price, offer, page template and outreach script; only the segment wording changes. Contact the same number of US B2B SaaS job seekers per segment per day. Primary metric: paid seats per 100 people contacted. Tiebreaker: free-sample requests. Both go live the same day; decide after 7 selling days. The winner needs at least 3 paid seats and 2 more than the other. If both are under 3, sell another week. Drop the loser.
+
+## Planned features (from the 2026-10-05 sessions; not yet specced or approved for build)
+Rolling replacement so 15 companies stay active. Status and next action per company. Weekly scoreboard of what the user controls (companies researched, people mapped, messages sent, follow-ups due). Connection-note and post-idea drafts per company (drafts only; the user posts).
+
+## Out of scope for now
+LinkedIn automation or scraping inside the product. India pricing. Other functions. Any promise of outcomes.
+
+## Research
+docs/research/ holds the niche report (2026-10-05), the PMM playbook research (2026-10-06), and expert answers in docs/research/interviews/ as they arrive.
