@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
-import { ASSIGNMENT_LAYOUTS, EngineConfig } from "@app/schemas";
+import { ASSIGNMENT_LAYOUTS, BRIEF_HEADED_SECTIONS, EngineConfig } from "@app/schemas";
 import { compareSemver, draftCount, EngineValidationError, enginesRoot, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "../src";
 
 function mutated(mutate: (y: any) => void): string {
@@ -117,6 +117,7 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
     for (const t of e.config.assignment_templates) {
       for (const s of ASSIGNMENT_LAYOUTS.kb_brief.sections) expect(e.templates[t.id]).toContain(`{{${s.key}}}`);
       expect(e.templates[t.id]).toContain("{{citations}}");
+      for (const k of BRIEF_HEADED_SECTIONS) expect(e.templates[t.id]).toContain(`## {{${k}_heading}}`);
     }
     expect(e.config.assignment_critic_rules.length).toBeGreaterThan(0);
     expect(e.config.critic_rules.max_words_email).toBe(100);

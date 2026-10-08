@@ -21,4 +21,4 @@ mapped to GAPS.md and QUESTIONS.md, so their answers can be applied rule by rule
    or head of marketing (demand gen); at Series B-C, the head or director of PMM (or head of demand gen / growth), then
    the VP Marketing or CMO; at growth/public, the director of PMM for the product line (or director of demand gen).
    Right first contact at each stage? (G1)
-8. One contact per company, or two to three? (Q36)
+8. We contact at most two people per company: the hiring manager and the recruiter, with a referral first when the candidate has one (D119). Right for PMM hiring?

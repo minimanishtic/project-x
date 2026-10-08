@@ -21,15 +21,19 @@ export type A11Output = z.infer<typeof A11Output>;
  * The stakeholder map entries for one company (D116): entries for its stage (or for every stage) and the user's lanes
  * (or every lane). An unknown stage keeps all entries. A title listed twice keeps its best priority.
  */
-export function stakeholdersFor(engine: EngineConfig, ctx: { stage?: CompanyStage | null; lanes?: string[] } = {}): { title: string; priority: number }[] {
+export function stakeholdersFor(
+  engine: EngineConfig,
+  ctx: { stage?: CompanyStage | null; lanes?: string[] } = {},
+): { title: string; priority: number; role: "lead" | "recruiter" }[] {
   const lanes = ctx.lanes ?? [];
-  const best = new Map<string, number>();
+  const best = new Map<string, { priority: number; role: "lead" | "recruiter" }>();
   for (const s of engine.stakeholder_map) {
     if (ctx.stage && s.stages.length && !s.stages.includes(ctx.stage)) continue;
     if (lanes.length && s.lanes.length && !s.lanes.some((l) => lanes.includes(l))) continue;
-    best.set(s.title, Math.min(best.get(s.title) ?? Infinity, s.priority));
+    const prev = best.get(s.title);
+    if (!prev || s.priority < prev.priority) best.set(s.title, { priority: s.priority, role: s.role });
   }
-  return [...best].map(([title, priority]) => ({ title, priority })).sort((a, b) => a.priority - b.priority);
+  return [...best].map(([title, v]) => ({ title, ...v })).sort((a, b) => a.priority - b.priority);
 }
 
 export const A11StakeholderMapper: AgentDef<A11Input, A11Output> = {

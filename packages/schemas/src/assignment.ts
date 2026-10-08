@@ -37,6 +37,16 @@ export const BriefSections = z.object({
 });
 export type BriefSections = z.infer<typeof BriefSections>;
 
+/** Sections after the headline that get a visible heading written per company (D120). */
+export const BRIEF_HEADED_SECTIONS = ["why_now", "what_you_do_well", "what_i_see", "hypotheses", "sample_asset", "questions", "who_i_am"] as const;
+
+/**
+ * D120: the visible heading of each section, one point-first line written by A8 (KB §Q8: every heading states its
+ * point). The section types stay fixed, so the structure, the editor and the critic still work.
+ */
+export const BriefHeadings = z.object(Object.fromEntries(BRIEF_HEADED_SECTIONS.map((k) => [k, z.string().max(160)])) as Record<(typeof BRIEF_HEADED_SECTIONS)[number], z.ZodString>);
+export type BriefHeadings = z.infer<typeof BriefHeadings>;
+
 /** KB §Q8 section 4 row; confidence uses the KB §Q7 ICD 203 terms. */
 export const BriefHypothesis = z.object({
   hypothesis: z.string(),
@@ -101,6 +111,8 @@ export const AssignmentBody = z
     slots: z.record(z.string(), z.string()),
     /** kb_brief: the short note sent with the brief (KB §Q8 How to deliver it). */
     note: z.string().optional(),
+    /** kb_brief: visible heading per section type (D120). Missing on briefs written before D120. */
+    headings: z.record(z.string(), z.string()).optional(),
     limits: AssignmentLimits.optional(),
     /** optional_user_recorded: the UI suggests a Loom of 2 minutes or less that the user records; nothing is generated. */
     loom: z.enum(["none", "optional_user_recorded"]).default("none"),

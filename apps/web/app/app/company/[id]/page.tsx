@@ -56,7 +56,7 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
             {body?.loom === "optional_user_recorded" && (
               <p className="text-sm text-neutral-700">Optional: record a Loom of 2 minutes or less that walks through the gap next to the company&apos;s page. You record it; we do not.</p>
             )}
-            {g3 && body && <AssignmentEditor id={assignment.id} layout={body.layout} slots={body.slots} note={body.note} limits={body.limits} />}
+            {g3 && body && <AssignmentEditor id={assignment.id} layout={body.layout} slots={body.slots} note={body.note} headings={body.headings} limits={body.limits} />}
           </div>
         )}
       </Card>

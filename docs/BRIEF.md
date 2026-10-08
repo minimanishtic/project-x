@@ -1,8 +1,8 @@
 # BRIEF: current direction
-Updated 2026-10-07 from Manish's strategy sessions in claude.ai. This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
+Updated 2026-10-07 from Manish's strategy sessions in claude.ai; proof-of-work length per engine added 2026-10-08 on Manish's instruction (Q38). This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
 
 ## Product
-An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a one-page proof of work, identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
+An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a proof of work whose length is set per engine (PMM: an 800 to 1,000 word brief plus a short note; product and BD: one page), identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
 We sell the quality and completeness of the effort. We never promise replies, interviews or offers.
 
 ## User

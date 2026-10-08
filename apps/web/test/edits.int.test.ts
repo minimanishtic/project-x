@@ -38,7 +38,9 @@ beforeAll(async () => {
   const uc2 = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [camp, company2])).rows[0].id;
   const brief = {
     layout: "kb_brief", template_id: "pmm_brief", slots: briefSlots, note: words(40), limits: { min_words: 800, max_words: 1000, note_max_words: 100 },
-    loom: "optional_user_recorded", citations, markdown: Object.values(briefSlots).join("\n"), word_count: 830,
+    loom: "optional_user_recorded", citations, word_count: 830,
+    headings: { why_now: "Your posting lands as deadlines bite", what_you_do_well: "w", what_i_see: "The proof is not on the page", hypotheses: "h", sample_asset: "s", questions: "q", who_i_am: "i" },
+    markdown: "## The proof is not on the page\n" + Object.values(briefSlots).join("\n"),
   };
   briefId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'pmm_brief',$2,'a8-brief-v1','ready',true) returning id`, [uc2, brief])).rows[0].id;
   asgId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'t',$2,'a8-v1','ready',true) returning id`, [uc, body])).rows[0].id;
@@ -87,6 +89,15 @@ describe("draft edits (3.3)", () => {
     expect(row.note).toBe("A shorter note.");
     expect(row.limits.max_words).toBe(1000);
     expect(defendItChecklist(row).some((i) => i.includes("9 days to 3 days"))).toBe(true);
+    // Headings (D120): editable, never empty, and the markdown follows.
+    const id2 = (r.body as { id: string }).id;
+    expect((await editAssignment(db, owner, id2, row.slots, undefined, { what_i_see: " " })).status).toBe(400);
+    const r2 = await editAssignment(db, owner, id2, row.slots, undefined, { what_i_see: "Your EMEA proof sits in stories, not on the page" });
+    expect(r2.status).toBe(200);
+    const row2 = (await pgc.query(`select body_json from assignments where id=$1`, [(r2.body as { id: string }).id])).rows[0].body_json;
+    expect(row2.headings.what_i_see).toBe("Your EMEA proof sits in stories, not on the page");
+    expect(row2.markdown).toContain("## Your EMEA proof sits in stories, not on the page\n");
+    expect(row2.note).toBe("A shorter note.");
   });
 
   it("builds the defend-it checklist from the assignment's own sources", () => {

@@ -20,7 +20,7 @@ Each gap below is empty or a marked PLACEHOLDER in engine.yaml, waiting for expe
 | G12 | Industries inside B2B SaaS | No list of B2B SaaS sub-industries to target or avoid. | none |
 | G13 | In-app use | `pmm` is not in the database's profiles.function constraint or the onboarding picker (needs Manish's approval of the engine, then BUILD_PLAN S.5 and a migration). | n/a |
 
-| G14 | Brief length and template choice in code | Done (D118): kb_brief layout, 800-1,000 words, note of 100 words or less, template by level. Open: fixed headings vs KB's 'every heading states its point' (Q37). | assignment, assignment_templates |
+| G14 | Brief length and template choice in code | Done (D118); visible headings written per company, section types fixed (D120). | assignment, assignment_templates |
 | G15 | Practitioner research (PR) | Added (Q34 closed). Applied: stakeholders by stage, H5/H6/H7/H12, first-message length, 4 critic criteria. Not applied (outside the handoff's list): see 'PR not yet used' below. | see below |
 
 Source conflicts Q27 to Q33 were decided by Manish on 2026-10-08 (D108 to D114). KB is primary; other sources only fill KB's gaps (D107).
@@ -43,7 +43,7 @@ Source conflicts Q27 to Q33 were decided by Manish on 2026-10-08 (D108 to D114).
 10. Wayback: PR compares 12-24 months; KB §Q5/§Q6 uses snapshots 12 and 6 months back. Unchanged.
 
 ## PR not yet used (outside the 2026-10-08 handoff's list)
-PR's company-selection weights (hiring_need 0.35, trigger_recency 0.25, artifactability 0.25, reachability 0.15; PR marks them inference) could inform G2. Also: PR red flags (JD is demand gen in disguise, tool-checklist JDs, GTM-plan take-homes), the 8/4/3 target mix, a grade-5 reading level for outreach (Lavender, proxy), per-level format variants (hero rewrite, Dunford teardown, ad-to-landing-page audit) and the LinkedIn content guidance. Contacts per company: Q36.
+PR's company-selection weights (hiring_need 0.35, trigger_recency 0.25, artifactability 0.25, reachability 0.15; PR marks them inference) could inform G2. Also: PR red flags (JD is demand gen in disguise, tool-checklist JDs, GTM-plan take-homes), the 8/4/3 target mix, a grade-5 reading level for outreach (Lavender, proxy), per-level format variants (hero rewrite, Dunford teardown, ad-to-landing-page audit) and the LinkedIn content guidance. Contacts per company: decided (D119).
 
 ## Outcome anecdotes (D114; not evidence of effect)
 KB §Q12 Part 2 (field study of 37 public teardown posts) counts 2 job outcomes, both from a constructive teardown sent with the application or brought to the interview:

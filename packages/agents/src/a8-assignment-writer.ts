@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { extractNumbers } from "@app/core";
 import {
-  AssignmentBody, AssignmentSlots, Brief, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
+  ASSIGNMENT_LAYOUTS, AssignmentBody, AssignmentSlots, BRIEF_HEADED_SECTIONS, Brief, BriefHeadings, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
   type AssignmentSettings, type EngineConfig, type Seniority,
 } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
@@ -30,6 +30,7 @@ export type A8Output = z.infer<typeof A8Output>;
 
 export const A8BriefOutput = z.object({
   sections: BriefSections,
+  headings: BriefHeadings,
   hypotheses: z.array(BriefHypothesis).min(1).max(3),
   note: z.string(),
   citation_claim_ids: z.array(z.string()).min(1),
@@ -71,7 +72,7 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v1",
+  promptVersion: "a8-brief-v2",
   tier: "top",
   effort: "high",
   input: A8Input,
@@ -94,6 +95,9 @@ Sections:
   launch one-pager, battlecard outline or talk track) as the template asks.
 - questions: 3 numbered questions only the reader can answer, 40 to 60 words in total.
 - who_i_am: 50 words or less, using only facts in the candidate's win. Never change or add a number.
+- headings: for each section after the headline, the visible heading: one line of 15 words or less that states that
+  section's main point for this company, e.g. "Your EMEA proof is in customer stories, not on the NIS 2 page".
+  Never a generic label such as "What I see" or "Hypotheses".
 - note: the short note sent with the brief, ${s.note_max_words ?? 100} words or less: why this company, the one gap, one specific ask. No greeting or sign-off.
 
 Rules:
@@ -122,6 +126,13 @@ export function checkBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings):
   const words = sectionWords("kb_brief", briefSlots(o));
   if (words > s.max_words) errors.push(`${words} words; keep the brief to ${s.max_words} or fewer`);
   if (s.min_words && words < s.min_words) errors.push(`${words} words; the brief needs at least ${s.min_words}`);
+  const labels = new Map(ASSIGNMENT_LAYOUTS.kb_brief.sections.map((x) => [x.key, x.label.toLowerCase()]));
+  for (const k of BRIEF_HEADED_SECTIONS) {
+    const h = o.headings[k].trim();
+    if (!h) errors.push(`heading for ${k} is empty`);
+    else if (countWords(h) > 15) errors.push(`heading for ${k} is ${countWords(h)} words; keep it to 15 or fewer`);
+    else if (h.toLowerCase().replace(/[.:]$/, "") === labels.get(k)) errors.push(`heading for ${k} is a generic label; state the point`);
+  }
   const noteWords = countWords(o.note);
   if (s.note_max_words && noteWords > s.note_max_words) errors.push(`note is ${noteWords} words; keep it to ${s.note_max_words} or fewer`);
   if (/—/.test(JSON.stringify(o))) errors.push("remove em dashes");
@@ -158,8 +169,8 @@ function citationsOf(i: A8Input, ids: string[]) {
   return i.brief.claims.filter((c) => ids.includes(c.id)).map((c) => ({ claim_id: c.id, source_url: c.source_url, observed_at: c.observed_at, text: c.text }));
 }
 
-function fill(template: string, slots: Record<string, string>, citations: { claim_id: string; source_url: string; observed_at: string }[]): string {
-  const all: Record<string, string> = { ...slots, citations: citations.map((c) => `[${c.claim_id}] ${c.source_url} (${c.observed_at})`).join("; ") };
+function fill(template: string, slots: Record<string, string>, citations: { claim_id: string; source_url: string; observed_at: string }[], headings: Record<string, string> = {}): string {
+  const all: Record<string, string> = { ...slots, ...Object.fromEntries(Object.entries(headings).map(([k, v]) => [`${k}_heading`, v.trim()])), citations: citations.map((c) => `[${c.claim_id}] ${c.source_url} (${c.observed_at})`).join("; ") };
   return template
     .replace(/<!--[\s\S]*?-->\n?/g, "")
     .replace(/\{\{(\w+)\}\}/g, (_m, k: string) => all[k] ?? "")
@@ -176,9 +187,9 @@ export function buildBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings):
   const citations = citationsOf(i, o.citation_claim_ids);
   const slots = briefSlots(o);
   return AssignmentBody.parse({
-    layout: "kb_brief", template_id: i.template_id, slots, note: o.note,
+    layout: "kb_brief", template_id: i.template_id, slots, note: o.note, headings: o.headings,
     limits: { min_words: s.min_words, max_words: s.max_words, note_max_words: s.note_max_words }, loom: s.loom,
-    citations, markdown: fill(i.template, slots, citations), word_count: sectionWords("kb_brief", slots),
+    citations, markdown: fill(i.template, slots, citations, o.headings), word_count: sectionWords("kb_brief", slots),
   });
 }
 

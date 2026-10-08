@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.2.0.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.3.0.
 # STATUS: draft, research-only, awaiting expert review (D96). No expert questionnaire answers exist yet.
 # Every rule cites its source file and section:
 #   KB = docs/research/pmm-playbook-research.md ("PMM Job Hunt Agent — Research Knowledge Base", 2026-10-06;
@@ -11,7 +11,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.2.0
+version: 0.3.0
 status: draft
 
 selection_rubric:
@@ -292,7 +292,11 @@ stakeholder_map:
   - { title: "Director of Demand Generation", priority: 1, stages: [growth, public], lanes: [demand_generation], source: "PR §6 Late stage / public, demand gen" }
   - { title: "Director of Integrated Marketing", priority: 2, stages: [growth, public], lanes: [demand_generation], source: "PR §6 Late stage / public, demand gen" }
   - { title: "VP Marketing", priority: 3, stages: [growth, public], source: "KB §Q4 Agent rules 5 (route through a new marketing leader) [C+]" }
-  - { title: "Recruiter", priority: 6, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)" }
+  - { title: "Recruiter", priority: 6, role: recruiter, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)" }
+
+# D119 (Manish): up to 2 contacts per company at a time: the hiring manager (the top lead for the stage) plus one other per
+# KB §Q12, the recruiter. A referral source comes from the user's own network, not from contact search.
+contact_mix: one_lead_plus_recruiter
 
 outreach_angles:
   - id: apply_then_message

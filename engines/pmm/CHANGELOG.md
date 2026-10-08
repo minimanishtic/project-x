@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.3.0 (2026-10-08) DRAFT, research-only
+- Contacts: at most the hiring manager (top lead for the stage) plus the recruiter per company (contact_mix one_lead_plus_recruiter; D119).
+- Brief headings: each visible heading is written per company as a point-first line; section types stay fixed (D120). Templates use {{<section>_heading}}.
+
 ## 0.2.0 (2026-10-08) DRAFT, research-only
 - Assignment: kb_brief layout (KB §Q8 sections 0-7), 800-1,000 words plus a note of 100 words or less, template by level and lane, optional user-recorded Loom (D113, D118). Templates rewritten for the 8 sections.
 - Stakeholder map by company stage and lane from PR §6 (D116); KB keeps the recruiter at every stage.

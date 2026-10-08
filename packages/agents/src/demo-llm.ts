@@ -243,6 +243,7 @@ function demoBrief(company: string, win: string, claimIds: string[]) {
       questions: `[DEMO] 1. ${words(14, "question")}?\n2. ${words(14, "question")}?\n3. ${words(14, "question")}?`,
       who_i_am: win || "[DEMO] A similar launch.",
     },
+    headings: Object.fromEntries(["why_now", "what_you_do_well", "what_i_see", "hypotheses", "sample_asset", "questions", "who_i_am"].map((k) => [k, `[DEMO] The point of ${k.replaceAll("_", " ")} for ${company}`])),
     hypotheses: [1, 2, 3].map(() => ({
       hypothesis: `[DEMO] ${words(20, "hypothesis")}`, basis: `[DEMO] ${words(10, "basis")}`, innocent_alternative: `[DEMO] ${words(10, "alternative")}`,
       confidence: "likely" as const, test_30_day: `[DEMO] ${words(12, "test")}`,

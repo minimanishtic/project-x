@@ -13,8 +13,8 @@ A human-in-the-loop job search agent for mid-senior professionals. Low volume, h
 
 For each user, every billing cycle:
 1. A **function engine** (launch: product marketing / demand gen and partnerships / BD in US B2B SaaS, built from expert answers and cited research (D93, D96); product management and B2C BD/category engines stay draft and hidden; Sales, Project Management, HR later) shortlists 15 best-fit companies using hiring signals and practitioner-defined fit rules.
-2. The system researches each approved company, finds 3 problem statements where the user's experience fits, and writes a **one-page assignment** (proof of work).
-3. It matches open roles, tailors the CV per selected role (fact-locked), finds 2 to 4 stakeholders per company, and drafts personalised outreach plus 2 follow-ups.
+2. The system researches each approved company, finds 3 problem statements where the user's experience fits, and writes an **assignment** (proof of work) whose length is set per engine: PMM, an 800 to 1,000 word brief plus a note of 100 words or less; product and BD, one page (D113, D118).
+3. It matches open roles, tailors the CV per selected role (fact-locked), finds up to 2 stakeholders per company (D119), and drafts personalised outreach plus 2 follow-ups.
 4. The user approves at 5 gates. Nothing is sent without approval. 80 to 85% of the work is automated; approvals and preferences stay manual [founder input].
 
 **Wedge:** function-specific targeting engines built from senior practitioner playbooks [founder input].
@@ -48,7 +48,7 @@ For each user, every billing cycle:
 
 **Markets (D13, revised by D99):** US only for the segment test: candidates targeting US B2B SaaS jobs. India paths (IN market, Naukri listings, India send windows) stay in the code, hidden. Originally (D13): candidates targeting jobs in the US and India. UK and EU users are waitlisted until a GDPR legal review. Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
 
-**In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; one-page assignments; open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
+**In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; proof-of-work assignments (length per engine); open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
 
 **Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; any LinkedIn data source, including job listings (D15); UK and EU users; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
 
@@ -63,10 +63,10 @@ For each user, every billing cycle:
 | 0 | Onboarding | Parse CV (PDF/DOCX) into a structured profile (free, no subscription needed) | **Gate 1:** confirm profile, function, preferences (target markets, geography, seniority, company stage, industries in/out, remote, salary floor). Then **pay**: an active subscription is required before shortlisting starts (D18) |
 | 1 | Company selection | Engine shortlists 15 companies with fit score breakdown, top 3 signals, one-line "why you" | **Gate 2:** approve or reject each; rejection reasons update preferences |
 | 2 | Research | Cited brief; 3 problem statements mapped to the user's past wins | none |
-| 3 | Assignment | One-page proof of work on the chosen problem | **Gate 3:** pick problem, edit, approve |
+| 3 | Assignment | Proof of work on the chosen problem; length per engine (PMM brief 800 to 1,000 words plus a note; product and BD one page) | **Gate 3:** pick problem, edit, approve |
 | 4 | Roles | Match open roles at approved companies from public ATS feeds first, then careers page, then Apify fallback (D14) | none |
 | 5 | CV | Tailored CV per selected role | **Gate 4:** select roles, approve CV; user applies on the ATS manually |
-| 6 | Stakeholders | 2 to 3 contacts per company (hard cap 45 per cycle), verified emails only. If none is available after collision control, the company is marked `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20) | removable at Gate 5; accept or decline replacement |
+| 6 | Stakeholders | Up to 2 contacts per company at a time, never 3 or more (hard cap 30 per cycle; D119; PMM: the hiring manager plus the recruiter), verified emails only. If none is available after collision control, the company is marked `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20) | removable at Gate 5; accept or decline replacement |
 | 7 | Outreach | Email plus 2 follow-ups per contact, assignment attached | **Gate 5:** approve, edit or skip each email |
 | 8 | Send and track | Spaced sends from the user's Gmail; reply capture; follow-ups only after "no reply yet" confirmation; application status per role (applied, interviewing, offer, not_pursuing, rejected) (D29) | preference updates anytime; update application status |
 
@@ -273,7 +273,7 @@ export interface Agent<I, O> {
 | A5 | Fit Scorer | Score LLM-judged rubric criteria (code applies weights) | criterion scores + one-line reasons | none | Small |
 | A6 | Research Analyst | Cited brief | sections, every claim with source_url + observed_at | web search, Apify page fetch | Mid |
 | A7 | Problem Finder | 3 problem statements per playbook | statement, evidence, matching win id | none | Mid |
-| A8 | Assignment Writer | One-page proof of work from a template | body, citations | none | Top |
+| A8 | Assignment Writer | Proof of work from a template; layout and length per engine (D118) | body, citations | none | Top |
 | A9 | Role Matcher | Rank open roles at approved companies | ranked roles + reasons | none | Small |
 | A10 | CV Tailor | Tailor per role under fact-lock | cv_json, fact_map | none | Mid |
 | A11 | Stakeholder Mapper | Engine title map to Apollo queries; pick 2 to 4 contacts | contacts + reason | Apollo search | Small |
@@ -453,7 +453,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Canonical CV | JSON; each bullet has stable id, original text, extracted facts (employer, title, dates, metrics) |
 | Tailoring | A10 reorders, emphasises, rephrases; fact_map links each output bullet to source ids; code rejects new facts |
 | Rendering | react-pdf and docx from one layout definition; single column, standard headings, no tables or images [unverified ATS guidance] |
-| Assignment | One page: the problem (cited), why it matters, 3 prioritised moves, how the user has done this before, an opening question. PDF, attached to approved email |
+| Assignment | Layout per engine (D118). one_page (product, BD): the problem (cited), why it matters, 3 prioritised moves, how the user has done this before, an opening question. kb_brief (PMM): KB §Q8's 8 section types, each with a point-first heading written per company (D120), 800 to 1,000 words, plus a note of 100 words or less; template by level. PDF, attached to approved email |
 | Storage | Private bucket, 15-minute signed URLs, key `render:{doc_id}:{version}` |
 
 ---
@@ -480,8 +480,8 @@ await wait.completeToken(gate.tokenId, decision);
 | Candidate companies scored | about 40 |
 | Assignments | 15 |
 | Tailored CVs | 10 |
-| Enriched contacts | 45 (2 to 3 per company) |
-| Initial emails | 45 |
+| Enriched contacts | 30 (up to 2 per company; D119) |
+| Initial emails | 30 |
 | Follow-ups | 2 per contact, stop on reply |
 | Sends per mailbox per day | 10 |
 

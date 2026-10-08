@@ -26,7 +26,7 @@ describe("PMM stakeholders by stage and lane (D116)", () => {
   });
   it("leaves the product engine's map unchanged", () => {
     expect(stakeholdersFor(product.config, { stage: "series_a", lanes: ["product"] })).toEqual(
-      [...product.config.stakeholder_map].sort((a, b) => a.priority - b.priority).map((s) => ({ title: s.title, priority: s.priority })),
+      [...product.config.stakeholder_map].sort((a, b) => a.priority - b.priority).map((s) => ({ title: s.title, priority: s.priority, role: s.role })),
     );
   });
 });
@@ -98,6 +98,11 @@ describe("KB brief checks and build (D113)", () => {
       why_now: fill(50), what_you_do_well: `${fill(85)} [c2]`, what_i_see: `${fill(300)} [c1]`, sample_asset: fill(200), questions: fill(50),
       who_i_am: "I led messaging for 3 product launches and lifted trial-to-paid from 4.1% to 5.6%.",
     },
+    headings: {
+      why_now: "Your EMEA posting lands as NIS 2 deadlines bite", what_you_do_well: "A quarter of your customer stories are already EMEA",
+      what_i_see: "The proof exists but the NIS 2 page does not show it", hypotheses: "Two likely reasons the proof is missing",
+      sample_asset: "A rewritten proof block for the NIS 2 page", questions: "Three things only you can answer", who_i_am: "I have shipped launch messaging that moved conversion",
+    },
     hypotheses: [{ hypothesis: fill(60), basis: "Company page and customer stories | two types", innocent_alternative: fill(15), confidence: "likely", test_30_day: fill(20) }],
     note: fill(60),
     citation_claim_ids: ["c1", "c2"],
@@ -113,6 +118,11 @@ describe("KB brief checks and build (D113)", () => {
     expect(checkBrief(input, out({ sections: { ...out().sections, who_i_am: "I lifted conversion from 4.1% to 9%." } }), s).join(" ")).toMatch(/who_i_am adds numbers not in the win: 9%/);
     expect(checkBrief(input, out({ citation_claim_ids: ["c9"] }), s).join(" ")).toMatch(/not in the brief: c9/);
   });
+  it("requires a point-first heading per section, not a generic label (D120)", () => {
+    expect(checkBrief(input, out({ headings: { ...out().headings, what_i_see: "What I see" } }), s).join(" ")).toMatch(/what_i_see is a generic label/);
+    expect(checkBrief(input, out({ headings: { ...out().headings, questions: " " } }), s).join(" ")).toMatch(/heading for questions is empty/);
+    expect(checkBrief(input, out({ headings: { ...out().headings, why_now: fill(20) } }), s).join(" ")).toMatch(/why_now is 20 words/);
+  });
   it("builds a kb_brief body: every section filled, hypotheses as a table, note and limits kept", () => {
     const body = buildBrief(input, out(), s);
     expect(body.layout).toBe("kb_brief");
@@ -122,6 +132,9 @@ describe("KB brief checks and build (D113)", () => {
     expect(body.markdown).not.toContain("{{");
     expect(body.markdown).not.toContain("DRAFT");
     expect(body.markdown).toContain("| Hypothesis | Basis | Innocent alternative | Confidence | 30-day test |");
+    expect(body.markdown).toContain("## The proof exists but the NIS 2 page does not show it\n");
+    expect(body.markdown).not.toContain("## What I see");
+    expect(body.headings?.sample_asset).toBe("A rewritten proof block for the NIS 2 page");
     expect(body.slots.hypotheses).toContain("Company page and customer stories / two types");
     expect(body.markdown).toContain("https://acme.test/nis2");
     expect(body.word_count).toBeGreaterThanOrEqual(800);

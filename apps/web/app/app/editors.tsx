@@ -4,9 +4,10 @@ import { useState } from "react";
 import { ErrorText, usePost } from "@/components/client";
 import { ASSIGNMENT_LAYOUTS, countWords, sectionWords, type AssignmentLayout, type AssignmentLimits } from "@app/schemas";
 
-export function AssignmentEditor({ id, layout = "one_page", slots, note, limits }: { id: string; layout?: AssignmentLayout; slots: Record<string, string>; note?: string; limits?: AssignmentLimits }) {
+export function AssignmentEditor({ id, layout = "one_page", slots, note, headings, limits }: { id: string; layout?: AssignmentLayout; slots: Record<string, string>; note?: string; headings?: Record<string, string>; limits?: AssignmentLimits }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(slots);
+  const [heads, setHeads] = useState(headings ?? {});
   const [n, setN] = useState(note ?? "");
   const { post, busy, error } = usePost();
   const sections = ASSIGNMENT_LAYOUTS[layout].sections;
@@ -20,6 +21,9 @@ export function AssignmentEditor({ id, layout = "one_page", slots, note, limits 
       {sections.map((s) => (
         <label key={s.key} className="block text-sm">
           <span className="font-medium">{s.label}</span>
+          {heads[s.key] !== undefined && (
+            <input value={heads[s.key]} onChange={(e) => setHeads({ ...heads, [s.key]: e.target.value })} aria-label={`${s.label} heading`} placeholder="Heading: state the point" className="mt-1 w-full rounded border border-neutral-300 p-1.5 font-medium" />
+          )}
           <textarea value={draft[s.key] ?? ""} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} rows={s.rows} className="mt-1 w-full rounded border border-neutral-300 p-2" />
         </label>
       ))}
@@ -35,7 +39,7 @@ export function AssignmentEditor({ id, layout = "one_page", slots, note, limits 
       )}
       <ErrorText error={error} />
       <div className="flex gap-2">
-        <button disabled={busy || tooLong} onClick={() => void post(`/api/assignments/${id}/edit`, layout === "kb_brief" ? { slots: draft, note: n } : { slots: draft }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+        <button disabled={busy || tooLong} onClick={() => void post(`/api/assignments/${id}/edit`, layout === "kb_brief" ? { slots: draft, note: n, headings: heads } : { slots: draft }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">
           {busy ? "Saving..." : "Save new version"}
         </button>
         <button onClick={() => setOpen(false)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>

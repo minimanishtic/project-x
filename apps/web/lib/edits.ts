@@ -29,7 +29,7 @@ export async function editMessage(db: Db, userId: string, messageId: string, inp
 export type Slots = Record<string, string>;
 
 /** New assignment version from edited sections (and, for a brief, its note); the worker re-renders the PDF. Returns the new version id. */
-export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string): Promise<Result> {
+export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string, headings?: Slots): Promise<Result> {
   const { data: a } = await db
     .from("assignments")
     .select("id, user_company_id, version, template_id, body_json, status, released_to_user, prompt_version, engine_version_id, user_companies!inner(campaigns!inner(user_id))")
@@ -53,9 +53,21 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     return { status: 400, body: { error: `Keep the note to ${lim.note_max_words} words or fewer.` } };
   }
 
+  // D120: briefs carry a visible heading per section; each must stay non-empty.
+  let nextHeadings: Slots | undefined;
+  if (body.headings) {
+    nextHeadings = { ...body.headings };
+    for (const [k, v] of Object.entries(headings ?? {})) if (k in nextHeadings) nextHeadings[k] = v.trim();
+    if (Object.values(nextHeadings).some((h) => !h)) return { status: 400, body: { error: "Every section needs a heading." } };
+  }
+
   let markdown = body.markdown;
   for (const k of keys) if (body.slots[k]) markdown = markdown.replace(body.slots[k], clean[k]!);
-  const next = { ...body, slots: clean, markdown, word_count: words, ...(nextNote !== undefined ? { note: nextNote } : {}) };
+  for (const [k, h] of Object.entries(nextHeadings ?? {})) {
+    const old = body.headings?.[k];
+    if (old && old !== h) markdown = markdown.replace(`## ${old}\n`, `## ${h}\n`);
+  }
+  const next = { ...body, slots: clean, markdown, word_count: words, ...(nextNote !== undefined ? { note: nextNote } : {}), ...(nextHeadings ? { headings: nextHeadings } : {}) };
   await db.from("assignments").update({ status: "superseded" }).eq("id", assignmentId);
   const { data: created, error } = await db
     .from("assignments")
@@ -69,8 +81,8 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     await db.from("assignments").update({ status: a.status }).eq("id", assignmentId);
     return { status: 409, body: { error: "Could not save. Try again." } };
   }
-  const text = (s: Slots, n?: string) => [...keys.map((k) => s[k] ?? ""), ...(n !== undefined ? [n] : [])].join("\n");
-  await recordEdit(db, userId, "assignment", created.id, text(body.slots, body.note), text(clean, nextNote));
+  const text = (s: Slots, n?: string, h?: Slots) => [...keys.map((k) => (h?.[k] ? `${h[k]}\n` : "") + (s[k] ?? "")), ...(n !== undefined ? [n] : [])].join("\n");
+  await recordEdit(db, userId, "assignment", created.id, text(body.slots, body.note, body.headings), text(clean, nextNote, nextHeadings));
   return { status: 200, body: { ok: true, id: created.id } };
 }
 

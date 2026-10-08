@@ -86,6 +86,8 @@ export const StakeholderTitle = z.object({
   stages: z.array(CompanyStage).default([]),
   /** Target lanes this entry applies to (D116). Empty: every lane. */
   lanes: z.array(z.string()).default([]),
+  /** lead: a hiring-manager path; recruiter: the recruiter for the role (D119). */
+  role: z.enum(["lead", "recruiter"]).default("lead"),
   ...Provenance,
 });
 
@@ -147,6 +149,8 @@ export const EngineConfig = z
     assignment_templates: z.array(AssignmentTemplateRef).min(1),
     assignment: AssignmentSettings.optional(),
     stakeholder_map: z.array(StakeholderTitle).min(1),
+    /** any: the top-ranked contacts up to the per-company cap. one_lead_plus_recruiter (D119): at most one lead and one recruiter. */
+    contact_mix: z.enum(["any", "one_lead_plus_recruiter"]).default("any"),
     outreach_angles: z.array(OutreachAngle).min(1),
     outreach_timing: z.object({
       follow_up_1_business_days: z.number().int().positive(),

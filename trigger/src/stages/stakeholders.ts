@@ -52,25 +52,40 @@ export async function mapStakeholders(
     else blocked.push({ apollo_id: r.apollo_id, reason: pre.blocked[0]?.reason ?? "blocked" });
   }
 
+  // D119: with one_lead_plus_recruiter, pick at most one lead (hiring-manager path) and then at most one recruiter,
+  // enriching only as many people as each slot needs; otherwise the top-ranked people up to the cap.
+  const roleOf = new Map(targets.map((s) => [s.title, s.role]));
+  const groups = engine.contact_mix === "one_lead_plus_recruiter"
+    ? [
+        { list: eligible.filter((r) => roleOf.get(r.map_title) !== "recruiter"), max: 1 },
+        { list: eligible.filter((r) => roleOf.get(r.map_title) === "recruiter"), max: 1 },
+      ]
+    : [{ list: eligible, max }];
+
   const picked: StakeholderResult["contacts"] = [];
-  for (let i = 0; i < eligible.length && picked.length < max; i += max) {
-    const batch = eligible.slice(i, i + max);
-    const enriched = await deps.apollo.enrich(batch.map((b) => b.apollo_id), actx.call);
-    const byId = new Map(enriched.map((e) => [e.apollo_id, e]));
-    const candidates: ContactCandidate[] = batch.map((b) => {
-      const e = byId.get(b.apollo_id);
-      return { id: b.apollo_id, title: b.map_title, priority: priority.get(b.map_title) ?? 99, email: e?.email ?? null, emailVerified: e?.email_status === "verified" };
-    });
-    const sup = new Set<string>();
-    for (const c of candidates) if (c.email && (await deps.suppressed(c.email.toLowerCase()))) sup.add(c.email.toLowerCase());
-    const res = pickContacts(candidates, (id) => touchCache.get(id)!, (email) => sup.has(email), {
-      min: CYCLE_CAPS.contactsPerCompanyMin, max: max - picked.length, now: input.now, functionHeadPriorityMax: 2,
-    });
-    for (const b of res.blocked) blocked.push({ apollo_id: b.candidate.id, reason: b.reason });
-    for (const p of res.picked) {
-      const e = byId.get(p.id)!;
-      const r = batch.find((x) => x.apollo_id === p.id)!;
-      picked.push({ ...e, map_title: r.map_title, priority: p.priority, reason: r.reason });
+  for (const g of groups) {
+    const groupMax = Math.min(g.max, max - picked.length);
+    let got = 0;
+    for (let i = 0; i < g.list.length && got < groupMax; i += groupMax) {
+      const batch = g.list.slice(i, i + groupMax);
+      const enriched = await deps.apollo.enrich(batch.map((b) => b.apollo_id), actx.call);
+      const byId = new Map(enriched.map((e) => [e.apollo_id, e]));
+      const candidates: ContactCandidate[] = batch.map((b) => {
+        const e = byId.get(b.apollo_id);
+        return { id: b.apollo_id, title: b.map_title, priority: priority.get(b.map_title) ?? 99, email: e?.email ?? null, emailVerified: e?.email_status === "verified" };
+      });
+      const sup = new Set<string>();
+      for (const c of candidates) if (c.email && (await deps.suppressed(c.email.toLowerCase()))) sup.add(c.email.toLowerCase());
+      const res = pickContacts(candidates, (id) => touchCache.get(id)!, (email) => sup.has(email), {
+        min: CYCLE_CAPS.contactsPerCompanyMin, max: groupMax - got, now: input.now, functionHeadPriorityMax: 2,
+      });
+      for (const b of res.blocked) blocked.push({ apollo_id: b.candidate.id, reason: b.reason });
+      for (const p of res.picked) {
+        const e = byId.get(p.id)!;
+        const r = batch.find((x) => x.apollo_id === p.id)!;
+        picked.push({ ...e, map_title: r.map_title, priority: p.priority, reason: r.reason });
+        got++;
+      }
     }
   }
   return { contacts: picked, blocked, noContactAvailable: picked.length === 0, runs };
