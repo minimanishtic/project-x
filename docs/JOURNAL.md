@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-08 · PMM 0.2.0: PR gap-fill, KB brief layout, stakeholders by stage
+- Did: added PR (Q34 closed, D112 citation checked in PR); PMM engine 0.2.0: kb_brief layout (800-1,000 words, note, template by level; D118), stakeholders by stage and lane (D116), exclusion guards (D117), H5/H6/H7/H12, first-message target, 4 critic criteria. pnpm verify: 216 unit, 148 integration passed; demo evals pmm 270/270, product 230/230, bd 230/230.
+- Changed: packages/schemas (assignment layouts, engine assignment/stages/guards), agents (A8 brief writer, A11 targets, A13 a13-v3, demo), core prefilter, trigger workflow and stakeholders, docs PDF, web editor and edits, evals; engines/pmm/*; DECISIONS D116 to D118; QUESTIONS Q35 closed, Q36 to Q38 opened.
+- Learned: KB §Q6 already covers H1-H4 and H8-H10; H11 and H13 conflict with KB; 10 PR vs KB conflicts listed in engines/pmm/GAPS.md. KB §Q8 section 2 'What you do well' is the company's strength (KB example line 1170), not the candidate's; the old templates had it backwards.
+- Next: Manish answers Q36 to Q38; expert answers; PMM engine approval before any live run.
+- Spend: none (demo evals only)
+
 ## 2026-10-08 · Handoff 2026-10-08: PMM source conflicts decided
 - Did: applied the claude.ai handoff of 2026-10-08: D107 to D115 logged, Q27 to Q33 closed; engines/pmm 0.1.1 (role-family exclusions, growth not main, pricing only as questions, Director 30-60-90 for interviews only, two follow-ups); vcommit.sh stages tracked files plus named files and stops on untracked ones.
 - Changed: docs/DECISIONS.md, docs/QUESTIONS.md (Q34, Q35 opened), engines/pmm/{engine.yaml,GAPS.md,INTERVIEW.md,CHANGELOG.md,templates}, scripts/vcommit.sh.
