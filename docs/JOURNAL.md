@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-08 · PMM engine research-only draft; repo moved to ~/Project X
+- Did: copied the niche report, PMM research and its PDF into docs/research/; drafted engines/pmm 0.1.0 (BUILD_PLAN S.1) with every rule cited; demo evals for pmm, product and bd 190/190; moved the repo to ~/Project X.
+- Changed: engines/pmm/*, scripts/gen-pmm-evals.ts, packages/schemas (pmm function, engine assignment_critic_rules), A13; DECISIONS D103 to D106; QUESTIONS Q27 to Q33 opened; CLAUDE.md and START_HERE.md reference paths.
+- Learned: the PDF is an export of the Markdown research; KB promises a "Part 2" (HR/recruiter view) that no file contains; the "interview" file Manish added was a duplicate of the research, not expert answers (deleted); vcommit.sh stages everything (git add -A), which committed that duplicate once.
+- Next: expert answers into docs/research/interviews/<date>-<role>.md; Manish decides Q31/Q32 before any live PMM run.
+- Spend: none
+
 ## 2026-10-07 · Handoff 2026-10-07: billing, US only, one working loop
 - Did: applied the claude.ai handoff of 2026-10-07; added the docs-only verify rule first and committed the pending STATE, Q25/Q26 and journal edits under it; checked Q15 on the deprecations page.
 - Changed: CLAUDE.md (one working loop, docs-only verify rule), SPEC.md, BUILD_PLAN.md (Segment test S.1 to S.6), DECISIONS.md (D98 to D102; D13 and D52 annotated), QUESTIONS.md (Q23, Q25, Q26 closed; Q15 updated).

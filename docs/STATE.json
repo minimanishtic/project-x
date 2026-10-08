@@ -1,36 +1,37 @@
 {
-  "updated_at": "2026-10-07T12:14:35Z",
-  "updated_by_session": "2026-10-07 project memory setup and handoffs (Claude Code session 3d4e12e2)",
-  "branch": "docs/project-memory",
-  "last_commit": "25fbde6",
-  "phase": "Build phases A to 5 done on fixtures (tags phase-A-done to phase-5-done, branch build/v1). Segment test (PMM vs partnerships, US B2B SaaS; D93, D99) not started: BUILD_PLAN 'Segment test' S.1 to S.6, each needs Manish's go. Live Test 1 ran 2026-10-05 on the old product engine.",
+  "updated_at": "2026-10-08T07:18:08Z",
+  "updated_by_session": "2026-10-08 PMM engine draft and repo move (Claude Code session 3d4e12e2)",
+  "branch": "build/v1",
+  "last_commit": "02ef89e",
+  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.1.0 drafted research-only in engines/pmm (2026-10-08), awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.2 to S.6 not started. Repo now at ~/Project X (D106).",
   "engines": {
-    "pmm_b2b_saas": "not started: no engine package; expert questionnaire answers pending (D96)",
+    "pmm_b2b_saas": "draft 0.1.0, research-only: engines/pmm (D103 to D105); 72 cited items; demo evals 190/190; expert answers pending; source conflicts Q27 to Q33 open",
     "partnerships_b2b_saas": "not started: follows PMM with the same method (D96)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0 status draft (D93); my-preferences-bd.json is stale (D97)",
-    "product_pm": "draft: engines/product v0.1.0 status draft; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
+    "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
   },
   "next_actions": [
-    "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text) found in the 2026-10-05 parse: code only, no spend",
-    "Build the PMM (US B2B SaaS) engine from the expert answers once they are in docs/research/interviews/ (BUILD_PLAN S.1, D96)",
-    "Replace Stripe with Razorpay when the billing prompt arrives (BUILD_PLAN S.3, D98)"
+    "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md (S.1; engines/pmm/INTERVIEW.md maps questions to gaps)",
+    "Get Manish's decisions on Q31 and Q32 (follow-ups; brief length and template-by-level vs our 450-word, rotating templates) before any live PMM run",
+    "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text): code only, no spend"
   ],
   "blockers": [
     "PMM expert questionnaire answers pending (D96)",
-    "No practitioner test CV for the PMM and partnerships engines (Q21)",
-    "docs/research/launch-niche-report.md and docs/research/pmm-playbook-research.md are not in the repo yet"
+    "No consented practitioner test CV for the PMM and partnerships engines (Q21)",
+    "Source conflicts for PMM engine content need Manish or the experts (Q27 to Q33)"
   ],
   "waiting_on_manish": [
-    "Q21 test CV (consented practitioner CV for PMM and partnerships)",
+    "Expert questionnaire answers (to docs/research/interviews/<date>-<role>.md)",
+    "Q21 test CV",
     "Q22 confirm the segment decision rule",
     "Q24 spec the planned features",
-    "Q15 small model after Haiku 4.5 (Active; not sooner than 2026-10-15; no deprecation notice yet)",
+    "Q27 to Q33 PMM source conflicts (role scope, growth, assignment delivery, director plan, follow-ups, brief length vs code, outcome evidence)",
+    "Approval of the PMM engine before any live run",
+    "Q15 small model after Haiku 4.5 (Active; not sooner than 2026-10-15; no deprecation notice as of 2026-10-07)",
     "Q16 lane words",
     "Q17 pycache in the Gods-i clone",
-    "The two research files for docs/research/",
-    "PMM expert questionnaire answers",
     "The Razorpay billing prompt (D98)",
-    "Go for BUILD_PLAN segment-test tasks S.1 to S.6"
+    "Go for BUILD_PLAN segment-test tasks S.2 to S.6"
   ],
   "spend_usd": {
     "llm_total": 5.2147,
@@ -46,8 +47,8 @@
     "Billed amounts in the Anthropic and Apify consoles were not checked; llm_total = Test 1 ($5.1945, evals/reports/live-2026-10-05-10-54/90-cost-per-step.csv) + CV parse ($0.0202) + one 14-token key check, computed from token usage at list prices",
     "vendors_total counts live vendor calls in the run outputs: Test 1 made no Apify calls and Apollo was never called live; Apify's own billing was not checked",
     "LLM spend in the claude.ai strategy sessions is not tracked in the repo",
-    "The local usage_ledger table holds test rows (158 non-fixture anthropic rows, $765.62; 52 apollo rows, $3.12) written by integration and load tests; it is not real spend",
-    "Contents of the two research files BRIEF and D93 cite: not in the repo",
-    "Local Supabase was stopped at the end of this session (supabase stop) at Manish's request; start it with pnpm exec supabase start"
+    "The local usage_ledger table holds test rows written by integration and load tests; it is not real spend",
+    "PMM engine quality is unmeasured: evals ran on the offline demo model only",
+    "The PDF export of the PMM research was compared to the Markdown per question (numbers and wording), not word for word"
   ]
 }
