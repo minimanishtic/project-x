@@ -1,31 +1,34 @@
 {
-  "updated_at": "2026-10-08T07:18:08Z",
-  "updated_by_session": "2026-10-08 PMM engine draft and repo move (Claude Code session 3d4e12e2)",
+  "updated_at": "2026-10-08T08:20:40Z",
+  "updated_by_session": "2026-10-08 handoff: PMM source conflicts decided (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "02ef89e",
-  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.1.0 drafted research-only in engines/pmm (2026-10-08), awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.2 to S.6 not started. Repo now at ~/Project X (D106).",
+  "last_commit": "943da9d",
+  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.1.1 research-only in engines/pmm; Q27 to Q33 decided (D107 to D114); PR gap-fill waits for the PR file (Q34); brief-length code change waits for the design decision (Q35). S.2 to S.6 not started.",
   "engines": {
-    "pmm_b2b_saas": "draft 0.1.0, research-only: engines/pmm (D103 to D105); 72 cited items; demo evals 190/190; expert answers pending; source conflicts Q27 to Q33 open",
+    "pmm_b2b_saas": "draft 0.1.1, research-only: engines/pmm (D103 to D105, D107 to D114); demo evals 190/190; expert answers pending; PR gap-fill pending (Q34); D113 code change pending (Q35)",
     "partnerships_b2b_saas": "not started: follows PMM with the same method (D96)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0 status draft (D93); my-preferences-bd.json is stale (D97)",
     "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
   },
   "next_actions": [
-    "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md (S.1; engines/pmm/INTERVIEW.md maps questions to gaps)",
-    "Get Manish's decisions on Q31 and Q32 (follow-ups; brief length and template-by-level vs our 450-word, rotating templates) before any live PMM run",
+    "Add PR (docs/research/pmm-practitioner-research.md) once Manish provides it, then fill KB's gaps from it: stakeholders by stage, H1 to H13, first-message length, critic criteria (Q34)",
+    "Implement D113 (brief 800-1,000 words plus note, template by level) after Manish picks the design in Q35",
+    "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md",
     "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text): code only, no spend"
   ],
   "blockers": [
     "PMM expert questionnaire answers pending (D96)",
     "No consented practitioner test CV for the PMM and partnerships engines (Q21)",
-    "Source conflicts for PMM engine content need Manish or the experts (Q27 to Q33)"
+    "PR file missing (Q34)",
+    "Q35 design for D113"
   ],
   "waiting_on_manish": [
+    "Q34 the practitioner research file (PR)",
+    "Q35 design for the brief-length code change (D113)",
     "Expert questionnaire answers (to docs/research/interviews/<date>-<role>.md)",
     "Q21 test CV",
     "Q22 confirm the segment decision rule",
     "Q24 spec the planned features",
-    "Q27 to Q33 PMM source conflicts (role scope, growth, assignment delivery, director plan, follow-ups, brief length vs code, outcome evidence)",
     "Approval of the PMM engine before any live run",
     "Q15 small model after Haiku 4.5 (Active; not sooner than 2026-10-15; no deprecation notice as of 2026-10-07)",
     "Q16 lane words",

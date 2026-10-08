@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-08 · Handoff 2026-10-08: PMM source conflicts decided
+- Did: applied the claude.ai handoff of 2026-10-08: D107 to D115 logged, Q27 to Q33 closed; engines/pmm 0.1.1 (role-family exclusions, growth not main, pricing only as questions, Director 30-60-90 for interviews only, two follow-ups); vcommit.sh stages tracked files plus named files and stops on untracked ones.
+- Changed: docs/DECISIONS.md, docs/QUESTIONS.md (Q34, Q35 opened), engines/pmm/{engine.yaml,GAPS.md,INTERVIEW.md,CHANGELOG.md,templates}, scripts/vcommit.sh.
+- Learned: docs/research/pmm-practitioner-research.md (PR) is not in the repo or on disk (only KB copies in ~/Documents), so the PR gap-fill and README entry wait (Q34); D113 changes the shared assignment model (450 cap hardcoded in A8, web editor, PDF, evals), so the design waits for Manish (Q35).
+- Next: Manish provides PR and answers Q35; then the PR gap-fill and the D113 code change, fixture mode only.
+- Spend: none (demo evals only)
+
 ## 2026-10-08 · PMM engine research-only draft; repo moved to ~/Project X
 - Did: copied the niche report, PMM research and its PDF into docs/research/; drafted engines/pmm 0.1.0 (BUILD_PLAN S.1) with every rule cited; demo evals for pmm, product and bd 190/190; moved the repo to ~/Project X.
 - Changed: engines/pmm/*, scripts/gen-pmm-evals.ts, packages/schemas (pmm function, engine assignment_critic_rules), A13; DECISIONS D103 to D106; QUESTIONS Q27 to Q33 opened; CLAUDE.md and START_HERE.md reference paths.
