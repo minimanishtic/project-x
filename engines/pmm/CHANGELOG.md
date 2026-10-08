@@ -1,5 +1,11 @@
 # PMM engine changelog
 
+## 0.2.0 (2026-10-08) DRAFT, research-only
+- Assignment: kb_brief layout (KB §Q8 sections 0-7), 800-1,000 words plus a note of 100 words or less, template by level and lane, optional user-recorded Loom (D113, D118). Templates rewritten for the 8 sections.
+- Stakeholder map by company stage and lane from PR §6 (D116); KB keeps the recruiter at every stage.
+- Prefilter guards: titles with "product marketing", "demand gen" or "demand generation" are never excluded by default (D117).
+- From PR where KB is silent: heuristics H5, H6, H7, H12; a 25-50 word first-message target under the 100-word cap; 4 assignment critic criteria (ICP clarity, positioning against real alternatives, test and metric per recommendation, clear over clever). Conflicts listed in GAPS.md.
+
 ## 0.1.1 (2026-10-08) DRAFT, research-only
 - Applied Manish's decisions from the claude.ai handoff of 2026-10-08 (D107 to D114): role-family exclusions for content and execution marketing (titles inferred), growth not a main target, pricing only as questions, Director 30-60-90 for interviews only, two follow-ups. KB stays primary (D107).
 - Not yet done: the brief-length and template-by-level code change (D113, design needs approval, Q35) and the PR gap-fill (file missing, Q34).

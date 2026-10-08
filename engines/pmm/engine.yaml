@@ -1,16 +1,17 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.1.1.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.2.0.
 # STATUS: draft, research-only, awaiting expert review (D96). No expert questionnaire answers exist yet.
 # Every rule cites its source file and section:
 #   KB = docs/research/pmm-playbook-research.md ("PMM Job Hunt Agent — Research Knowledge Base", 2026-10-06;
 #        the PDF docs/research/pmm-knowledge-base-part-1.pdf is an export of the same text)
 #   NR = docs/research/launch-niche-report.md (2026-10-05)
+#   PR = docs/research/pmm-practitioner-research.md (claude.ai research run, 2026-10-06). Used only where KB is silent (D107).
 # Grades in brackets are the KB's own evidence grades (A primary, B secondary, C inferred).
 # PLACEHOLDER marks a value the schema requires but no source gives. Those are gaps, listed in engines/pmm/GAPS.md,
 # and must be replaced by expert input. KB is the primary playbook; other sources only fill KB's gaps, and KB wins
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.1.1
+version: 0.2.0
 status: draft
 
 selection_rubric:
@@ -143,6 +144,8 @@ prefilter:
   # D108: content and execution marketing are not target families. Titles below are an inference from NR's
   # 'content and execution marketers' (no source lists titles); matched as substrings of the job TITLE only.
   default_excluded_role_families: ["content marketing", "content marketer", "content writer", "content strategist", "copywriter", "social media", "marketing coordinator", "event marketing", "events marketing"]
+  # D117 (Manish): never exclude a title that also contains one of these.
+  role_family_exclusion_guards: ["product marketing", "demand gen", "demand generation"]
   jd_head_chars: 2000
   source: "Structural values copied from engines/product (Gods-i prefilter), not PMM research; role-family exclusions per D108 (titles inferred from NR §One launch niche 'Two scoping choices'); no default industry exclusions (gap)"
 
@@ -217,6 +220,16 @@ problem_playbook:
       source: "KB §Q6 Agent rules 5 [B]"
     - text: "Raise pricing only as questions, never as findings. List packaging (what is published) may be observed; pricing levels may not be judged."
       source: "D110; KB §Q6/§Q7 [A/B]"
+    # PR §3 heuristics that KB §Q6 does not list (H1-H4 and H8-H10 are covered by KB §Q6's table; H11 and H13 conflict with KB, see GAPS.md).
+    # Each is a symptom to check, never a cause (KB §Q6 Agent rules 1).
+    - text: "H5 symptom: the site coins a category name buyers don't use, and never uses the noun buyers search for. Check the hero and nav against review-site category names."
+      source: "PR §3 H5 (Studio Maydit citing Dunford; secondary, unverified until the primary Dunford source is found) [weak]"
+    - text: "H6 symptom: the site positions against named competitors only and never against the status quo (doing nothing, spreadsheets, an in-house tool)."
+      source: "PR §3 H6 (April Dunford, quickstart guide); consistent with KB §Q6 misreadings (no decision is 40-60% of losses)"
+    - text: "H7 symptom: happy customers describe the product differently from the site. Use 3- and 4-star review text as one source type; one review never supports a claim (KB §Q7)."
+      source: "PR §3 H7 (Dunford via Buteau; secondary); KB §Q5 review bias and §Q7 evidence bar apply"
+    - text: "H12 symptom: dated ads in the LinkedIn Ad Library speak to a different persona than the homepage. Record the capture date; ad libraries are low-confidence sources (KB §Q5)."
+      source: "PR §3 H12 [PR marks it inference]; PR §2 (LinkedIn Ad Library retention); KB §Q5 (ad libraries rated low)"
     - text: "Never claim intent or causation, internal metrics, whether something works, real loss/churn/buying reasons, prices actually paid, people/org/budget, unstated roadmap, or customer mix."
       source: "KB §Q7 Part 1 What can never be judged from outside [A]"
     - text: "Collapse copies and rewrites of one original (press release, rewrites, reposts, syndicated reviews) into one source before counting."
@@ -224,42 +237,62 @@ problem_playbook:
     - text: "One review, one Reddit thread or one LinkedIn post can start a hypothesis but never support a claim."
       source: "KB §Q7 What doesn't count as evidence [A]"
 
+assignment:
+  layout: kb_brief
+  min_words: 800
+  max_words: 1000
+  note_max_words: 100
+  selection: by_level
+  loom: optional_user_recorded
+  source: "D113 (Manish, Q32 and Q35); KB §Q8 Sections and length (about 800-1,000 words), How to deliver it (note of 100 words or less), Format options (Loom of 2 minutes or less); §Q10 (template by level)"
+
 assignment_templates:
   - id: pmm_brief
     file: templates/assignment_pmm_brief.md
     description: "PMM (mid-level IC titled Product Marketing Manager): observed gap, hypothesis, one shippable messaging or launch asset."
+    levels: [ic, manager]
+    lanes: [product_marketing]
     source: "KB §Q8 Sections and length; §Q10 How the brief changes (PMM) [B]"
   - id: senior_pmm_brief
     file: templates/assignment_senior_pmm_brief.md
     description: "Senior PMM: an asset the candidate clearly owns, plus the trade-off they'd make and how they'd measure it."
+    levels: [senior_ic, senior_manager]
+    lanes: [product_marketing]
     source: "KB §Q10 How the brief changes (Senior PMM); Agent rules 2 [B]"
   - id: director_priorities
     file: templates/assignment_director_priorities.md
-    description: "Director / Head of PMM: three ranked priorities, a how-I'd-learn diagnostic plan, one commitment held. No full 30-60-90 plan."
-    source: "KB §Q10 How the brief changes (Director / Head); Agent rules 3 [B]"
+    description: "Director / Head of PMM: three ranked priorities, a how-I'd-learn diagnostic plan, one commitment held. No 30-60-90 plan (D111)."
+    levels: [director, head, vp, c_level]
+    lanes: [product_marketing]
+    source: "KB §Q10 How the brief changes (Director / Head); Agent rules 3 [B]; D111"
   - id: demand_gen_brief
     file: templates/assignment_demand_gen_brief.md
-    description: "Demand gen / growth: observed funnel and channel walk-through, 3-5 experiment bets with metrics, numbers owned. Head variant adds an efficiency and attribution diagnosis."
+    description: "Demand gen / growth, any level: observed funnel and channel walk-through, experiment bets with metrics, numbers owned. Head variant adds an efficiency and attribution diagnosis."
+    lanes: [demand_generation]
     source: "KB §Q10 How the brief changes (Growth / DG); Agent rules 4, 5 [B]"
 
 stakeholder_map:
-  # Flat list: the schema has no company-stage dimension, and no source maps titles to stage (gap). Contact priority
-  # in the KB is by relationship (strong ties, weak ties, hiring manager, recruiter, founder at startups), not by title.
-  - title: "Head of Product Marketing"
-    priority: 1
-    source: "KB §Q12 Who to contact (3: the hiring manager, after applying); §Q3 Level by level (Director/Head owns PMM) [B/C]. Title as hiring manager is an inference"
-  - title: "VP Marketing"
-    priority: 2
-    source: "KB §Q4 Agent rules 5 (route through the new marketing leader); Signal ranking 2 [C+]"
-  - title: "CMO"
-    priority: 3
-    source: "KB §Q4 Agent rules 5; Signal ranking 2 [C+]"
-  - title: "Recruiter"
-    priority: 4
-    source: "KB §Q12 Who to contact (4: the recruiter, for logistics and a fast screen) [C]"
-  - title: "Founder"
-    priority: 5
-    source: "KB §Q12 Who to contact (5: founder or CEO, at small startups only) [C]"
+  # D116: entries by company stage and lane. Stage-specific titles come from PR §6 (KB gives no titles by stage, G1).
+  # KB §Q12 still sets the order of approach (referral first, apply, then the hiring manager; recruiter for logistics;
+  # founder at small startups only) and wins conflicts (D107): the recruiter stays at every stage.
+  # Stages: early = seed, series_a; mid = series_b, series_c; late = growth, public. Lanes: product_marketing, demand_generation.
+  - { title: "Founder", priority: 1, stages: [seed, series_a], source: "PR §6 Seed / Series A (founder often the hiring manager for a first marketer); KB §Q12 Who to contact 5 (founder at small startups)" }
+  - { title: "CEO", priority: 2, stages: [seed, series_a], source: "PR §6 Seed / Series A (Founder / CEO)" }
+  - { title: "Head of Sales", priority: 3, stages: [seed, series_a], lanes: [product_marketing], source: "PR §6 Seed / Series A, Then (Head of Sales or first AE)" }
+  - { title: "Head of Marketing", priority: 3, stages: [seed, series_a], lanes: [demand_generation], source: "PR §6 Seed / Series A, demand gen (first marketing lead)" }
+  - { title: "Head of Product Marketing", priority: 1, stages: [series_b, series_c], lanes: [product_marketing], source: "PR §6 Series B-C (Head / Director of PMM); KB §Q12 Who to contact 3 (the hiring manager, after applying)" }
+  - { title: "Director of Product Marketing", priority: 2, stages: [series_b, series_c], lanes: [product_marketing], source: "PR §6 Series B-C" }
+  - { title: "VP Marketing", priority: 3, stages: [series_b, series_c], source: "PR §6 Series B-C (VP Marketing if no PMM leader; skip-level); KB §Q4 Agent rules 5 (route through a new marketing leader)" }
+  - { title: "CMO", priority: 4, stages: [series_b, series_c, growth, public], source: "PR §6 Series B-C skip-level; KB §Q4 Agent rules 5" }
+  - { title: "Director of Product Management", priority: 5, stages: [series_b, series_c], lanes: [product_marketing], source: "PR §6 Series B-C, Then (PM lead for the product area)" }
+  - { title: "Head of Demand Generation", priority: 1, stages: [series_b, series_c], lanes: [demand_generation], source: "PR §6 Series B-C, demand gen first contact" }
+  - { title: "Head of Growth", priority: 2, stages: [series_b, series_c], lanes: [demand_generation], source: "PR §6 Series B-C, demand gen (Head of Demand Gen / Growth)" }
+  - { title: "Director of Product Marketing", priority: 1, stages: [growth, public], lanes: [product_marketing], source: "PR §6 Late stage / public (Director / Sr Director PMM for the product line)" }
+  - { title: "Senior Director of Product Marketing", priority: 2, stages: [growth, public], lanes: [product_marketing], source: "PR §6 Late stage / public" }
+  - { title: "Director of Demand Generation", priority: 1, stages: [growth, public], lanes: [demand_generation], source: "PR §6 Late stage / public, demand gen" }
+  - { title: "Director of Integrated Marketing", priority: 2, stages: [growth, public], lanes: [demand_generation], source: "PR §6 Late stage / public, demand gen" }
+  - { title: "VP Marketing", priority: 3, stages: [growth, public], source: "KB §Q4 Agent rules 5 (route through a new marketing leader) [C+]" }
+  - { title: "Recruiter", priority: 6, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)" }
 
 outreach_angles:
   - id: apply_then_message
@@ -286,6 +319,8 @@ critic_rules:
   rules:
     - text: "Under 100 words by email (under 400 characters on LinkedIn). Name the role or job ID, one proof point with a number, and one specific question or concrete near-term ask."
       source: "KB §Q12 Agent rules 3; §Q8 How to deliver it [B]"
+    - text: "Aim for 25 to 50 words in the first message; the 100-word cap stays the hard limit."
+      source: "PR §7 Length (Lavender 2023, sales cold email used as a proxy; older than 2024, flagged by PR). KB sets only the cap"
     - text: "No links, or one trusted link."
       source: "KB §Q12 Rules that follow; Agent rules 3 [B]"
     - text: "Never 'pick your brain', 'just chat', 'I'm available', or a cold referral ask to a stranger."
@@ -343,3 +378,13 @@ assignment_critic_rules:
     source: "KB §Q11 Agent rules 4 [A/B]"
   - text: "No standalone 30-60-90 plan, SWOT or full GTM plan; for Director roles, three ranked priorities and a how-I'd-learn plan instead."
     source: "KB §Q8 Agent rules 1; §Q10 Agent rules 3 [B]"
+  # PR §9 rubric criteria KB's rubric does not cover (company understanding, hypothesis framing and scope are covered above;
+  # PR's 'one page' scope conflicts with KB §Q8 length and KB wins; 'defensibility' cannot be judged from the text).
+  - text: "It names the best-fit segment and buyer, with reasons from the evidence, not 'B2B companies'."
+    source: "PR §9 Audience / ICP clarity (Pierri; Carney via Woodbridge 2026, secondhand)"
+  - text: "Positioning points compare against what buyers actually use instead, including doing nothing, not a feature list or a positioning statement."
+    source: "PR §9 Positioning logic (Dunford); consistent with KB §Q6 misreadings (no decision)"
+  - text: "Each recommendation has a test and a metric; for demand gen roles the metric links to pipeline, not lead volume."
+    source: "PR §9 Actionability / measurement (PMA sample task; metadata.io); KB §Q8 section 4 (30-day test)"
+  - text: "Clear over clever: no wordplay, slogans or jargon."
+    source: "PR §9 Clarity of writing (Pierri; Lacayo 2026)"

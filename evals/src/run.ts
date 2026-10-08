@@ -3,13 +3,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  A6ResearchAnalyst, A7ProblemFinder, A8AssignmentWriter, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter,
-  buildAssignment, checkOutreach, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
+  A6ResearchAnalyst, A7ProblemFinder, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter,
+  assignmentSettings, assignmentWriterFor, stakeholdersFor, checkOutreach, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
   profileSummary, runAgent, runWithCritic, withFacts, OPT_OUT_LINE, type AgentContext, type LlmClient,
 } from "@app/agents";
 import { CYCLE_CAPS, factLock, prefilterCompany, weightedScore } from "@app/core";
 import { loadEngine } from "@app/engines";
-import { CanonicalCv, Preferences, type EngineFunction } from "@app/schemas";
+import { ASSIGNMENT_LAYOUTS, CanonicalCv, Preferences, assignmentLimits, countWords, type EngineFunction } from "@app/schemas";
+import { renderAssignmentPdf } from "@app/docs";
 import { runShortlist } from "../../trigger/src/stages/shortlist";
 
 export interface EvalProfile {
@@ -103,13 +104,20 @@ export async function runEval(opts: {
         }
         const prob = a7.output.problems[0]!;
         const win = p.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === prob.matching_win_id);
-        const tpl = pickTemplate(engine, 0);
+        const tpl = pickTemplate(engine, 0, { seniority: p.cv.seniority, lanes: p.preferences.target_lanes });
+        const settings = assignmentSettings(engine);
+        if (settings.selection === "by_level") check(p.id, "assignment template fits the candidate's level and lane", (!tpl.levels.length || tpl.levels.includes(p.cv.seniority)) && (!tpl.lanes.length || tpl.lanes.some((l) => p.preferences.target_lanes.includes(l))), `${tpl.id} for ${p.cv.seniority}`);
         const a8in = { company_name: pick.company.name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: prob, brief, matching_win: { id: win?.id ?? "", text: win?.text ?? "" } };
-        const a8 = await runWithCritic(A8AssignmentWriter, a8in, actx, assignmentCritic(actx, a8in));
-        const body = buildAssignment(a8in, a8.output);
-        check(p.id, "assignment within one page", body.word_count <= 450, `${body.word_count} words`);
+        const writer = assignmentWriterFor(engine);
+        const a8 = await runWithCritic(writer.def, a8in, actx, assignmentCritic(actx, a8in));
+        const body = writer.build(a8in, a8.output);
+        const lim = assignmentLimits(body);
+        check(p.id, "assignment within word limits", body.word_count <= lim.max_words && body.word_count >= (lim.min_words ?? 0), `${body.word_count} words (${lim.min_words ?? 0}-${lim.max_words})`);
+        if (lim.note_max_words) check(p.id, "note within word limit", countWords(body.note ?? "") <= lim.note_max_words && !!body.note, `${countWords(body.note ?? "")} words`);
         check(p.id, "assignment cites only kept claims", body.citations.every((c) => brief.claims.some((k) => k.id === c.claim_id)));
-        item(p.id, "assignment", body.markdown);
+        check(p.id, "assignment PDF renders", (await renderAssignmentPdf(body, { candidateName: p.cv.name, companyName: pick.company.name })).byteLength > 0);
+        item(p.id, "assignment", body.note ? `${body.markdown}\n\n--- note ---\n${body.note}` : body.markdown);
+        const keys = ASSIGNMENT_LAYOUTS[body.layout];
 
         // Roles: prefilter + rubric (synthetic postings so the eval does not depend on live boards).
         const postings = syntheticPostings(pick.company.name);
@@ -127,12 +135,14 @@ export async function runEval(opts: {
         item(p.id, "cv", [a10.output.headline, a10.output.summary, ...a10.output.roles.flatMap((r) => [`${r.title}, ${r.employer}`, ...r.bullets.map((b) => `- ${b.text}`)])].join("\n"));
 
         const people = [{ apollo_id: "e1", first_name: "Jordan", title: "VP Product" }, { apollo_id: "e2", first_name: "Sam", title: "Product Recruiter" }];
-        const a11 = await runAgent(A11StakeholderMapper, { company: { name: pick.company.name, size: pick.company.size }, people }, actx);
+        const targets = stakeholdersFor(engine, { stage: pick.company.stage, lanes: p.preferences.target_lanes });
+        check(p.id, "stakeholder targets for the company's stage", targets.length > 0, `${pick.company.stage ?? "unknown"}: ${targets.map((s) => s.title).join(", ")}`);
+        const a11 = await runAgent(A11StakeholderMapper, { company: { name: pick.company.name, size: pick.company.size }, people, targets }, actx);
         check(p.id, "stakeholders mapped to the engine titles", a11.output.ranked.length > 0);
         const a12in = {
           sender_name: p.cv.name, company_name: pick.company.name, contact: { first_name: "Jordan", title: "VP Product" },
           angle: { id: engine.outreach_angles[0]!.id, description: engine.outreach_angles[0]!.description, template: loaded.templates[engine.outreach_angles[0]!.id]! },
-          problem: prob.statement, assignment_title: body.slots.title, claims: brief.claims.filter((c) => prob.evidence_claim_ids.includes(c.id)), matching_win: body.slots.matching_win,
+          problem: prob.statement, assignment_title: body.slots[keys.titleKey] ?? "", claims: brief.claims.filter((c) => prob.evidence_claim_ids.includes(c.id)), matching_win: body.slots[keys.winKey] ?? "",
         };
         const a12 = await runWithCritic(A12OutreachWriter, a12in, actx, emailCritic(actx, a12in));
         const mail = finaliseEmails(a12.output, p.cv.name);

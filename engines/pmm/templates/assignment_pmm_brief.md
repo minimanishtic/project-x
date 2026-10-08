@@ -1,29 +1,29 @@
-<!-- DRAFT: research-only, awaiting expert review. Structure: KB §Q8 Sections and length; §Q10 (PMM). -->
-<!-- Slot mapping (our fixed slots → KB brief sections): title = 0 Headline; problem_statement = 3 What I see (Observed);
-     why_it_matters = 4 Hypothesis (Q9 sentence pattern); move_1 = 5 One sample asset; move_2 = 4 the 30-day test;
-     move_3 = Assumptions and what would change my mind (Q9 Agent rules 4); matching_win = 2 What you do well;
-     opening_question = 6 Questions for our conversation. KB sections 1 (why this role, why now) and 7 (who I am) have no slot. -->
-<!-- D113: the brief becomes 800-1,000 words plus a short note, template by level. Code change pending Manish's approval of the design (Q35); the code still caps at 450 words. -->
-# {{title}}
+<!-- DRAFT: research-only, awaiting expert review. Layout: kb_brief, KB §Q8 Sections and length (sections 0 to 7,
+     about 800-1,000 words, D113). Every heading below is fixed by the template; the headline states the point. -->
+<!-- Level: PMM (mid-level IC titled Product Marketing Manager). KB §Q10 How the brief changes (PMM): one observed gap,
+     a hypothesis, and one shippable messaging or launch asset (for example a rewritten proof block, value proposition,
+     launch one-pager, battlecard outline or talk track; KB §Q8 section 5). -->
+# {{headline}}
+
+## Why this role, why now
+{{why_now}}
+
+## What you do well
+{{what_you_do_well}}
 
 ## What I see
-{{problem_statement}}
+{{what_i_see}}
+
 Sources: {{citations}}
 
-## My read
-{{why_it_matters}}
+## Hypotheses
+{{hypotheses}}
 
 ## One asset you could ship
-{{move_1}}
+{{sample_asset}}
 
-## How I'd test it in 30 days
-{{move_2}}
+## 3 questions for our conversation
+{{questions}}
 
-## Assumptions and what would change my mind
-{{move_3}}
-
-## What I've done before
-{{matching_win}}
-
-## A question for our conversation
-{{opening_question}}
+## Who I am
+{{who_i_am}}

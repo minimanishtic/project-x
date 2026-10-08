@@ -8,8 +8,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  A1ProfileParser, A6ResearchAnalyst, dropBreakdown, A7ProblemFinder, A8AssignmentWriter, A11StakeholderMapper, A12OutreachWriter,
-  buildAssignment, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
+  A1ProfileParser, A6ResearchAnalyst, dropBreakdown, A7ProblemFinder, A11StakeholderMapper, A12OutreachWriter,
+  assignmentWriterFor, stakeholdersFor, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
   profileSummary, runAgent, runWithCritic, toCanonicalCv, withFacts, type AgentContext, type LlmClient,
 } from "@app/agents";
 import { CYCLE_CAPS, prefilterCompany } from "@app/core";
@@ -17,7 +17,7 @@ import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/do
 import { loadEngine } from "@app/engines";
 import type { MemoryLedger } from "@app/integrations/base";
 import type { SearchTrace, StructuredRequest, StructuredResult } from "@app/integrations/claude";
-import type { Brief, CanonicalCv, CompanyCandidate, Preferences, ProblemCandidate } from "@app/schemas";
+import { ASSIGNMENT_LAYOUTS, assignmentLimits, type Brief, type CanonicalCv, type CompanyCandidate, type Preferences, type ProblemCandidate } from "@app/schemas";
 import type { z } from "zod";
 import { findRoles, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
 import { collectHiringLeads, type HiringLead, type LeadQuery } from "../../trigger/src/stages/discovery";
@@ -208,14 +208,17 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
 
       log(`5/6 assignment ${c.name}`);
       const win = cv.roles.flatMap((r) => r.bullets).find((b) => b.id === chosen.matching_win_id);
-      const tpl = pickTemplate(engine, n);
+      const tpl = pickTemplate(engine, n, { seniority: cv.seniority, lanes: i.preferences.target_lanes });
       const a8in = { company_name: c.name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
       const step5 = actx(`5-assignment:${c.domain}`);
-      const a8 = await runWithCritic(A8AssignmentWriter, a8in, step5, assignmentCritic(step5, a8in));
-      const body = buildAssignment(a8in, a8.output);
-      checks.push(`${c.name}: assignment within one page: ${body.word_count <= 450 ? "yes" : "NO"} (${body.word_count} words); cites only kept claims: ${body.citations.every((x) => brief.claims.some((k) => k.id === x.claim_id)) ? "yes" : "NO"}; critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
+      const writer = assignmentWriterFor(engine);
+      const a8 = await runWithCritic(writer.def, a8in, step5, assignmentCritic(step5, a8in));
+      const body = writer.build(a8in, a8.output);
+      const lim = assignmentLimits(body);
+      const keys = ASSIGNMENT_LAYOUTS[body.layout];
+      checks.push(`${c.name}: assignment within word limits: ${body.word_count <= lim.max_words && body.word_count >= (lim.min_words ?? 0) ? "yes" : "NO"} (${body.word_count} words); cites only kept claims: ${body.citations.every((x) => brief.claims.some((k) => k.id === x.claim_id)) ? "yes" : "NO"}; critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
       out(`${dir}/assignment.pdf`, await renderAssignmentPdf(body, { candidateName: cv.name, companyName: c.name }));
-      out(`${dir}/assignment.md`, body.markdown);
+      out(`${dir}/assignment.md`, body.note ? `${body.markdown}\n\n---\n\n**Note sent with the brief**\n\n${body.note}\n` : body.markdown);
       addRate("assignment", c.name, "Assignment PDF: would you be proud to send this?", `${dir}/assignment.pdf`);
 
       log(`6/6 roles and email ${c.name}`);
@@ -227,13 +230,14 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
 
       // Contacts are fixtures (FIXTURE_CONTACTS); the email itself is written live.
       const step7 = actx(`7-email:${c.domain}`);
-      const a11 = await runAgent(A11StakeholderMapper, { company: { name: c.name, size: c.size }, people: FIXTURE_CONTACTS }, step7);
+      const targets = stakeholdersFor(engine, { stage: c.stage, lanes: i.preferences.target_lanes });
+      const a11 = await runAgent(A11StakeholderMapper, { company: { name: c.name, size: c.size }, people: FIXTURE_CONTACTS, targets }, step7);
       const top = FIXTURE_CONTACTS.find((p) => p.apollo_id === a11.output.ranked[0]?.apollo_id) ?? FIXTURE_CONTACTS[0]!;
       const angle = engine.outreach_angles[0]!;
       const a12in = {
         sender_name: cv.name, company_name: c.name, contact: { first_name: top.first_name, title: top.title },
         angle: { id: angle.id, description: angle.description, template: loaded.templates[angle.id]! },
-        problem: chosen.statement, assignment_title: body.slots.title, claims: brief.claims.filter((x) => chosen.evidence_claim_ids.includes(x.id)), matching_win: body.slots.matching_win,
+        problem: chosen.statement, assignment_title: body.slots[keys.titleKey] ?? "", claims: brief.claims.filter((x) => chosen.evidence_claim_ids.includes(x.id)), matching_win: body.slots[keys.winKey] ?? "",
       };
       const a12 = await runWithCritic(A12OutreachWriter, a12in, step7, emailCritic(step7, a12in));
       const mail = finaliseEmails(a12.output, cv.name);

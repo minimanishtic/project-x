@@ -39,7 +39,9 @@ export const ASSIGNMENT_CRITIC_RULES = [
 ];
 
 const RUBRIC: Record<A13Input["kind"], (engine: Parameters<AgentDef<A13Input, A13Output>["system"]>[1]) => string> = {
-  assignment: (engine) => `You review a one-page 30-day plan (an "assignment") that a job seeker attaches to a cold email to a hiring manager.
+  assignment: (engine) => `${engine.assignment?.layout === "kb_brief"
+    ? `You review a proof-of-work brief (an "assignment") that a job seeker sends with an application, with the short note that goes with it.`
+    : `You review a one-page 30-day plan (an "assignment") that a job seeker attaches to a cold email to a hiring manager.`}
 It is a working document, not an email: do not ask for a greeting, sign-off, opt-out line or a stated ask.
 Fail it if any of these is not true:
 - ${(engine.assignment_critic_rules.length ? engine.assignment_critic_rules.map((r) => r.text) : ASSIGNMENT_CRITIC_RULES).join("\n- ")}
@@ -56,7 +58,7 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v2",
+  promptVersion: "a13-v3",
   tier: "small",
   input: A13Input,
   output: A13Output,

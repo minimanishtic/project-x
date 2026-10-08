@@ -1,8 +1,9 @@
 // Stage 6: stakeholders (SPEC 4.1, 15; D17, D20). Apollo search is free; enrichment costs credits, so it runs in
 // small batches and only for people that pass collision control.
-import { A11StakeholderMapper, runAgent, type AgentContext, type AgentResult } from "@app/agents";
+import { A11StakeholderMapper, runAgent, stakeholdersFor, type AgentContext, type AgentResult } from "@app/agents";
 import { CYCLE_CAPS, pickContacts, type ContactCandidate, type TouchInfo } from "@app/core";
 import type { ApolloAdapter, EnrichedContact } from "@app/integrations/apollo";
+import type { CompanyStage } from "@app/schemas";
 
 export interface StakeholderDeps {
   apollo: Pick<ApolloAdapter, "searchPeople" | "enrich">;
@@ -20,19 +21,21 @@ export interface StakeholderResult {
 export async function mapStakeholders(
   actx: AgentContext,
   deps: StakeholderDeps,
-  input: { company: { name: string; domain: string; size: string | null }; cycleContactsRemaining: number; now: Date },
+  input: { company: { name: string; domain: string; size: string | null; stage?: CompanyStage | null }; lanes?: string[]; cycleContactsRemaining: number; now: Date },
 ): Promise<StakeholderResult> {
   const engine = actx.engine;
   const runs: AgentResult<unknown>[] = [];
   const max = Math.min(CYCLE_CAPS.contactsPerCompanyMax, input.cycleContactsRemaining);
   if (max <= 0) return { contacts: [], blocked: [], noContactAvailable: true, runs };
 
-  const people = await deps.apollo.searchPeople({ domain: input.company.domain, titles: engine.stakeholder_map.map((s) => s.title) }, actx.call);
+  // Stage- and lane-specific targets (D116); engines without them get the whole map, as before.
+  const targets = stakeholdersFor(engine, { stage: input.company.stage, lanes: input.lanes });
+  const people = await deps.apollo.searchPeople({ domain: input.company.domain, titles: targets.map((s) => s.title) }, actx.call);
   if (!people.length) return { contacts: [], blocked: [], noContactAvailable: true, runs };
 
-  const ranked = await runAgent(A11StakeholderMapper, { company: { name: input.company.name, size: input.company.size }, people }, actx);
+  const ranked = await runAgent(A11StakeholderMapper, { company: { name: input.company.name, size: input.company.size }, people, targets }, actx);
   runs.push(ranked);
-  const priority = new Map(engine.stakeholder_map.map((s) => [s.title, s.priority]));
+  const priority = new Map(targets.map((s) => [s.title, s.priority]));
   const order = [...ranked.output.ranked].sort((a, b) => (priority.get(a.map_title) ?? 99) - (priority.get(b.map_title) ?? 99));
 
   // Collision check before spending credits (people already contacted recently are skipped, next title is used).

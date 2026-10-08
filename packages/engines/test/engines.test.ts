@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
-import { EngineConfig } from "@app/schemas";
+import { ASSIGNMENT_LAYOUTS, EngineConfig } from "@app/schemas";
 import { compareSemver, draftCount, EngineValidationError, enginesRoot, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "../src";
 
 function mutated(mutate: (y: any) => void): string {
@@ -112,13 +112,20 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
   it("has a template per level and carries its own assignment critic rubric", () => {
     const e = loadEngine("pmm");
     expect(e.config.assignment_templates.map((t) => t.id)).toEqual(["pmm_brief", "senior_pmm_brief", "director_priorities", "demand_gen_brief"]);
-    for (const t of e.config.assignment_templates) expect(e.templates[t.id]).toMatch(/\{\{title\}\}/);
+    // kb_brief layout (D113): every template fills every KB §Q8 section and the citations.
+    expect(e.config.assignment).toMatchObject({ layout: "kb_brief", min_words: 800, max_words: 1000, note_max_words: 100, selection: "by_level", loom: "optional_user_recorded" });
+    for (const t of e.config.assignment_templates) {
+      for (const s of ASSIGNMENT_LAYOUTS.kb_brief.sections) expect(e.templates[t.id]).toContain(`{{${s.key}}}`);
+      expect(e.templates[t.id]).toContain("{{citations}}");
+    }
     expect(e.config.assignment_critic_rules.length).toBeGreaterThan(0);
     expect(e.config.critic_rules.max_words_email).toBe(100);
   });
 
-  it("leaves the product and BD engines without an engine-level assignment rubric", () => {
+  it("leaves the product and BD engines without an engine-level assignment rubric or assignment setting", () => {
     expect(loadEngine("product").config.assignment_critic_rules).toEqual([]);
     expect(loadEngine("bd").config.assignment_critic_rules).toEqual([]);
+    expect(loadEngine("product").config.assignment).toBeUndefined();
+    expect(loadEngine("bd").config.assignment).toBeUndefined();
   });
 });

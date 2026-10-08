@@ -2,30 +2,40 @@
 
 import { useState } from "react";
 import { ErrorText, usePost } from "@/components/client";
+import { ASSIGNMENT_LAYOUTS, countWords, sectionWords, type AssignmentLayout, type AssignmentLimits } from "@app/schemas";
 
-const LABELS: Record<string, string> = {
-  title: "Title", problem_statement: "The problem", why_it_matters: "Why it matters", move_1: "Move 1", move_2: "Move 2", move_3: "Move 3",
-  matching_win: "Where I have done this before", opening_question: "A question for you",
-};
-
-export function AssignmentEditor({ id, slots }: { id: string; slots: Record<string, string> }) {
+export function AssignmentEditor({ id, layout = "one_page", slots, note, limits }: { id: string; layout?: AssignmentLayout; slots: Record<string, string>; note?: string; limits?: AssignmentLimits }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(slots);
+  const [n, setN] = useState(note ?? "");
   const { post, busy, error } = usePost();
-  const words = Object.values(draft).join(" ").split(/\s+/).filter(Boolean).length;
+  const sections = ASSIGNMENT_LAYOUTS[layout].sections;
+  const lim = limits ?? { max_words: 450 };
+  const words = sectionWords(layout, draft);
+  const noteWords = countWords(n);
+  const tooLong = words > lim.max_words || (layout === "kb_brief" && !!lim.note_max_words && noteWords > lim.note_max_words);
   if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Edit assignment</button>;
   return (
     <div className="space-y-3">
-      {Object.keys(LABELS).map((k) => (
-        <label key={k} className="block text-sm">
-          <span className="font-medium">{LABELS[k]}</span>
-          <textarea value={draft[k] ?? ""} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} rows={k === "title" ? 1 : 3} className="mt-1 w-full rounded border border-neutral-300 p-2" />
+      {sections.map((s) => (
+        <label key={s.key} className="block text-sm">
+          <span className="font-medium">{s.label}</span>
+          <textarea value={draft[s.key] ?? ""} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} rows={s.rows} className="mt-1 w-full rounded border border-neutral-300 p-2" />
         </label>
       ))}
-      <p className={`text-xs ${words > 450 ? "text-red-700" : "text-neutral-500"}`}>{words} of 450 words</p>
+      <p className={`text-xs ${words > lim.max_words ? "text-red-700" : lim.min_words && words < lim.min_words ? "text-amber-800" : "text-neutral-500"}`}>
+        {lim.min_words ? `${words} words. Aim for ${lim.min_words} to ${lim.max_words}.` : `${words} of ${lim.max_words} words`}
+      </p>
+      {layout === "kb_brief" && (
+        <label className="block text-sm">
+          <span className="font-medium">Note sent with the brief</span>
+          <textarea value={n} onChange={(e) => setN(e.target.value)} rows={4} className="mt-1 w-full rounded border border-neutral-300 p-2" />
+          {lim.note_max_words && <span className={`text-xs ${noteWords > lim.note_max_words ? "text-red-700" : "text-neutral-500"}`}>{noteWords} of {lim.note_max_words} words</span>}
+        </label>
+      )}
       <ErrorText error={error} />
       <div className="flex gap-2">
-        <button disabled={busy || words > 450} onClick={() => void post(`/api/assignments/${id}/edit`, { slots: draft }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+        <button disabled={busy || tooLong} onClick={() => void post(`/api/assignments/${id}/edit`, layout === "kb_brief" ? { slots: draft, note: n } : { slots: draft }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">
           {busy ? "Saving..." : "Save new version"}
         </button>
         <button onClick={() => setOpen(false)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>

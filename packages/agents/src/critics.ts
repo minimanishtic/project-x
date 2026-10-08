@@ -1,19 +1,24 @@
 // Ready-made critics for the two draft kinds. They build the evidence, the rendering and the code checks from the
 // agent's own input, so every caller (workflow, evals, live run) gives the critic the same, complete context.
 import type { AgentContext, AgentResult, CriticVerdict } from "./framework";
-import { buildAssignment, checkAssignment, type A8Input, type A8Output } from "./a8-assignment-writer";
+import { assignmentWriterFor, type A8Input } from "./a8-assignment-writer";
 import { checkOutreach, finaliseEmails, type A12Input, type A12Output } from "./a12-outreach-writer";
 import { criticFor } from "./a13-critic";
 
 type Critic = (draft: unknown) => Promise<CriticVerdict & { costUsd: number }>;
 
+/** The critic sees the assignment as built for the engine's layout (D113); the kb_brief note is shown after it. */
 export function assignmentCritic(actx: AgentContext, input: A8Input, sink?: AgentResult<unknown>[]): Critic {
+  const w = assignmentWriterFor(actx.engine);
   return criticFor(
     actx,
     "assignment",
     { company: input.company_name, problem: input.problem.statement, claims: input.brief.claims, matching_win: input.matching_win.text },
-    (d) => buildAssignment(input, d as A8Output).markdown,
-    (d) => checkAssignment(input, d as A8Output),
+    (d) => {
+      const body = w.build(input, d);
+      return body.note ? `${body.markdown}\n\n--- note sent with the brief ---\n${body.note}` : body.markdown;
+    },
+    (d) => w.check(input, d),
     sink,
   );
 }

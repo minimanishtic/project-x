@@ -166,6 +166,7 @@ const RESPONDERS: Record<string, Respond> = {
     const claims = fenced<{ id: string }[]>(req.user, "brief_claims") ?? [];
     const win = /Candidate win \([^)]*\): (.*)/.exec(req.user)?.[1] ?? "";
     const company = /Company: (.*?)\. Template/.exec(req.user)?.[1] ?? "the company";
+    if (req.promptVersion.startsWith("a8-brief")) return demoBrief(company, win, claims.slice(0, 2).map((c) => c.id));
     return {
       slots: {
         title: `[DEMO] A shorter onboarding for ${company}`,
@@ -226,4 +227,27 @@ export class DemoLlm implements LlmClient {
     const output = req.schema.parse(respond(req as unknown as StructuredRequest<z.ZodType>));
     return { output, model: `demo:${MODEL_TIERS[req.tier].id}`, tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 } as StructuredResult<unknown>["usage"], fellBack: false };
   }
+}
+
+/** kb_brief demo output (D113): about 850 words in the KB §Q8 sections, so word checks run end to end. */
+function demoBrief(company: string, win: string, claimIds: string[]) {
+  const words = (n: number, seed: string) => Array.from({ length: n }, (_, i) => (i % 12 === 11 ? `${seed}.` : seed)).join(" ");
+  const ref = claimIds[0] ? ` [${claimIds[0]}]` : "";
+  return {
+    sections: {
+      headline: `[DEMO] ${company}: the proof exists, it is not on the pages yet`,
+      why_now: `[DEMO] ${words(35, "posting")}${ref}`,
+      what_you_do_well: `[DEMO] ${words(75, "strength")}${ref}`,
+      what_i_see: `[DEMO] 1. ${words(95, "observed")}${ref}\n2. ${words(95, "observed")}${ref}\n3. ${words(95, "observed")}${ref}`,
+      sample_asset: `[DEMO] ${words(190, "asset")}`,
+      questions: `[DEMO] 1. ${words(14, "question")}?\n2. ${words(14, "question")}?\n3. ${words(14, "question")}?`,
+      who_i_am: win || "[DEMO] A similar launch.",
+    },
+    hypotheses: [1, 2, 3].map(() => ({
+      hypothesis: `[DEMO] ${words(20, "hypothesis")}`, basis: `[DEMO] ${words(10, "basis")}`, innocent_alternative: `[DEMO] ${words(10, "alternative")}`,
+      confidence: "likely" as const, test_30_day: `[DEMO] ${words(12, "test")}`,
+    })),
+    note: `[DEMO] ${words(60, "note")}`,
+    citation_claim_ids: claimIds,
+  };
 }

@@ -1,6 +1,7 @@
 // User edits of generated drafts (BUILD_PLAN 3.3). Every edit is stored as a diff (draft_edits) for the feedback loop.
 import { OPT_OUT_LINE, wordDiff } from "@app/core";
 import type { Db } from "@app/integrations/db";
+import { ASSIGNMENT_LAYOUTS, AssignmentBody, assignmentLimits, countWords, sectionWords, type AssignmentLayout } from "@app/schemas";
 
 type Result = { status: 200; body: { ok: true; id?: string } } | { status: 400 | 404 | 409; body: { error: string } };
 
@@ -24,11 +25,11 @@ export async function editMessage(db: Db, userId: string, messageId: string, inp
   return { status: 200, body: { ok: true } };
 }
 
-const SLOT_KEYS = ["title", "problem_statement", "why_it_matters", "move_1", "move_2", "move_3", "matching_win", "opening_question"] as const;
-export type Slots = Record<(typeof SLOT_KEYS)[number], string>;
+/** Section text keyed by section id; the keys depend on the assignment's layout (D113). */
+export type Slots = Record<string, string>;
 
-/** New assignment version from edited sections; the worker re-renders the PDF. Returns the new version id. */
-export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots): Promise<Result> {
+/** New assignment version from edited sections (and, for a brief, its note); the worker re-renders the PDF. Returns the new version id. */
+export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string): Promise<Result> {
   const { data: a } = await db
     .from("assignments")
     .select("id, user_company_id, version, template_id, body_json, status, released_to_user, prompt_version, engine_version_id, user_companies!inner(campaigns!inner(user_id))")
@@ -37,14 +38,24 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
   const owner = (a?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
   if (!a || owner !== userId || !a.released_to_user) return { status: 404, body: { error: "Assignment not found." } };
   if (a.status === "superseded") return { status: 409, body: { error: "A newer version exists. Reload the page." } };
-  for (const k of SLOT_KEYS) if (typeof slots[k] !== "string" || !slots[k].trim()) return { status: 400, body: { error: "Every section needs text." } };
-  const words = SLOT_KEYS.map((k) => slots[k]).join(" ").split(/\s+/).filter(Boolean).length;
-  if (words > 450) return { status: 400, body: { error: `Keep it to one page: ${words} words, max 450.` } };
+  const body = AssignmentBody.parse(a.body_json);
+  const keys = ASSIGNMENT_LAYOUTS[body.layout].sections.map((s) => s.key);
+  for (const k of keys) if (typeof slots[k] !== "string" || !slots[k].trim()) return { status: 400, body: { error: "Every section needs text." } };
+  const clean = Object.fromEntries(keys.map((k) => [k, slots[k]!]));
+  const words = sectionWords(body.layout, clean);
+  const lim = assignmentLimits(body);
+  if (words > lim.max_words) {
+    const error = body.layout === "one_page" ? `Keep it to one page: ${words} words, max ${lim.max_words}.` : `Keep the brief to ${lim.max_words} words or fewer: it has ${words}.`;
+    return { status: 400, body: { error } };
+  }
+  const nextNote = body.layout === "kb_brief" ? (note ?? body.note ?? "").trim() : undefined;
+  if (nextNote !== undefined && lim.note_max_words && countWords(nextNote) > lim.note_max_words) {
+    return { status: 400, body: { error: `Keep the note to ${lim.note_max_words} words or fewer.` } };
+  }
 
-  const body = a.body_json as { slots: Slots; markdown: string; citations: unknown[]; template_id: string; word_count: number };
   let markdown = body.markdown;
-  for (const k of SLOT_KEYS) if (body.slots[k]) markdown = markdown.replace(body.slots[k], slots[k]);
-  const next = { ...body, slots, markdown, word_count: words };
+  for (const k of keys) if (body.slots[k]) markdown = markdown.replace(body.slots[k], clean[k]!);
+  const next = { ...body, slots: clean, markdown, word_count: words, ...(nextNote !== undefined ? { note: nextNote } : {}) };
   await db.from("assignments").update({ status: "superseded" }).eq("id", assignmentId);
   const { data: created, error } = await db
     .from("assignments")
@@ -58,17 +69,20 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     await db.from("assignments").update({ status: a.status }).eq("id", assignmentId);
     return { status: 409, body: { error: "Could not save. Try again." } };
   }
-  await recordEdit(db, userId, "assignment", created.id, SLOT_KEYS.map((k) => body.slots[k]).join("\n"), SLOT_KEYS.map((k) => slots[k]).join("\n"));
+  const text = (s: Slots, n?: string) => [...keys.map((k) => s[k] ?? ""), ...(n !== undefined ? [n] : [])].join("\n");
+  await recordEdit(db, userId, "assignment", created.id, text(body.slots, body.note), text(clean, nextNote));
   return { status: 200, body: { ok: true, id: created.id } };
 }
 
 /** "Defend it" checklist (BUILD_PLAN 3.6): built in code from the assignment's own sources and claims. */
-export function defendItChecklist(body: { slots: Slots; citations: { claim_id: string; text: string; source_url: string; observed_at: string }[] }): string[] {
+export function defendItChecklist(body: { layout?: AssignmentLayout; slots: Slots; citations: { claim_id: string; text: string; source_url: string; observed_at: string }[] }): string[] {
+  const k = ASSIGNMENT_LAYOUTS[body.layout ?? "one_page"];
+  const first = body.layout === "kb_brief" ? `For your sample asset: what would you measure in the first two weeks?` : `For move 1 ("${body.slots[k.firstMoveKey] ?? ""}"): what would you measure in the first two weeks?`;
   return [
     ...body.citations.map((c) => `Explain this in your own words and know where it came from: "${c.text}" (${new URL(c.source_url).hostname}, ${c.observed_at})`),
-    `Be ready to walk through the result you cite: ${body.slots.matching_win}`,
-    `For move 1 ("${body.slots.move_1}"): what would you measure in the first two weeks?`,
+    `Be ready to walk through the result you cite: ${body.slots[k.winKey] ?? ""}`,
+    first,
     "If they say they already tried this, what would you ask next?",
-    `Have a first answer ready to your own question: ${body.slots.opening_question}`,
+    `Have a first answer ready to your own question: ${body.slots[k.questionKey] ?? ""}`,
   ];
 }

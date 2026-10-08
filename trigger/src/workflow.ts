@@ -4,11 +4,10 @@ import {
   A2PreferenceCompiler,
   A6ResearchAnalyst,
   A7ProblemFinder,
-  A8AssignmentWriter,
   A10CvTailor,
   A12OutreachWriter,
   AgentNeedsHumanError,
-  buildAssignment,
+  assignmentWriterFor,
   compileFilters,
   assignmentCritic,
   emailCritic,
@@ -31,10 +30,13 @@ import { dedupHash } from "@app/integrations/jobs";
 import type { OpsAlerter } from "@app/integrations/ops";
 import type { Tracer } from "@app/integrations/langfuse";
 import {
+  ASSIGNMENT_LAYOUTS,
+  AssignmentBody,
   Brief,
   CanonicalCv,
   EngineConfig,
   Preferences,
+  type CompanyStage,
   type EngineFunction,
   type GateDecision,
   type Json,
@@ -419,7 +421,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       const r = await mapStakeholders(
         { ...actx, call: { ...actx.call, step: "stakeholders" } },
         { apollo: deps.apollo, touches: (id) => touchesForApolloId(deps.db, id, deps.now()), suppressed: (e) => isSuppressed(deps.db, e) },
-        { company: { name: company.name, domain: company.domain, size: company.size }, cycleContactsRemaining: CYCLE_CAPS.enrichedContacts - used, now: deps.now() },
+        { company: { name: company.name, domain: company.domain, size: company.size, stage: (company.stage as CompanyStage | null) ?? null }, lanes: profile.preferences.target_lanes, cycleContactsRemaining: CYCLE_CAPS.enrichedContacts - used, now: deps.now() },
       );
       runs.push(...r.runs);
       const saved = [];
@@ -438,7 +440,8 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     // Outreach drafts with the critic gate.
     await setCompany(deps.db, userCompanyId, "drafting");
     const assignment = ok(await deps.db.from("assignments").select("body_json").eq("user_company_id", userCompanyId).order("version", { ascending: false }).limit(1).single(), "load assignment");
-    const body = assignment.body_json as { slots: { title: string; matching_win: string } };
+    const body = AssignmentBody.parse(assignment.body_json);
+    const keys = ASSIGNMENT_LAYOUTS[body.layout];
     const drafted = await guard(deps, ctx, async () => {
       for (const { id: contactId, contact } of contacts.saved) {
         const angle = engine.config.outreach_angles[0]!;
@@ -448,9 +451,9 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           contact: { first_name: contact.name.split(" ")[0] ?? contact.name, title: contact.title },
           angle: { id: angle.id, description: angle.description, template: engine.templates[angle.id] ?? "" },
           problem: chosen.problem.statement,
-          assignment_title: body.slots.title,
+          assignment_title: body.slots[keys.titleKey] ?? "",
           claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
-          matching_win: body.slots.matching_win,
+          matching_win: body.slots[keys.winKey] ?? "",
         };
         const critic = emailCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, runs);
         const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
@@ -499,12 +502,13 @@ async function writeAssignment(
   },
 ): Promise<true> {
   const win = a.profile.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === a.chosen.problem.matching_win_id);
-  const tpl = pickTemplate(a.engine.config, a.round - 1);
+  const tpl = pickTemplate(a.engine.config, a.round - 1, { seniority: a.profile.cv.seniority, lanes: a.profile.preferences.target_lanes });
   const input = { company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
   const critic = assignmentCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, a.runs);
-  const r = await runWithCritic(A8AssignmentWriter, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
+  const writer = assignmentWriterFor(a.engine.config);
+  const r = await runWithCritic(writer.def, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
   a.runs.push(r);
-  const body = buildAssignment(input, r.output);
+  const body = writer.build(input, r.output);
   const { data: latest } = await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle();
   const version = (latest?.version ?? 0) + 1;
   // Idempotency key render:{doc_id}:{version} is the storage path.

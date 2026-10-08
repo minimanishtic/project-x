@@ -8,11 +8,16 @@ import { defendItChecklist, editAssignment, editMessage, type Slots } from "../l
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
-let owner: string, other: string, msgId: string, sentId: string, asgId: string;
+let owner: string, other: string, msgId: string, sentId: string, asgId: string, briefId: string;
 const tag = Date.now().toString(36);
 const slots: Slots = {
   title: "Shorter signup", problem_statement: "Signup has 6 steps.", why_it_matters: "People drop off.", move_1: "Cut to email only.",
   move_2: "Ask later.", move_3: "Measure weekly.", matching_win: "Cut onboarding from 9 days to 3 days.", opening_question: "Which step loses most?",
+};
+const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
+const briefSlots: Slots = {
+  headline: "Acme EMEA: the proof exists", why_now: words(40), what_you_do_well: words(80), what_i_see: words(280),
+  hypotheses: "| Hypothesis | Basis |\n|---|---|\n| " + words(150) + " | pages |", sample_asset: words(180), questions: words(50), who_i_am: "Cut onboarding from 9 days to 3 days.",
 };
 const citations = [{ claim_id: "c1", text: "Reviews mention a 6-step signup.", source_url: "https://reviews.test/1", observed_at: "2026-09-01" }];
 
@@ -29,11 +34,18 @@ beforeAll(async () => {
   msgId = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Hi','Body\n\n${OPT_OUT_LINE}','draft',true) returning id`, [uc, contact])).rows[0].id;
   sentId = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'follow_up_1','Re','x','sent',true) returning id`, [uc, contact])).rows[0].id;
   const body = { template_id: "t", slots, citations, markdown: Object.values(slots).join("\n"), word_count: 40 };
+  const company2 = (await pgc.query(`insert into companies (domain, name) values ($1,'Beta') returning id`, [`edit2-${tag}.test`])).rows[0].id;
+  const uc2 = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [camp, company2])).rows[0].id;
+  const brief = {
+    layout: "kb_brief", template_id: "pmm_brief", slots: briefSlots, note: words(40), limits: { min_words: 800, max_words: 1000, note_max_words: 100 },
+    loom: "optional_user_recorded", citations, markdown: Object.values(briefSlots).join("\n"), word_count: 830,
+  };
+  briefId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'pmm_brief',$2,'a8-brief-v1','ready',true) returning id`, [uc2, brief])).rows[0].id;
   asgId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'t',$2,'a8-v1','ready',true) returning id`, [uc, body])).rows[0].id;
 });
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id = any($1)`, [[owner, other]]);
-  await pgc.query(`delete from companies where domain=$1`, [`edit-${tag}.test`]);
+  await pgc.query(`delete from companies where domain = any($1)`, [[`edit-${tag}.test`, `edit2-${tag}.test`]]);
   await pgc.end();
 });
 
@@ -61,6 +73,20 @@ describe("draft edits (3.3)", () => {
     ]);
     expect((await editAssignment(db, owner, asgId, slots)).status).toBe(409);
     expect((await editAssignment(db, other, (r.body as { id: string }).id, slots)).status).toBe(404);
+  });
+
+  it("edits a KB brief and its note within the engine's limits (D113)", async () => {
+    expect((await editAssignment(db, owner, briefId, { ...briefSlots, sample_asset: words(400) })).status).toBe(400);
+    expect((await editAssignment(db, owner, briefId, briefSlots, words(120))).status).toBe(400);
+    expect((await editAssignment(db, owner, briefId, { ...briefSlots, headline: "" })).status).toBe(400);
+    const r = await editAssignment(db, owner, briefId, { ...briefSlots, headline: "Acme EMEA: show the proof you already have" }, "A shorter note.");
+    expect(r.status).toBe(200);
+    const row = (await pgc.query(`select body_json from assignments where id=$1`, [(r.body as { id: string }).id])).rows[0].body_json;
+    expect(row.layout).toBe("kb_brief");
+    expect(row.slots.headline).toBe("Acme EMEA: show the proof you already have");
+    expect(row.note).toBe("A shorter note.");
+    expect(row.limits.max_words).toBe(1000);
+    expect(defendItChecklist(row).some((i) => i.includes("9 days to 3 days"))).toBe(true);
   });
 
   it("builds the defend-it checklist from the assignment's own sources", () => {

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { AssignmentLayout } from "./assignment";
+import { Seniority } from "./cv";
+import { CompanyStage } from "./preferences";
 
 // Engine package schema (SPEC 10.2). An engine is versioned data, not code.
 // Every content item may carry `source` (e.g. "gods-i:agents/prefilter.py:9-14") and `draft: true`
@@ -57,12 +60,32 @@ export const AssignmentTemplateRef = z.object({
   id: z.string().regex(/^[a-z0-9_]+$/),
   file: z.string(),
   description: z.string(),
+  /** selection by_level: candidate seniorities this template is for. Empty: any level. */
+  levels: z.array(Seniority).default([]),
+  /** selection by_level: target lanes this template is for. Empty: any lane. */
+  lanes: z.array(z.string()).default([]),
   ...Provenance,
 });
+
+/** Per-engine assignment shape (D113). Absent: one_page, 450 words, templates by rotation (product, bd). */
+export const AssignmentSettings = z.object({
+  layout: AssignmentLayout,
+  min_words: z.number().int().positive().optional(),
+  max_words: z.number().int().positive(),
+  note_max_words: z.number().int().positive().optional(),
+  selection: z.enum(["rotation", "by_level"]),
+  loom: z.enum(["none", "optional_user_recorded"]).default("none"),
+  ...Provenance,
+});
+export type AssignmentSettings = z.infer<typeof AssignmentSettings>;
 
 export const StakeholderTitle = z.object({
   title: z.string(),
   priority: z.number().int().positive(),
+  /** Company stages this entry applies to (D116). Empty: every stage, and companies with an unknown stage. */
+  stages: z.array(CompanyStage).default([]),
+  /** Target lanes this entry applies to (D116). Empty: every lane. */
+  lanes: z.array(z.string()).default([]),
   ...Provenance,
 });
 
@@ -109,6 +132,8 @@ export const EngineConfig = z
       /** Defaults merged with the user's own exclusions. */
       default_excluded_industries: z.array(z.string()),
       default_excluded_role_families: z.array(z.string()),
+      /** A title containing one of these is never rejected by a default role-family exclusion (D117). */
+      role_family_exclusion_guards: z.array(z.string()).default([]),
       jd_head_chars: z.number().int().positive(),
       ...Provenance,
     }),
@@ -120,6 +145,7 @@ export const EngineConfig = z
       guidance: z.array(GuidanceItem),
     }),
     assignment_templates: z.array(AssignmentTemplateRef).min(1),
+    assignment: AssignmentSettings.optional(),
     stakeholder_map: z.array(StakeholderTitle).min(1),
     outreach_angles: z.array(OutreachAngle).min(1),
     outreach_timing: z.object({

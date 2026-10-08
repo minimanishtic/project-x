@@ -1,10 +1,20 @@
-// A8 Assignment Writer (SPEC 9.2): one-page proof of work from a template. Top tier, never falls back down (SPEC 11.5).
+// A8 Assignment Writer (SPEC 9.2): proof of work from a template. Top tier, never falls back down (SPEC 11.5).
+// Two layouts (D113): one_page (8 slots, 450 words; product and bd) and kb_brief (KB §Q8 brief of 800-1,000 words
+// plus a short note, template picked by level; pmm). The engine's `assignment` setting chooses; absent = one_page.
 import { z } from "zod";
 import { extractNumbers } from "@app/core";
-import { AssignmentBody, AssignmentSlots, Brief, ProblemCandidate, type EngineConfig } from "@app/schemas";
+import {
+  AssignmentBody, AssignmentSlots, Brief, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
+  type AssignmentSettings, type EngineConfig, type Seniority,
+} from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
 
 export const ASSIGNMENT_MAX_WORDS = 450; // one page
+
+/** The engine's assignment setting, or the one-page default every engine had before D113. */
+export function assignmentSettings(engine: EngineConfig): AssignmentSettings {
+  return engine.assignment ?? { layout: "one_page", max_words: ASSIGNMENT_MAX_WORDS, selection: "rotation", loom: "none", draft: true };
+}
 
 export const A8Input = z.object({
   company_name: z.string(),
@@ -17,6 +27,22 @@ export const A8Input = z.object({
 export type A8Input = z.infer<typeof A8Input>;
 export const A8Output = z.object({ slots: AssignmentSlots, citation_claim_ids: z.array(z.string()).min(1) });
 export type A8Output = z.infer<typeof A8Output>;
+
+export const A8BriefOutput = z.object({
+  sections: BriefSections,
+  hypotheses: z.array(BriefHypothesis).min(1).max(3),
+  note: z.string(),
+  citation_claim_ids: z.array(z.string()).min(1),
+});
+export type A8BriefOutput = z.infer<typeof A8BriefOutput>;
+
+const userPrompt = (i: A8Input) =>
+  [
+    `Company: ${i.company_name}. Template (${i.template_id}):\n${i.template}`,
+    `Problem: ${JSON.stringify(i.problem)}`,
+    `Candidate win (${i.matching_win.id}): ${i.matching_win.text}`,
+    quoted("brief_claims", JSON.stringify(i.brief.claims)),
+  ].join("\n\n");
 
 export const A8AssignmentWriter: AgentDef<A8Input, A8Output> = {
   id: "A8",
@@ -36,48 +62,167 @@ Rules:
 - matching_win describes the candidate's past win using only facts in that win's text. Never change or add a number.
 - opening_question is one genuine question for the reader about the problem.
 - Whole page under ${ASSIGNMENT_MAX_WORDS} words. List the claim ids you relied on in citation_claim_ids.`,
-  user: (i) =>
-    [
-      `Company: ${i.company_name}. Template (${i.template_id}):\n${i.template}`,
-      `Problem: ${JSON.stringify(i.problem)}`,
-      `Candidate win (${i.matching_win.id}): ${i.matching_win.text}`,
-      quoted("brief_claims", JSON.stringify(i.brief.claims)),
-    ].join("\n\n"),
+  user: userPrompt,
   check: (i, o) => checkAssignment(i, o),
 };
 
+// Section lengths and rules: docs/research/pmm-playbook-research.md (KB) §Q8 Sections and length, How to deliver it;
+// §Q7 (never claim from outside); §Q9 (calibrated confidence); D110 (pricing only as questions); D111 (no 30-60-90).
+export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
+  id: "A8",
+  name: "Assignment Writer (brief)",
+  promptVersion: "a8-brief-v1",
+  tier: "top",
+  effort: "high",
+  input: A8Input,
+  output: A8BriefOutput,
+  budget: { maxOutputTokens: 8000, maxUserChars: 20_000 },
+  system: (_i, engine) => {
+    const s = assignmentSettings(engine);
+    return `You write a proof-of-work brief a candidate sends to one company alongside their application: one specific,
+checkable gap from public evidence and one asset that closes it. Fill the template sections, following the template's
+guidance for this level. Plain, direct sentences. No hype words. No em dashes.
+
+Sections:
+- headline: 10 to 15 words: the company name plus the one insight.
+- why_now: 50 words or less: tie to the live posting or a dated signal from the claims.
+- what_you_do_well: 60 to 100 words: one strength of the company, shown by a cited claim. Lead with it.
+- what_i_see: 200 to 300 words: 3 observed findings specific to the role's remit, each followed by its claim id in brackets, e.g. [c1].
+- hypotheses: 1 to 3 rows. basis names 2 or more source types; innocent_alternative is one harmless explanation;
+  confidence is one of the given terms; test_30_day is how to check it in 30 days with internal data.
+- sample_asset: 120 to 200 words: one shippable asset (for example a rewritten proof block, value proposition,
+  launch one-pager, battlecard outline or talk track) as the template asks.
+- questions: 3 numbered questions only the reader can answer, 40 to 60 words in total.
+- who_i_am: 50 words or less, using only facts in the candidate's win. Never change or add a number.
+- note: the short note sent with the brief, ${s.note_max_words ?? 100} words or less: why this company, the one gap, one specific ask. No greeting or sign-off.
+
+Rules:
+- All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
+- Company facts come only from the cited claims. Keep what you observed apart from what you infer.
+- Raise pricing only as a question, never as a finding. Never claim internal metrics, intent, loss reasons, prices paid, org or budget.
+- No 30-60-90 plan, SWOT or full go-to-market plan.
+- List the claim ids you relied on in citation_claim_ids.`;
+  },
+  user: userPrompt,
+  check: (i, o, engine) => checkBrief(i, o, assignmentSettings(engine)),
+};
+
 export function checkAssignment(i: A8Input, o: A8Output): string[] {
-  const errors: string[] = [];
-  const known = new Set(i.brief.claims.map((c) => c.id));
-  const unknown = o.citation_claim_ids.filter((id) => !known.has(id));
-  if (unknown.length) errors.push(`cites claims that are not in the brief: ${unknown.join(", ")}`);
-  const winNumbers = new Set(extractNumbers(i.matching_win.text));
-  const invented = extractNumbers(o.slots.matching_win).filter((n) => !winNumbers.has(n));
-  if (invented.length) errors.push(`matching_win adds numbers not in the win: ${invented.join(", ")}`);
+  const errors = checkCitations(i, o.citation_claim_ids);
+  errors.push(...checkWinNumbers(i, "matching_win", o.slots.matching_win));
   const words = countWords(Object.values(o.slots).join(" "));
   if (words > ASSIGNMENT_MAX_WORDS) errors.push(`${words} words; keep it under ${ASSIGNMENT_MAX_WORDS}`);
   if (/—/.test(Object.values(o.slots).join(" "))) errors.push("remove em dashes");
   return errors;
 }
 
-export function buildAssignment(i: A8Input, o: A8Output): AssignmentBody {
-  const cited = i.brief.claims.filter((c) => o.citation_claim_ids.includes(c.id));
-  const citations = cited.map((c) => ({ claim_id: c.id, source_url: c.source_url, observed_at: c.observed_at, text: c.text }));
-  const slots: Record<string, string> = {
-    ...o.slots,
-    citations: citations.map((c) => `[${c.claim_id}] ${c.source_url} (${c.observed_at})`).join("; "),
-  };
-  const markdown = i.template
+export function checkBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings): string[] {
+  const errors = checkCitations(i, o.citation_claim_ids);
+  errors.push(...checkWinNumbers(i, "who_i_am", o.sections.who_i_am));
+  const words = sectionWords("kb_brief", briefSlots(o));
+  if (words > s.max_words) errors.push(`${words} words; keep the brief to ${s.max_words} or fewer`);
+  if (s.min_words && words < s.min_words) errors.push(`${words} words; the brief needs at least ${s.min_words}`);
+  const noteWords = countWords(o.note);
+  if (s.note_max_words && noteWords > s.note_max_words) errors.push(`note is ${noteWords} words; keep it to ${s.note_max_words} or fewer`);
+  if (/—/.test(JSON.stringify(o))) errors.push("remove em dashes");
+  return errors;
+}
+
+function checkCitations(i: A8Input, ids: string[]): string[] {
+  const known = new Set(i.brief.claims.map((c) => c.id));
+  const unknown = ids.filter((id) => !known.has(id));
+  return unknown.length ? [`cites claims that are not in the brief: ${unknown.join(", ")}`] : [];
+}
+
+function checkWinNumbers(i: A8Input, field: string, text: string): string[] {
+  const winNumbers = new Set(extractNumbers(i.matching_win.text));
+  const invented = extractNumbers(text).filter((n) => !winNumbers.has(n));
+  return invented.length ? [`${field} adds numbers not in the win: ${invented.join(", ")}`] : [];
+}
+
+/** KB §Q8 section 4 as a table; pipes inside cells would break it. */
+export function hypothesesTable(rows: A8BriefOutput["hypotheses"]): string {
+  const cell = (s: string) => s.replaceAll("|", "/").replace(/\s+/g, " ").trim();
+  return [
+    "| Hypothesis | Basis | Innocent alternative | Confidence | 30-day test |",
+    "|---|---|---|---|---|",
+    ...rows.map((r) => `| ${[r.hypothesis, r.basis, r.innocent_alternative, r.confidence, r.test_30_day].map(cell).join(" | ")} |`),
+  ].join("\n");
+}
+
+function briefSlots(o: A8BriefOutput): Record<string, string> {
+  return { ...o.sections, hypotheses: hypothesesTable(o.hypotheses) };
+}
+
+function citationsOf(i: A8Input, ids: string[]) {
+  return i.brief.claims.filter((c) => ids.includes(c.id)).map((c) => ({ claim_id: c.id, source_url: c.source_url, observed_at: c.observed_at, text: c.text }));
+}
+
+function fill(template: string, slots: Record<string, string>, citations: { claim_id: string; source_url: string; observed_at: string }[]): string {
+  const all: Record<string, string> = { ...slots, citations: citations.map((c) => `[${c.claim_id}] ${c.source_url} (${c.observed_at})`).join("; ") };
+  return template
     .replace(/<!--[\s\S]*?-->\n?/g, "")
-    .replace(/\{\{(\w+)\}\}/g, (_m, k: string) => slots[k] ?? "")
+    .replace(/\{\{(\w+)\}\}/g, (_m, k: string) => all[k] ?? "")
     .trim();
-  return AssignmentBody.parse({ template_id: i.template_id, slots: o.slots, citations, markdown, word_count: countWords(markdown) });
 }
 
-export function pickTemplate(engine: EngineConfig, index: number): EngineConfig["assignment_templates"][number] {
-  return engine.assignment_templates[index % engine.assignment_templates.length]!;
+export function buildAssignment(i: A8Input, o: A8Output): AssignmentBody {
+  const citations = citationsOf(i, o.citation_claim_ids);
+  const markdown = fill(i.template, o.slots, citations);
+  return AssignmentBody.parse({ layout: "one_page", template_id: i.template_id, slots: o.slots, citations, markdown, word_count: countWords(markdown) });
 }
 
-function countWords(s: string): number {
-  return s.split(/\s+/).filter(Boolean).length;
+export function buildBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings): AssignmentBody {
+  const citations = citationsOf(i, o.citation_claim_ids);
+  const slots = briefSlots(o);
+  return AssignmentBody.parse({
+    layout: "kb_brief", template_id: i.template_id, slots, note: o.note,
+    limits: { min_words: s.min_words, max_words: s.max_words, note_max_words: s.note_max_words }, loom: s.loom,
+    citations, markdown: fill(i.template, slots, citations), word_count: sectionWords("kb_brief", slots),
+  });
+}
+
+/** The writer, its code checks and its builder for the engine's layout. Callers stay layout-agnostic. */
+export function assignmentWriterFor(engine: EngineConfig) {
+  const s = assignmentSettings(engine);
+  if (s.layout === "kb_brief") {
+    return {
+      def: A8BriefWriter as AgentDef<A8Input, unknown>,
+      check: (i: A8Input, o: unknown) => checkBrief(i, o as A8BriefOutput, s),
+      build: (i: A8Input, o: unknown) => buildBrief(i, o as A8BriefOutput, s),
+    };
+  }
+  return {
+    def: A8AssignmentWriter as AgentDef<A8Input, unknown>,
+    check: (i: A8Input, o: unknown) => checkAssignment(i, o as A8Output),
+    build: (i: A8Input, o: unknown) => buildAssignment(i, o as A8Output),
+  };
+}
+
+export interface TemplateContext {
+  seniority?: Seniority | null;
+  lanes?: string[];
+}
+
+/**
+ * Rotation (default): the index-th template. by_level (D113): templates whose lanes include one of the user's lanes
+ * come first, then those for any lane; among them, one whose levels include the candidate's seniority. Templates
+ * tied to other lanes are never picked. Ties rotate by index.
+ */
+export function pickTemplate(engine: EngineConfig, index: number, ctx: TemplateContext = {}): EngineConfig["assignment_templates"][number] {
+  const all = engine.assignment_templates;
+  if (assignmentSettings(engine).selection === "by_level") {
+    const lanes = ctx.lanes ?? [];
+    const score = (t: (typeof all)[number]) => {
+      if (t.lanes.length && !t.lanes.some((l) => lanes.includes(l))) return -1;
+      const lane = t.lanes.length ? 2 : 0;
+      const level = ctx.seniority && t.levels.includes(ctx.seniority) ? 1 : 0;
+      return lane + level;
+    };
+    const best = Math.max(...all.map(score));
+    // best 0: no lane or level match; rotate over templates not tied to another lane.
+    const matches = all.filter((t) => score(t) === best && best >= 0);
+    if (matches.length) return matches[index % matches.length]!;
+  }
+  return all[index % all.length]!;
 }

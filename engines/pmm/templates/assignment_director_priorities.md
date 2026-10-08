@@ -1,26 +1,30 @@
-<!-- DRAFT: research-only, awaiting expert review. Structure: KB §Q10 (Director / Head of PMM): three ranked priorities,
-     a diagnostic plan (who you'd talk to, what data you'd pull), the first decision you'd expect to make, and one
-     commitment held. Never a full unsolicited 30-60-90 plan or an org chart (KB §Q10 Agent rules 3). -->
-<!-- Slot mapping: title = Headline; problem_statement = What I see (Observed); why_it_matters = How I'd learn
-     (diagnostic plan); move_1..move_3 = Three priorities, in order; matching_win = One commitment I held and my
-     attainment against it; opening_question = Question for our conversation. Tone: decisive on order, humble on facts. -->
-<!-- D111: never send a 30-60-90 plan unsolicited; Directors get this brief. The 30-60-90 is for interviews only (KB §Q3 Agent rules 5 is the interview case). -->
-# {{title}}
+<!-- DRAFT: research-only, awaiting expert review. Layout: kb_brief, KB §Q8 Sections and length (sections 0 to 7,
+     about 800-1,000 words, D113). Every heading below is fixed by the template; the headline states the point. -->
+<!-- Level: Director / Head of PMM. KB §Q10 How the brief changes (Director / Head); Agent rules 3: three ranked
+     priorities, how I'd learn first (who I'd talk to, what data I'd pull), and the first decision I'd expect to make. Put
+     these in sample_asset. who_i_am: one commitment held and the attainment against it, from the candidate's win only.
+     D111: never a 30-60-90 plan in this brief; the 30-60-90 is for interviews only (KB §Q3 Agent rules 5). -->
+# {{headline}}
+
+## Why this role, why now
+{{why_now}}
+
+## What you do well
+{{what_you_do_well}}
 
 ## What I see
-{{problem_statement}}
+{{what_i_see}}
+
 Sources: {{citations}}
 
-## How I'd learn first
-{{why_it_matters}}
+## Hypotheses
+{{hypotheses}}
 
-## Three priorities, in order
-1. {{move_1}}
-2. {{move_2}}
-3. {{move_3}}
+## Three priorities, in order, and how I'd learn first
+{{sample_asset}}
+
+## 3 questions for our conversation
+{{questions}}
 
 ## A commitment I held
-{{matching_win}}
-
-## A question for our conversation
-{{opening_question}}
+{{who_i_am}}

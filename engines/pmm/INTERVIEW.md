@@ -12,3 +12,13 @@ mapped to GAPS.md and QUESTIONS.md, so their answers can be applied rule by rule
    d. Two follow-ups: how far apart? (D112, G6)
 4. Which signals tell you a company needs PMM help before it posts a role, and how long does each stay relevant? (G4, G5)
 5. What would make you reject a candidate's brief on sight? (assignment_critic_rules)
+6. Role titles we exclude by default (D108, approved by Manish with guards, D117). Please confirm or correct:
+   "content marketing", "content marketer", "content writer", "content strategist", "copywriter", "social media",
+   "marketing coordinator", "event marketing", "events marketing". A title that also says "product marketing",
+   "demand gen" or "demand generation" is never excluded. Would you hire any of these titles into a PMM or demand gen
+   role at manager to director level?
+7. Stakeholders by company stage (D116, from PR §6): at seed/Series A, the founder or CEO, then the head of sales (PMM)
+   or head of marketing (demand gen); at Series B-C, the head or director of PMM (or head of demand gen / growth), then
+   the VP Marketing or CMO; at growth/public, the director of PMM for the product line (or director of demand gen).
+   Right first contact at each stage? (G1)
+8. One contact per company, or two to three? (Q36)

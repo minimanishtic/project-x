@@ -1,28 +1,29 @@
-<!-- DRAFT: research-only, awaiting expert review. Structure: KB §Q8 Sections and length; §Q10 (Senior PMM): an asset
-     the candidate clearly owns, plus one trade-off they'd make and how they'd measure it (Agent rules 2). -->
-<!-- Slot mapping: title = Headline; problem_statement = What I see (Observed); why_it_matters = My read (hypothesis);
-     move_1 = The asset; move_2 = The trade-off I'd make (and what it gives up); move_3 = How I'd measure it;
-     matching_win = Owned work with results (KB §Q10 proof to attach); opening_question = Question for our conversation. -->
-# {{title}}
+<!-- DRAFT: research-only, awaiting expert review. Layout: kb_brief, KB §Q8 Sections and length (sections 0 to 7,
+     about 800-1,000 words, D113). Every heading below is fixed by the template; the headline states the point. -->
+<!-- Level: Senior PMM. KB §Q10 How the brief changes (Senior PMM); Agent rules 2: an asset the candidate clearly owns,
+     plus the one trade-off they'd make (and what it gives up) and how they'd measure it. Put all three in sample_asset.
+     who_i_am: owned work with results, from the candidate's win only. -->
+# {{headline}}
+
+## Why this role, why now
+{{why_now}}
+
+## What you do well
+{{what_you_do_well}}
 
 ## What I see
-{{problem_statement}}
+{{what_i_see}}
+
 Sources: {{citations}}
 
-## My read
-{{why_it_matters}}
+## Hypotheses
+{{hypotheses}}
 
-## The asset
-{{move_1}}
+## The asset, the trade-off and how I'd measure it
+{{sample_asset}}
 
-## The trade-off I'd make
-{{move_2}}
+## 3 questions for our conversation
+{{questions}}
 
-## How I'd measure it
-{{move_3}}
-
-## Work I owned, with results
-{{matching_win}}
-
-## A question for our conversation
-{{opening_question}}
+## Work I owned
+{{who_i_am}}

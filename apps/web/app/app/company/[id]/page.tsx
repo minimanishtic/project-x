@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/client";
 import { Card, PageTitle, Source, StageTracker, StatusPill } from "@/components/ui";
-import { defendItChecklist, type Slots } from "@/lib/edits";
+import { AssignmentBody } from "@app/schemas";
+import { defendItChecklist } from "@/lib/edits";
 import { AssignmentEditor, Checklist } from "../../editors";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
@@ -20,7 +21,7 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
   const [problems, assignment, gates] = await Promise.all([problemsFor(db, id), releasedAssignment(db, id), waitingGates(db, uc.campaignId)]);
   const g3 = gates.find((g) => g.kind === "g3" && g.user_company_id === id);
   const pdf = await signedUrl(assignment?.file_path ?? null);
-  const body = assignment?.body_json as { markdown?: string; slots: Slots; citations: { claim_id: string; text: string; source_url: string; observed_at: string }[] } | undefined;
+  const body = assignment ? AssignmentBody.parse(assignment.body_json) : undefined;
   const claims = uc.company.brief?.claims ?? [];
   return (
     <main className="space-y-4">
@@ -46,7 +47,16 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
           <div className="mt-2 space-y-3">
             <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body?.markdown}</pre>
             {pdf ? <a className="text-sm underline" href={pdf}>Download PDF</a> : <p className="text-sm text-blue-800">Running: updating the PDF.</p>}
-            {g3 && body && <AssignmentEditor id={assignment.id} slots={body.slots} />}
+            {body?.note && (
+              <div>
+                <h3 className="text-sm font-medium">Note to send with the brief</h3>
+                <pre className="mt-1 whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body.note}</pre>
+              </div>
+            )}
+            {body?.loom === "optional_user_recorded" && (
+              <p className="text-sm text-neutral-700">Optional: record a Loom of 2 minutes or less that walks through the gap next to the company&apos;s page. You record it; we do not.</p>
+            )}
+            {g3 && body && <AssignmentEditor id={assignment.id} layout={body.layout} slots={body.slots} note={body.note} limits={body.limits} />}
           </div>
         )}
       </Card>

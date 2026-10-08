@@ -52,7 +52,11 @@ export function prefilterRole(r: RolePosting, f: CompiledFilters, engine: Engine
   if (industry) return { decision: "reject", rule: "excluded_industry", detail: industry };
 
   // gods-i:agents/prefilter.py:183 — role families match the TITLE only, never the body.
-  const family = containsAny(r.title, f.excluded_role_families);
+  // D117: engine-default exclusions never reject a title that also names a guarded target (e.g. "product marketing");
+  // the user's own exclusions always apply.
+  const defaults = new Set(engine.prefilter.default_excluded_role_families.map((d) => d.toLowerCase()));
+  const guarded = !!containsAny(r.title, engine.prefilter.role_family_exclusion_guards);
+  const family = containsAny(r.title, guarded ? f.excluded_role_families.filter((x) => !defaults.has(x.toLowerCase())) : f.excluded_role_families);
   if (family) return { decision: "reject", rule: "excluded_role_family", detail: family };
 
   if (JUNIOR_TITLE_RE.test(r.title)) return { decision: "reject", rule: "junior_by_title", detail: r.title };
