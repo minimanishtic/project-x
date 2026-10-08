@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-08 · Q36 to Q38: contacts, brief headings, proof-of-work length
+- Did: up to 2 contacts per company (caps 2 per company, 30 per cycle), PMM picks one lead plus the recruiter (D119); A8 writes point-first headings per brief section (D120, a8-brief-v2); BRIEF and SPEC say proof-of-work length is set per engine (D121). PMM engine 0.3.0. pnpm verify: 220 unit, 148 integration passed; demo evals pmm 270/270, product 230/230, bd 230/230.
+- Changed: core caps, schemas (contact role and mix, brief headings), agents A8/A11/demo, trigger stakeholders, web editor and edits, engines/pmm, docs BRIEF/SPEC/BUILD_PLAN/DECISIONS/QUESTIONS.
+- Learned: pickContacts never used its min option; the product engine now caps at 2 contacts (was 3) as Manish asked for every engine.
+- Next: expert answers; PMM engine approval before any live run; A1 checker fix.
+- Spend: none (demo evals only)
+
 ## 2026-10-08 · PMM 0.2.0: PR gap-fill, KB brief layout, stakeholders by stage
 - Did: added PR (Q34 closed, D112 citation checked in PR); PMM engine 0.2.0: kb_brief layout (800-1,000 words, note, template by level; D118), stakeholders by stage and lane (D116), exclusion guards (D117), H5/H6/H7/H12, first-message target, 4 critic criteria. pnpm verify: 216 unit, 148 integration passed; demo evals pmm 270/270, product 230/230, bd 230/230.
 - Changed: packages/schemas (assignment layouts, engine assignment/stages/guards), agents (A8 brief writer, A11 targets, A13 a13-v3, demo), core prefilter, trigger workflow and stakeholders, docs PDF, web editor and edits, evals; engines/pmm/*; DECISIONS D116 to D118; QUESTIONS Q35 closed, Q36 to Q38 opened.

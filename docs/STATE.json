@@ -1,17 +1,16 @@
 {
-  "updated_at": "2026-10-08T09:37:48Z",
-  "updated_by_session": "2026-10-08 PMM 0.2.0 PR gap-fill and KB brief layout (Claude Code)",
+  "updated_at": "2026-10-08T10:40:42Z",
+  "updated_by_session": "2026-10-08 Q36 to Q38 (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "abd3f7d",
-  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.2.0 research-only in engines/pmm (KB primary, PR fills gaps; D107 to D118); awaiting expert answers, Q36 to Q38 and Manish's approval; no live run until Q21 is settled. S.2 to S.6 not started.",
+  "last_commit": "d49e29f",
+  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.3.0 research-only in engines/pmm (KB primary, PR fills gaps; D107 to D121); awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.2 to S.6 not started.",
   "engines": {
-    "pmm_b2b_saas": "draft 0.2.0, research-only: engines/pmm; kb_brief layout by level (D118), stakeholders by stage (D116), exclusion guards (D117); demo evals 270/270; expert answers pending",
+    "pmm_b2b_saas": "draft 0.3.0, research-only: engines/pmm; kb_brief with point-first headings (D118, D120), stakeholders by stage (D116), one lead plus recruiter (D119), exclusion guards (D117); demo evals 270/270; expert answers pending",
     "partnerships_b2b_saas": "not started: follows PMM with the same method (D96)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0 status draft (D93); my-preferences-bd.json is stale (D97)",
     "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
   },
   "next_actions": [
-    "Get Manish's answers on Q36 (contacts per company), Q37 (brief headings) and Q38 (one-page wording in BRIEF and SPEC)",
     "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md (INTERVIEW.md items 1 to 8)",
     "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text): code only, no spend"
   ],
@@ -20,9 +19,6 @@
     "No consented practitioner test CV for the PMM and partnerships engines (Q21)"
   ],
   "waiting_on_manish": [
-    "Q36 contacts per company",
-    "Q37 brief headings",
-    "Q38 one-page wording in BRIEF and SPEC",
     "Expert questionnaire answers (to docs/research/interviews/<date>-<role>.md)",
     "Q21 test CV",
     "Q22 confirm the segment decision rule",
