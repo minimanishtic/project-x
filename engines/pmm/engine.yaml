@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.1.0.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.1.1.
 # STATUS: draft, research-only, awaiting expert review (D96). No expert questionnaire answers exist yet.
 # Every rule cites its source file and section:
 #   KB = docs/research/pmm-playbook-research.md ("PMM Job Hunt Agent — Research Knowledge Base", 2026-10-06;
@@ -6,10 +6,11 @@
 #   NR = docs/research/launch-niche-report.md (2026-10-05)
 # Grades in brackets are the KB's own evidence grades (A primary, B secondary, C inferred).
 # PLACEHOLDER marks a value the schema requires but no source gives. Those are gaps, listed in engines/pmm/GAPS.md,
-# and must be replaced by expert input. Where sources disagree, nothing here picks a side (QUESTIONS.md Q27 to Q32).
+# and must be replaced by expert input. KB is the primary playbook; other sources only fill KB's gaps, and KB wins
+# conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.1.0
+version: 0.1.1
 status: draft
 
 selection_rubric:
@@ -98,6 +99,7 @@ role_rubric:
       guidance:
         - "Feeder lists like SE, DevRel, engineering, Kubernetes or SQL mean technical (3) or developer (4) marketing. A named vertical buyer means 5. Win/loss plus research methods means 6. A required AE track record means sales enablement, not PMM. Program-management or product-ops wording means 8. (KB §Q1 Agent rules 1)"
         - "Pricing-only and growth-PMM roles are not main targets unless the candidate has a consulting or monetization background. (KB §Q1 Agent rules 5)"
+        - "Launch targets are core PMM (families 1 and 2) and demand gen; the nine families stay the classifier. Content and execution marketing are not targets; growth/PLG is not a main target. (D108, D109)"
       source: "KB §Q1 The nine job families; Agent rules 1, 3a, 5 [A/B]; weight PLACEHOLDER"
     - id: level_match
       weight: 0.20
@@ -138,10 +140,11 @@ prefilter:
   placeholder_title_patterns: ["talent pool", "general application", "future opportunities", "expression of interest"]
   junior_title_tokens: ["intern", "internship", "trainee"]
   default_excluded_industries: []
-  # Left empty on purpose: NR says exclude content and execution marketers; KB keeps all nine families (QUESTIONS Q27).
-  default_excluded_role_families: []
+  # D108: content and execution marketing are not target families. Titles below are an inference from NR's
+  # 'content and execution marketers' (no source lists titles); matched as substrings of the job TITLE only.
+  default_excluded_role_families: ["content marketing", "content marketer", "content writer", "content strategist", "copywriter", "social media", "marketing coordinator", "event marketing", "events marketing"]
   jd_head_chars: 2000
-  source: "Structural values copied from engines/product (Gods-i prefilter), not PMM research; exclusions left empty (gap, Q27)"
+  source: "Structural values copied from engines/product (Gods-i prefilter), not PMM research; role-family exclusions per D108 (titles inferred from NR §One launch niche 'Two scoping choices'); no default industry exclusions (gap)"
 
 signals:
   - type: gtm_hiring_burst
@@ -212,6 +215,8 @@ problem_playbook:
       source: "KB §Q6 Agent rules 2; Problems that look obvious from outside [B]"
     - text: "Never infer loss reasons, pricing levels or churn causes from public data; mark them unknowable and suggest win/loss interviews, deal reviews or call shadowing."
       source: "KB §Q6 Agent rules 5 [B]"
+    - text: "Raise pricing only as questions, never as findings. List packaging (what is published) may be observed; pricing levels may not be judged."
+      source: "D110; KB §Q6/§Q7 [A/B]"
     - text: "Never claim intent or causation, internal metrics, whether something works, real loss/churn/buying reasons, prices actually paid, people/org/budget, unstated roadmap, or customer mix."
       source: "KB §Q7 Part 1 What can never be judged from outside [A]"
     - text: "Collapse copies and rewrites of one original (press release, rewrites, reposts, syndicated reviews) into one source before counting."
@@ -267,11 +272,11 @@ outreach_angles:
     source: "KB §Q8 How to deliver it; Agent rules 5 [A- referral data, B note rules]"
 
 outreach_timing:
-  # KB disagrees internally: §Q8 'up to 3 follow-ups, 4-7 days apart' vs §Q12 'one follow-up after about 7 days, then stop'
-  # (QUESTIONS Q31). The schema requires two follow-ups; values below are PLACEHOLDERS that fit §Q8's spacing only.
+  # Two follow-ups (D112: Manish chose the middle of KB §Q8's 3 and §Q12's 1). Spacing is still a PLACEHOLDER
+  # within KB §Q8's 'about 4-7 days' (marked inference by KB).
   follow_up_1_business_days: 5
   follow_up_2_business_days: 10
-  source: "PLACEHOLDER pending Q31: KB §Q8 Agent rules 5 (spacing 'about 4-7 days', marked inference) vs KB §Q12 Agent rules 4 (one follow-up after about 7 days)"
+  source: "Count: D112. Spacing PLACEHOLDER: KB §Q8 Agent rules 5 ('about 4-7 days', marked inference)"
 
 critic_rules:
   max_words_email: 100

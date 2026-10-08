@@ -3,7 +3,7 @@
      why_it_matters = 4 Hypothesis (Q9 sentence pattern); move_1 = 5 One sample asset; move_2 = 4 the 30-day test;
      move_3 = Assumptions and what would change my mind (Q9 Agent rules 4); matching_win = 2 What you do well;
      opening_question = 6 Questions for our conversation. KB sections 1 (why this role, why now) and 7 (who I am) have no slot. -->
-<!-- Conflict (QUESTIONS Q32): KB brief is 800-1,000 words; our page is capped at 450 words. -->
+<!-- D113: the brief becomes 800-1,000 words plus a short note, template by level. Code change pending Manish's approval of the design (Q35); the code still caps at 450 words. -->
 # {{title}}
 
 ## What I see

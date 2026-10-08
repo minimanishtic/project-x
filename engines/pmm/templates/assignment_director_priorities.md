@@ -4,7 +4,7 @@
 <!-- Slot mapping: title = Headline; problem_statement = What I see (Observed); why_it_matters = How I'd learn
      (diagnostic plan); move_1..move_3 = Three priorities, in order; matching_win = One commitment I held and my
      attainment against it; opening_question = Question for our conversation. Tone: decisive on order, humble on facts. -->
-<!-- Conflict (QUESTIONS Q30): KB §Q3 Agent rules 5 says prepare a 30-60-90 plan for Director roles; §Q8/§Q10 say never unsolicited. -->
+<!-- D111: never send a 30-60-90 plan unsolicited; Directors get this brief. The 30-60-90 is for interviews only (KB §Q3 Agent rules 5 is the interview case). -->
 # {{title}}
 
 ## What I see
