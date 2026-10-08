@@ -244,7 +244,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Goal:** sell both segments side by side and keep the one with more paid seats (decision rule proposed in BRIEF, Q22).
 
 **Tasks (not yet specced or approved; order to be confirmed)**
-- [ ] S.1 PMM engine (`engines/pmm_b2b_saas`) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
+- [ ] S.1 PMM engine (`engines/pmm`; research-only draft 0.1.0 written 2026-10-08, awaiting expert answers and approval) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
 - [ ] S.2 Partnerships engine (`engines/partnerships_b2b_saas`), same method, after PMM.
 - [ ] S.3 Razorpay subscription billing replacing Stripe (D98); separate billing prompt to follow.
 - [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.

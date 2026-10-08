@@ -120,7 +120,7 @@ repo/
   packages/integrations/     claude, apify, apollo, gmail, stripe (unused; Razorpay replaces it, D98), resend, langfuse adapters
   packages/docs/             CV parse, CV render (PDF/DOCX), assignment render
   packages/core/             scoring math, caps, fact-lock, idempotency keys, cost ledger
-  engines/pmm_b2b_saas/      launch engine, not started: built from expert answers (D93, D96)
+  engines/pmm/               launch engine: research-only draft 0.1.0 (D93, D96, D103); expert answers pending
   engines/partnerships_b2b_saas/  launch engine, not started: after PMM, same method (D93, D96)
   engines/product/           product management engine package (rubric, signals, playbook, templates, evals); draft, hidden (D93)
   engines/bd/                B2C BD/category engine; draft, hidden (D93)

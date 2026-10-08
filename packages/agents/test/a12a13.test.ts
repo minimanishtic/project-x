@@ -129,4 +129,15 @@ describe("A13 critic gate", () => {
     expect(bad.pass).toBe(false);
     expect(llm.requests).toHaveLength(1);
   });
+
+  it("uses an engine's own assignment rubric when it has one (D104), else the built-in rules", async () => {
+    const { loadEngine } = await import("@app/engines");
+    const pmm = loadEngine("pmm").config;
+    const withRubric = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, pmm);
+    expect(withRubric).toContain(pmm.assignment_critic_rules[0]!.text);
+    expect(withRubric).not.toContain(ASSIGNMENT_CRITIC_RULES[0]!);
+    const builtIn = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    expect(builtIn).toContain(ASSIGNMENT_CRITIC_RULES[0]!);
+  });
 });
+

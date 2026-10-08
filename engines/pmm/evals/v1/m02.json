@@ -1,0 +1,168 @@
+{
+ "id": "m02",
+ "draft": true,
+ "note": "DRAFT: synthetic US B2B SaaS profile (KB Q3 Senior; Q1 family 5 segment), fictional; needs expert review or a consented practitioner CV (Q21)",
+ "cv": {
+  "name": "Jordan Pike",
+  "headline": "Senior Product Marketing Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Cloud Co",
+    "title": "Senior Product Marketing Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Owned positioning for the mid-market segment, growing segment pipeline by 32% in 4 quarters.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "32%",
+       "4"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Influenced the roadmap for 2 features through a 30-account win/loss program.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "2",
+       "30"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.8
+     },
+     {
+      "id": "r1-b3",
+      "text": "Mentored 2 product marketing managers.",
+      "category": "team_leadership",
+      "metrics": [
+       "2"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.7
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Product Marketing Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Supported 6 launches across email, web and events in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "6"
+      ],
+      "ats_keywords": [
+       "launches"
+      ],
+      "weight": 0.6
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Positioning",
+   "Messaging",
+   "Launches",
+   "Sales enablement"
+  ],
+  "awards": [],
+  "industries": [
+   "security"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 8,
+  "facts": {
+   "employers": [
+    "Example Cloud Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Senior Product Marketing Manager",
+    "Product Marketing Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "32%",
+    "4",
+    "2",
+    "30",
+    "6"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote - US"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_c",
+   "growth"
+  ],
+  "industries_in": [
+   "security"
+  ],
+  "industries_out": [],
+  "role_families_out": [],
+  "target_lanes": [
+   "product_marketing"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_c",
+   "growth"
+  ],
+  "min_companies": 10
+ }
+}

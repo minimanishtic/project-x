@@ -1,0 +1,169 @@
+{
+ "id": "m05",
+ "draft": true,
+ "note": "DRAFT: synthetic US B2B SaaS profile (KB Q10 DG IC), fictional; needs expert review or a consented practitioner CV (Q21)",
+ "cv": {
+  "name": "Casey Ortiz",
+  "headline": "Demand Generation Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Cloud Co",
+    "title": "Demand Generation Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Managed a $1.2M annual paid budget and grew sourced pipeline 41% year over year.",
+      "category": "growth",
+      "metrics": [
+       "1.2m",
+       "41%"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Ran 25 landing-page experiments; 6 shipped as winners.",
+      "category": "growth",
+      "metrics": [
+       "25",
+       "6"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.8
+     },
+     {
+      "id": "r1-b3",
+      "text": "Rebuilt lead scoring with sales, cutting time to first touch from 3 days to 1 day.",
+      "category": "team_leadership",
+      "metrics": [
+       "3days",
+       "1day"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.7
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Marketing Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Supported 6 launches across email, web and events in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "6"
+      ],
+      "ats_keywords": [
+       "launches"
+      ],
+      "weight": 0.6
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Demand generation",
+   "Paid acquisition",
+   "Experimentation",
+   "Attribution"
+  ],
+  "awards": [],
+  "industries": [
+   "martech"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 6,
+  "facts": {
+   "employers": [
+    "Example Cloud Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Demand Generation Manager",
+    "Marketing Manager"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "1.2m",
+    "41%",
+    "25",
+    "6",
+    "3days",
+    "1day"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote - US"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_a",
+   "series_b"
+  ],
+  "industries_in": [
+   "martech"
+  ],
+  "industries_out": [],
+  "role_families_out": [],
+  "target_lanes": [
+   "demand_generation"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_a",
+   "series_b"
+  ],
+  "min_companies": 10
+ }
+}

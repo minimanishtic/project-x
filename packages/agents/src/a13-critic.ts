@@ -39,10 +39,10 @@ export const ASSIGNMENT_CRITIC_RULES = [
 ];
 
 const RUBRIC: Record<A13Input["kind"], (engine: Parameters<AgentDef<A13Input, A13Output>["system"]>[1]) => string> = {
-  assignment: () => `You review a one-page 30-day plan (an "assignment") that a job seeker attaches to a cold email to a hiring manager.
+  assignment: (engine) => `You review a one-page 30-day plan (an "assignment") that a job seeker attaches to a cold email to a hiring manager.
 It is a working document, not an email: do not ask for a greeting, sign-off, opt-out line or a stated ask.
 Fail it if any of these is not true:
-- ${ASSIGNMENT_CRITIC_RULES.join("\n- ")}
+- ${(engine.assignment_critic_rules.length ? engine.assignment_critic_rules.map((r) => r.text) : ASSIGNMENT_CRITIC_RULES).join("\n- ")}
 Score 0 to 10 for how useful and credible a hiring manager would find it.`,
   email: (engine) => `You review a cold email a job seeker will send to a hiring manager. The signature and opt-out line are added by code and are included in the draft you see.
 Fail it if any of these is true:

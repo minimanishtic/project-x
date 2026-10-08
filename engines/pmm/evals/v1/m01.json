@@ -1,0 +1,168 @@
+{
+ "id": "m01",
+ "draft": true,
+ "note": "DRAFT: synthetic US B2B SaaS profile (KB Q3 PMM level; Q1 family 1 core), fictional; needs expert review or a consented practitioner CV (Q21)",
+ "cv": {
+  "name": "Avery Cole",
+  "headline": "Product Marketing Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Cloud Co",
+    "title": "Product Marketing Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Led messaging for 3 product launches, lifting trial-to-paid conversion from 4.1% to 5.6%.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "3",
+       "4.1%",
+       "5.6%"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Built a sales enablement kit used by 40 account executives.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "40"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.8
+     },
+     {
+      "id": "r1-b3",
+      "text": "Ran 12 customer interviews to rewrite the positioning for the observability product line.",
+      "category": "team_leadership",
+      "metrics": [
+       "12"
+      ],
+      "ats_keywords": [
+       "product marketing"
+      ],
+      "weight": 0.7
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Product Marketing Associate",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Supported 6 launches across email, web and events in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "6"
+      ],
+      "ats_keywords": [
+       "launches"
+      ],
+      "weight": 0.6
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Positioning",
+   "Messaging",
+   "Launches",
+   "Sales enablement"
+  ],
+  "awards": [],
+  "industries": [
+   "devtools"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 6,
+  "facts": {
+   "employers": [
+    "Example Cloud Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Product Marketing Manager",
+    "Product Marketing Associate"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "3",
+    "4.1%",
+    "5.6%",
+    "40",
+    "12",
+    "6"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote - US"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_b",
+   "series_c"
+  ],
+  "industries_in": [
+   "devtools"
+  ],
+  "industries_out": [],
+  "role_families_out": [],
+  "target_lanes": [
+   "product_marketing"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_b",
+   "series_c"
+  ],
+  "min_companies": 10
+ }
+}

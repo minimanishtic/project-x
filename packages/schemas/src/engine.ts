@@ -4,7 +4,8 @@ import { z } from "zod";
 // Every content item may carry `source` (e.g. "gods-i:agents/prefilter.py:9-14") and `draft: true`
 // until the founder approves it (CLAUDE.md: never invent practitioner knowledge).
 
-export const EngineFunction = z.enum(["product", "bd", "sales", "marketing", "project_management", "hr"]);
+// "pmm": product marketing / demand gen, US B2B SaaS (D93). Not offered in the app until its engine is approved.
+export const EngineFunction = z.enum(["product", "bd", "sales", "marketing", "project_management", "hr", "pmm"]);
 export type EngineFunction = z.infer<typeof EngineFunction>;
 
 const Provenance = {
@@ -139,6 +140,8 @@ export const EngineConfig = z
       format: z.array(GuidanceItem),
     }),
     research_rules: z.array(GuidanceItem),
+    /** Engine-specific assignment critic rubric (A13). Empty: the critic uses ASSIGNMENT_CRITIC_RULES (D90). */
+    assignment_critic_rules: z.array(GuidanceItem).default([]),
   })
   .superRefine((e, ctx) => {
     const sum = (xs: { weight: number }[]) => Math.round(xs.reduce((s, x) => s + x.weight, 0) * 1000) / 1000;

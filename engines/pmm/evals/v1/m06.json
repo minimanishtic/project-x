@@ -1,0 +1,167 @@
+{
+ "id": "m06",
+ "draft": true,
+ "note": "DRAFT: synthetic US B2B SaaS profile (KB Q10 DG Senior), fictional; needs expert review or a consented practitioner CV (Q21)",
+ "cv": {
+  "name": "Taylor Brooks",
+  "headline": "Senior Demand Generation Manager",
+  "summary": null,
+  "location": null,
+  "roles": [
+   {
+    "id": "r1",
+    "employer": "Example Cloud Co",
+    "title": "Senior Demand Generation Manager",
+    "start": "2020-01",
+    "end": "present",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r1-b1",
+      "text": "Committed to $9M of marketing-sourced pipeline and delivered $10.4M.",
+      "category": "growth",
+      "metrics": [
+       "9m",
+       "10.4m"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.9
+     },
+     {
+      "id": "r1-b2",
+      "text": "Launched an account-based program for 200 enterprise accounts.",
+      "category": "growth",
+      "metrics": [
+       "200"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.8
+     },
+     {
+      "id": "r1-b3",
+      "text": "Moved budget from paid social to partner webinars, lowering cost per opportunity by 22%.",
+      "category": "team_leadership",
+      "metrics": [
+       "22%"
+      ],
+      "ats_keywords": [
+       "demand generation"
+      ],
+      "weight": 0.7
+     }
+    ]
+   },
+   {
+    "id": "r2",
+    "employer": "Example Earlier Co",
+    "title": "Marketing Manager",
+    "start": "2015-06",
+    "end": "2019-12",
+    "location": null,
+    "bullets": [
+     {
+      "id": "r2-b1",
+      "text": "Supported 6 launches across email, web and events in one year.",
+      "category": "marketing_gtm",
+      "metrics": [
+       "6"
+      ],
+      "ats_keywords": [
+       "launches"
+      ],
+      "weight": 0.6
+     }
+    ]
+   }
+  ],
+  "education": [
+   {
+    "institution": "Example University",
+    "qualification": "MBA",
+    "year": "2015"
+   }
+  ],
+  "skills": [
+   "Demand generation",
+   "Paid acquisition",
+   "Experimentation",
+   "Attribution"
+  ],
+  "awards": [],
+  "industries": [
+   "hr tech"
+  ],
+  "seniority": "senior_ic",
+  "years_experience": 8,
+  "facts": {
+   "employers": [
+    "Example Cloud Co",
+    "Example Earlier Co"
+   ],
+   "titles": [
+    "Senior Demand Generation Manager",
+    "Marketing Manager"
+   ],
+   "dates": [
+    "2020-01",
+    "present",
+    "2015-06",
+    "2019-12"
+   ],
+   "numbers": [
+    "9m",
+    "10.4m",
+    "200",
+    "22%",
+    "6"
+   ]
+  }
+ },
+ "preferences": {
+  "target_markets": [
+   "US"
+  ],
+  "locations": {
+   "preferred": [
+    "Remote - US"
+   ],
+   "relocation_ok": [],
+   "excluded_onsite": []
+  },
+  "remote": "any",
+  "seniority_levels": [
+   "senior_ic",
+   "senior_manager"
+  ],
+  "min_years_required": 5,
+  "company_stages": [
+   "series_c",
+   "growth"
+  ],
+  "industries_in": [
+   "hr tech"
+  ],
+  "industries_out": [],
+  "role_families_out": [],
+  "target_lanes": [
+   "demand_generation"
+  ],
+  "salary_floor": null,
+  "notes": ""
+ },
+ "expected": {
+  "markets": [
+   "US"
+  ],
+  "excluded_industries": [],
+  "stages": [
+   "series_c",
+   "growth"
+  ],
+  "min_companies": 10
+ }
+}

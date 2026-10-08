@@ -91,3 +91,34 @@ describe("version registry and pinning", () => {
     expect(["0.10.0", "0.2.0", "0.2.0-rc.1", "1.0.0"].sort(compareSemver)).toEqual(["0.2.0-rc.1", "0.2.0", "0.10.0", "1.0.0"]);
   });
 });
+
+describe("PMM engine (research-only draft, D96, D103)", () => {
+  it("loads as a draft with every rule citing its source", () => {
+    const e = loadEngine("pmm");
+    expect(e.config.function).toBe("pmm");
+    expect(e.config.status).toBe("draft");
+    const items = [
+      ...e.config.selection_rubric.criteria, ...e.config.selection_rubric.hard_filters, ...e.config.selection_rubric.principles,
+      ...e.config.role_rubric.criteria, ...e.config.role_rubric.principles, ...e.config.signals, ...e.config.company_tiers,
+      ...e.config.problem_playbook.guidance, ...e.config.assignment_templates, ...e.config.stakeholder_map, ...e.config.outreach_angles,
+      ...e.config.critic_rules.rules, ...e.config.research_rules, ...e.config.assignment_critic_rules,
+      ...e.config.cv_rules.allowed_edits, ...e.config.cv_rules.forbidden_edits, ...e.config.cv_rules.selection,
+    ];
+    expect(items.length).toBeGreaterThan(50);
+    expect(items.filter((x) => !x.source)).toEqual([]);
+    expect(items.every((x) => x.draft)).toBe(true);
+  });
+
+  it("has a template per level and carries its own assignment critic rubric", () => {
+    const e = loadEngine("pmm");
+    expect(e.config.assignment_templates.map((t) => t.id)).toEqual(["pmm_brief", "senior_pmm_brief", "director_priorities", "demand_gen_brief"]);
+    for (const t of e.config.assignment_templates) expect(e.templates[t.id]).toMatch(/\{\{title\}\}/);
+    expect(e.config.assignment_critic_rules.length).toBeGreaterThan(0);
+    expect(e.config.critic_rules.max_words_email).toBe(100);
+  });
+
+  it("leaves the product and BD engines without an engine-level assignment rubric", () => {
+    expect(loadEngine("product").config.assignment_critic_rules).toEqual([]);
+    expect(loadEngine("bd").config.assignment_critic_rules).toEqual([]);
+  });
+});
