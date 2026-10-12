@@ -20,7 +20,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const db = adminDb();
   const { data: mailbox } = await db.from("mailboxes").select("email, status, connected_at, last_error").eq("user_id", user.id).maybeSingle();
   const { data: profile } = await db.from("profiles").select("timezone").eq("user_id", user.id).single();
-  const { data: sub } = await db.from("subscriptions").select("provider, status, current_period_end, cancel_at_period_end").eq("user_id", user.id).maybeSingle();
+  const { data: sub } = await db.from("subscriptions").select("provider, status, current_period_end, cancel_at_period_end, needs_manual_renewal").eq("user_id", user.id).maybeSingle();
   return (
     <main className="space-y-4">
       <PageTitle title="Settings" />
@@ -54,6 +54,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <p className="mt-1 text-sm text-neutral-700">
           {sub ? `Status: ${sub.status}${sub.current_period_end ? `, ${sub.provider === "manual" || sub.cancel_at_period_end ? "until" : "renews"} ${sub.current_period_end.slice(0, 10)}` : ""}${sub.cancel_at_period_end ? " (cancels at the end of this period)" : ""}` : "No subscription."}
         </p>
+        {sub?.needs_manual_renewal && (
+          <p className="mt-1 text-sm text-amber-800">American Express cannot renew automatically. We will contact you before this period ends to renew by hand, or you can subscribe again with Visa or Mastercard.</p>
+        )}
         <div className="mt-3"><BillingButtons provider={sub?.provider ?? null} status={sub?.status ?? null} cancelAtPeriodEnd={sub?.cancel_at_period_end ?? false} /></div>
       </Card>
       <Card>

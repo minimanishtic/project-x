@@ -28,6 +28,8 @@ export interface VerifiedWebhookEvent {
   type: string;
   /** Subscription the event is about, if any. */
   subscriptionId: string | null;
+  /** The payment in the event, if one was attempted (subscription.activated / .charged carry it). */
+  payment: { id: string; method: string | null; cardNetwork: string | null } | null;
 }
 
 export interface HeaderSource {
@@ -42,6 +44,8 @@ export interface BillingProvider {
   fetchSubscription(subscriptionId: string, ctx: CallContext): Promise<ProviderSubscription>;
   /** atPeriodEnd: keep access until the paid period ends; otherwise stop immediately (account deletion). */
   cancelSubscription(subscriptionId: string, opts: { atPeriodEnd: boolean }, ctx: CallContext): Promise<void>;
+  /** Card network of a card payment ('Visa', 'MasterCard', 'American Express', ...), or null for other methods. */
+  fetchCardNetwork(paymentId: string, ctx: CallContext): Promise<string | null>;
   /** Verifies the signature over the raw body. Throws on a missing or wrong signature. */
   verifyWebhook(rawBody: string, headers: HeaderSource): VerifiedWebhookEvent;
 }

@@ -46,6 +46,14 @@ describe("RazorpayAdapter API calls", () => {
     });
   });
 
+  it("fetches a payment's card network, null for non-card payments", async () => {
+    const f = vi.fn().mockImplementationOnce(async () => json({ id: "pay_1", method: "card", card: { network: "Visa" } })).mockImplementationOnce(async () => json({ id: "pay_2", method: "upi" }));
+    const a = new RazorpayAdapter(await rt(), cfg, f);
+    expect(await a.fetchCardNetwork("pay_1", ctx)).toBe("Visa");
+    expect(await a.fetchCardNetwork("pay_2", ctx)).toBeNull();
+    expect(f.mock.calls[0]![0]).toBe("https://api.razorpay.com/v1/payments/pay_1");
+  });
+
   it("cancels at cycle end or immediately", async () => {
     const f = vi.fn().mockImplementation(async () => json(fixture("subscription-active.json")));
     const a = new RazorpayAdapter(await rt(), cfg, f);
@@ -102,8 +110,16 @@ describe("RazorpayAdapter webhook verification", () => {
 
   it("accepts a correctly signed event and returns its id, type and subscription", async () => {
     expect((await adapter()).verifyWebhook(raw, headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" }))).toEqual({
-      id: "evt_1", type: "subscription.activated", subscriptionId: "sub_00000000000001",
+      id: "evt_1", type: "subscription.activated", subscriptionId: "sub_00000000000001", payment: null,
     });
+  });
+
+  it("reads the payment and its card network when the event carries one", async () => {
+    const body = JSON.stringify({ event: "subscription.charged", payload: { subscription: { entity: { id: "sub_1" } }, payment: { entity: { id: "pay_1", method: "card", card: { network: "American Express" } } } } });
+    expect((await adapter()).verifyWebhook(body, headers({ "x-razorpay-signature": razorpaySignature(body, "fixture_webhook_secret"), "x-razorpay-event-id": "evt_2" })).payment).toEqual({
+      id: "pay_1", method: "card", cardNetwork: "American Express",
+    });
+    expect((await adapter()).verifyWebhook(raw, headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" })).payment).toBeNull();
   });
 
   it("rejects a tampered body, a wrong secret, and missing headers", async () => {

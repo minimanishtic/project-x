@@ -36,13 +36,14 @@ function fakeProvider(state: { current: ProviderSubscription }): BillingProvider
     createSubscription: async ({ userId: u }) => { calls.push(`create:${u}`); return { subscriptionId: state.current.subscriptionId, url: "https://rzp.io/i/fixture01" }; },
     fetchSubscription: async (id) => { calls.push(`fetch:${id}`); return state.current.subscriptionId === id ? state.current : { ...state.current, subscriptionId: id }; },
     cancelSubscription: async (id, o) => { calls.push(`cancel:${id}:${o.atPeriodEnd}`); },
+    fetchCardNetwork: async (id) => { calls.push(`card:${id}`); return "American Express"; },
     verifyWebhook: () => { throw new Error("not used"); },
   };
 }
 
 const verifier = new RazorpayAdapter({ mode: "off", fixtures: new FixtureStore(), ledger: new MemoryLedger() }, { keyId: "rzp_test_x", keySecret: "s", webhookSecret: SECRET, planId: "plan_1", appEnv: "local" });
-function signedEvent(eventId: string, event: string, id = subId) {
-  const body = JSON.stringify({ entity: "event", account_id: "acc_1", event, contains: ["subscription"], payload: { subscription: { entity: { id, status: "x" } } }, created_at: 1 });
+function signedEvent(eventId: string, event: string, id = subId, payment?: object) {
+  const body = JSON.stringify({ entity: "event", account_id: "acc_1", event, contains: ["subscription"], payload: { subscription: { entity: { id, status: "x" } }, ...(payment ? { payment: { entity: payment } } : {}) }, created_at: 1 });
   return verifier.verifyWebhook(body, new Headers({ "x-razorpay-signature": razorpaySignature(body, SECRET), "x-razorpay-event-id": eventId }));
 }
 
@@ -142,6 +143,40 @@ describe("Razorpay checkout and webhooks", () => {
   });
 });
 
+describe("Amex payers are flagged for manual renewal (D123)", () => {
+  let amexUser: string;
+  const amexSub = `sub_amex${tag}`;
+  it("flags a subscription paid with American Express once, and not one paid with Visa", async () => {
+    amexUser = await createUser(pgc, "rzpamex");
+    await pgc.query(`update profiles set concierge = false where user_id = $1`, [amexUser]);
+    const state = { current: sub("active", amexSub, amexUser) };
+    const provider = fakeProvider(state);
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}v`, "subscription.activated", amexSub, { id: "pay_v", method: "card", card: { network: "Visa" } }));
+    let row = (await pgc.query(`select needs_manual_renewal, card_network from subscriptions where user_id=$1`, [amexUser])).rows[0];
+    expect(row).toEqual({ needs_manual_renewal: false, card_network: "Visa" });
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}x`, "subscription.charged", amexSub, { id: "pay_x", method: "card", card: { network: "American Express" } }));
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}y`, "subscription.charged", amexSub, { id: "pay_y", method: "card" }));
+    expect(provider.calls).toContain("card:pay_y"); // network missing in the payload: fetched from the payment
+    row = (await pgc.query(`select needs_manual_renewal, card_network from subscriptions where user_id=$1`, [amexUser])).rows[0];
+    expect(row).toEqual({ needs_manual_renewal: true, card_network: "American Express" });
+    expect((await pgc.query(`select 1 from audit_log where subject_user_id=$1 and action='subscription.amex_manual_renewal'`, [amexUser])).rowCount).toBe(1);
+  });
+
+  it("lets an admin renew a flagged (non-concierge) account for 30 days from the end of the paid period", async () => {
+    const end = (await pgc.query(`select current_period_end from subscriptions where user_id=$1`, [amexUser])).rows[0].current_period_end as Date;
+    const r = await adminActivateSubscription({ db }, admin, amexUser, 30);
+    expect(r).toMatchObject({ ok: true });
+    expect(new Date((r as { until: string }).until).getTime()).toBe(end.getTime() + 30 * 86_400_000);
+    const row = (await pgc.query(`select provider, needs_manual_renewal from subscriptions where user_id=$1`, [amexUser])).rows[0];
+    expect(row).toEqual({ provider: "manual", needs_manual_renewal: true });
+    // The failed Amex renewal that follows must not take the manual access away.
+    const provider = fakeProvider({ current: sub("halted", amexSub, amexUser) });
+    expect(await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}z`, "subscription.halted", amexSub))).toBe("ignored");
+    expect(await hasActiveSubscription(db, amexUser)).toBe(true);
+    await pgc.query(`delete from auth.users where id = $1`, [amexUser]);
+  });
+});
+
 describe("Manual activation for concierge users (D122)", () => {
   it("activates a concierge user for 30 days with an audit row, and can end it", async () => {
     const now = new Date();
@@ -156,7 +191,7 @@ describe("Manual activation for concierge users (D122)", () => {
   });
 
   it("refuses non-concierge users and users with an active paid subscription", async () => {
-    expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "Manual activation is only for concierge users." });
+    expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "Manual activation is only for concierge users and accounts flagged for manual renewal." });
     await pgc.query(`update profiles set concierge = true where user_id = $1`, [paying]);
     await pgc.query(`insert into subscriptions (user_id, provider, status, current_period_end, razorpay_subscription_id) values ($1,'razorpay','active', now() + interval '10 days', $2)`, [paying, `sub_pay${tag}`]);
     expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "This user already has an active paid subscription." });

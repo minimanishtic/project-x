@@ -8,6 +8,9 @@
 //   Webhook signature and event id:               https://razorpay.com/docs/webhooks/validate-test/
 //   Subscription webhook events:                  https://razorpay.com/docs/webhooks/subscriptions/
 //   USD subscriptions, international cards:       https://razorpay.com/docs/payments/subscriptions/faqs/
+//   Fetch a payment (card.network):              https://razorpay.com/docs/api/payments/fetch-with-id/
+//   Hiding a card network is not possible for subscriptions (config not applicable to recurring payments):
+//     https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/configure-payment-methods/sample-code/
 //   Test key ids start with rzp_test_:            https://razorpay.com/docs/razorpay-n8n-node/troubleshooting-faqs/
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
@@ -50,6 +53,10 @@ export const RazorpayPlan = z.object({
 });
 export type RazorpayPlan = z.infer<typeof RazorpayPlan>;
 const PlanList = z.object({ items: z.array(RazorpayPlan) });
+const Payment = z.object({ id: z.string(), method: z.string().nullish(), card: z.object({ network: z.string().nullish() }).nullish() });
+
+/** Razorpay's network name for Amex (docs: fetch-with-id). */
+export const AMEX = "American Express";
 
 /**
  * Razorpay statuses (created, authenticated, active, pending, halted, cancelled, completed, expired, paused) mapped to
@@ -120,6 +127,11 @@ export class RazorpayAdapter implements BillingProvider {
     await this.request("subscriptions.cancel", "POST", `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, { cancel_at_cycle_end: opts.atPeriodEnd }, RazorpaySubscription, ctx);
   }
 
+  async fetchCardNetwork(paymentId: string, ctx: CallContext): Promise<string | null> {
+    const p = await this.request("payments.fetch", "GET", `/payments/${encodeURIComponent(paymentId)}`, undefined, Payment, ctx);
+    return p.method === "card" ? (p.card?.network ?? null) : null;
+  }
+
   /** Plans for the create-plan script (first 100; the script only needs to find its own). */
   async listPlans(ctx: CallContext): Promise<RazorpayPlan[]> {
     return (await this.request("plans.list", "GET", "/plans?count=100", undefined, PlanList, ctx)).items;
@@ -142,10 +154,24 @@ export class RazorpayAdapter implements BillingProvider {
     const id = headers.get("x-razorpay-event-id");
     if (!id) throw new VendorError("Missing x-razorpay-event-id header.", VENDOR, "terminal", 400);
     const event = z
-      .object({ event: z.string(), payload: z.object({ subscription: z.object({ entity: z.object({ id: z.string() }) }).optional() }).passthrough() })
+      .object({
+        event: z.string(),
+        payload: z
+          .object({
+            subscription: z.object({ entity: z.object({ id: z.string() }) }).optional(),
+            payment: z.object({ entity: Payment }).optional(),
+          })
+          .passthrough(),
+      })
       .safeParse(JSON.parse(rawBody));
     if (!event.success) throw new VendorError("Webhook body is not a Razorpay event.", VENDOR, "terminal", 400);
-    return { id, type: event.data.event, subscriptionId: event.data.payload.subscription?.entity.id ?? null };
+    const pay = event.data.payload.payment?.entity;
+    return {
+      id,
+      type: event.data.event,
+      subscriptionId: event.data.payload.subscription?.entity.id ?? null,
+      payment: pay ? { id: pay.id, method: pay.method ?? null, cardNetwork: pay.card?.network ?? null } : null,
+    };
   }
 
   private auth(): string {

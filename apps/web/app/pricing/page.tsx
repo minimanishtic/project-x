@@ -16,13 +16,13 @@ export default function PricingPage() {
           </p>
           <ul className="mt-6 space-y-2 text-neutral-800">
             <li>{COMPANIES_PER_CYCLE} researched companies per month</li>
-            <li>One-page assignment for each approved company</li>
+            <li>A proof-of-work brief for each approved company</li>
             <li>Tailored CV per selected role, with no invented facts</li>
-            <li>Outreach drafts to 2 to 3 people per company, plus follow-ups</li>
+            <li>Outreach drafts to up to 2 people per company, plus 2 follow-ups</li>
             <li>Cancel anytime</li>
           </ul>
           <p className="mt-6 text-sm text-neutral-600">
-            Available for jobs in the US and India. We do not guarantee interviews or job offers.
+            Pay by Visa or Mastercard. Available for jobs in the US. We do not guarantee interviews or job offers.
           </p>
           <Link href="/login" className="mt-6 inline-block rounded bg-neutral-900 px-5 py-3 text-white">
             Start

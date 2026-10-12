@@ -3,6 +3,7 @@ import type { Db } from "@app/integrations/db";
 import { snapshotFromSubscription, type Stripe, type SubscriptionSnapshot } from "@app/integrations/stripe";
 import { idempotencyKey } from "@app/core";
 import type { BillingProvider, ProviderSubscription, VerifiedWebhookEvent } from "@app/integrations/billing";
+import { AMEX } from "@app/integrations/razorpay";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
@@ -177,11 +178,29 @@ export async function handleRazorpayEvent(deps: RazorpayBillingDeps, event: Veri
     );
     if (error) throw new Error(`subscription upsert failed: ${error.message}`);
     if (sub.status === "active" && deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, subscription: sub.subscriptionId });
+    await flagAmex(deps, userId, sub.subscriptionId, event);
     return "processed";
   } catch (e) {
     // Let Razorpay retry: remove the dedupe marker so the retry is processed.
     await deps.db.from("processed_events").delete().eq("source", "razorpay").eq("event_id", key);
     throw e;
+  }
+}
+
+/**
+ * Amex cannot renew automatically on an Indian merchant account (Razorpay support, 2026-10-12; Q39), and Checkout
+ * cannot hide Amex for subscriptions. A card payment on Amex flags the account for manual 30-day renewal (D123).
+ */
+async function flagAmex(deps: RazorpayBillingDeps, userId: string, subscriptionId: string, event: VerifiedWebhookEvent): Promise<void> {
+  const p = event.payment;
+  if (!p || p.method !== "card") return;
+  const network = p.cardNetwork ?? (await deps.provider.fetchCardNetwork(p.id, ctxFor(userId, "billing-webhook")));
+  if (!network) return;
+  const amex = network === AMEX;
+  const { data: before } = await deps.db.from("subscriptions").select("needs_manual_renewal").eq("user_id", userId).maybeSingle();
+  await deps.db.from("subscriptions").update({ card_network: network, ...(amex ? { needs_manual_renewal: true } : {}) }).eq("user_id", userId);
+  if (amex && !before?.needs_manual_renewal) {
+    await deps.db.from("audit_log").insert({ subject_user_id: userId, action: "subscription.amex_manual_renewal", entity: "subscriptions", entity_id: userId, after_json: { subscription: subscriptionId, payment: p.id } });
   }
 }
 
@@ -204,8 +223,9 @@ export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userI
 }
 
 /**
- * Manual activation by an admin for concierge users (no charge, D122). Grants access for `days`; renew by activating
- * again. Refused for non-concierge users and while a paid subscription is active.
+ * Manual activation by an admin (no charge): for concierge users (D122) and for accounts flagged for manual renewal
+ * because they pay with Amex (D123). Grants `days` of access from now, or from the end of a paid period still running
+ * for a flagged account; renew by activating again. Otherwise refused while a paid subscription is active.
  */
 export async function adminActivateSubscription(
   deps: { db: Db; completeToken?: RazorpayBillingDeps["completeToken"] },
@@ -216,16 +236,19 @@ export async function adminActivateSubscription(
 ): Promise<{ ok: true; until: string } | { error: string }> {
   const { data: profile } = await deps.db.from("profiles").select("concierge").eq("user_id", userId).maybeSingle();
   if (!profile) return { error: "User not found." };
-  if (!profile.concierge) return { error: "Manual activation is only for concierge users." };
-  const { data: before } = await deps.db.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
-  if (before && before.provider !== "manual" && (await hasActiveSubscription(deps.db, userId, now))) return { error: "This user already has an active paid subscription." };
-  const until = new Date(now.getTime() + days * 86_400_000).toISOString();
+  const { data: before } = await deps.db.from("subscriptions").select("provider, status, current_period_end, needs_manual_renewal").eq("user_id", userId).maybeSingle();
+  const flagged = !!before?.needs_manual_renewal;
+  if (!profile.concierge && !flagged) return { error: "Manual activation is only for concierge users and accounts flagged for manual renewal." };
+  const paidActive = !!before && before.provider !== "manual" && (await hasActiveSubscription(deps.db, userId, now));
+  if (paidActive && !flagged) return { error: "This user already has an active paid subscription." };
+  const from = paidActive && before?.current_period_end && new Date(before.current_period_end) > now ? new Date(before.current_period_end) : now;
+  const until = new Date(from.getTime() + days * 86_400_000).toISOString();
   const { error } = await deps.db.from("subscriptions").upsert(
     { user_id: userId, provider: "manual", status: "active", provider_status: "manual", current_period_end: until, cancel_at_period_end: false, price_id: null },
     { onConflict: "user_id" },
   );
   if (error) throw new Error(`manual activation failed: ${error.message}`);
-  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days } });
+  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days, reason: flagged ? "amex_manual_renewal" : "concierge" } });
   if (deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, manual: true });
   return { ok: true, until };
 }

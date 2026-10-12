@@ -160,6 +160,7 @@ export function PayButton({ localTest }: { localTest: boolean }) {
       >
         {localTest ? "Activate local test subscription" : "Subscribe for $99 a month"}
       </button>
+      <p className="text-xs text-neutral-600">Pay by Visa or Mastercard. Billed monthly in USD; cancel anytime.</p>
       {localTest && <p className="text-xs text-neutral-500">Local test mode: no payment is taken (Razorpay keys are not set).</p>}
       <ErrorText error={error} />
     </div>

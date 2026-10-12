@@ -10,13 +10,15 @@ export default async function AdminHome() {
   // Page-level guard too: a layout check alone can be skipped on client navigation.
   await requireAdmin();
   const db = adminDb();
-  const [profiles, campaigns, waiting, failed, pause, unknown] = await Promise.all([
+  const [profiles, campaigns, waiting, failed, pause, unknown, manualRenewal] = await Promise.all([
     db.from("profiles").select("user_id, email, function, concierge, role, created_at").order("created_at", { ascending: false }).limit(100),
     db.from("campaigns").select("id, user_id, state, paused_reason, created_at").order("created_at", { ascending: false }).limit(50),
     db.from("gates").select("id", { count: "exact", head: true }).eq("status", "waiting"),
     db.from("user_companies").select("id", { count: "exact", head: true }).eq("status", "failed"),
     db.from("app_settings").select("value_json").eq("key", "global_send_pause").single(),
     db.from("outreach_messages").select("id", { count: "exact", head: true }).eq("status", "send_unknown"),
+    // Amex payers renew by hand each month (D123).
+    db.from("subscriptions").select("id", { count: "exact", head: true }).eq("needs_manual_renewal", true),
   ]);
   const paused = pause.data?.value_json === true;
   const stats = [
@@ -25,6 +27,7 @@ export default async function AdminHome() {
     ["Gates waiting", waiting.count ?? 0],
     ["Failed companies", failed.count ?? 0],
     ["Sends to check", unknown.count ?? 0],
+    ["Manual renewals (Amex)", manualRenewal.count ?? 0],
   ] as const;
   return (
     <main className="space-y-8">
