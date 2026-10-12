@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-12 · S.3 Razorpay billing, test mode
+- Did: read Razorpay docs (USD plans and international cards supported once international payments are enabled; settlement in INR); built RazorpayAdapter behind a BillingProvider interface, checkout, signed and deduped webhooks, cancel at period end, deletion cancel, manual 30-day concierge activation, create-plan script (D122). pnpm verify: 233 unit, 160 integration passed.
+- Changed: packages/integrations (billing, razorpay), apps/web billing lib, routes, settings, admin; trigger deletion; core env and idempotency; migration 20261012000000 (local only); fixtures/razorpay (doc-shaped, not recorded live); SPEC, BUILD_PLAN S.3, DECISIONS D122, QUESTIONS Q39, Q40.
+- Learned: no manual admin activation existed (only a local-dev stand-in); the FAQ's card-type list names only Indian banks, so foreign-card recurring is not verified (Q39); in zsh an unquoted $files is one argument (use xargs -0 with vcommit).
+- Next: Manish adds test keys, enables international payments, runs pnpm billing:create-plan, sets up the webhook; then one test-mode subscription end to end.
+- Spend: none
+
 ## 2026-10-08 · Q36 to Q38: contacts, brief headings, proof-of-work length
 - Did: up to 2 contacts per company (caps 2 per company, 30 per cycle), PMM picks one lead plus the recruiter (D119); A8 writes point-first headings per brief section (D120, a8-brief-v2); BRIEF and SPEC say proof-of-work length is set per engine (D121). PMM engine 0.3.0. pnpm verify: 220 unit, 148 integration passed; demo evals pmm 270/270, product 230/230, bd 230/230.
 - Changed: core caps, schemas (contact role and mix, brief headings), agents A8/A11/demo, trigger stakeholders, web editor and edits, engines/pmm, docs BRIEF/SPEC/BUILD_PLAN/DECISIONS/QUESTIONS.
