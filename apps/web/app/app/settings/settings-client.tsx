@@ -12,17 +12,17 @@ const REASONS = [
   ["other", "Other"],
 ] as const;
 
-export function BillingButtons({ hasCustomer }: { hasCustomer: boolean }) {
+/** provider: who bills this user (D122). razorpay: cancel at period end here; manual: concierge access set by our team. */
+export function BillingButtons({ provider, status, cancelAtPeriodEnd }: { provider: string | null; status: string | null; cancelAtPeriodEnd: boolean }) {
   const { post, busy, error } = usePost();
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState<string>("");
   const [note, setNote] = useState("");
-  if (!hasCustomer) return <p className="text-sm text-neutral-600">No billing account yet.</p>;
+  if (provider === "manual") return <p className="text-sm text-neutral-600">Your access was set up by our team. Reply to any of our emails to change it.</p>;
+  if (provider !== "razorpay" || status !== "active") return <p className="text-sm text-neutral-600">No active subscription.</p>;
+  if (cancelAtPeriodEnd) return <p className="text-sm text-neutral-600">Cancelled. You keep access until the end of this period, then you will not be charged again.</p>;
   return (
     <div className="space-y-3">
-      <button disabled={busy} onClick={() => void post("/api/billing/portal")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
-        Manage billing
-      </button>
       {!cancelling ? (
         <button onClick={() => setCancelling(true)} className="ml-3 text-sm text-red-700 underline">Cancel subscription</button>
       ) : (
@@ -35,11 +35,11 @@ export function BillingButtons({ hasCustomer }: { hasCustomer: boolean }) {
           <button
             disabled={!reason || busy}
             onClick={async () => {
-              if (await post("/api/billing/cancel-reason", { reason, note: note || undefined })) await post("/api/billing/portal");
+              if (await post("/api/billing/cancel-reason", { reason, note: note || undefined })) await post("/api/billing/cancel");
             }}
             className="rounded bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
-            Continue to cancel
+            Cancel at the end of this period
           </button>
         </div>
       )}

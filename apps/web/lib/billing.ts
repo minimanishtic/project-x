@@ -1,6 +1,8 @@
-// Billing service (BUILD_PLAN 0.11). Webhooks: verify signature, dedupe in processed_events, sync, return 200.
+// Billing service (BUILD_PLAN 0.11; Razorpay S.3, D122). Webhooks: verify signature, dedupe in processed_events, sync, return 200.
 import type { Db } from "@app/integrations/db";
 import { snapshotFromSubscription, type Stripe, type SubscriptionSnapshot } from "@app/integrations/stripe";
+import { idempotencyKey } from "@app/core";
+import type { BillingProvider, ProviderSubscription, VerifiedWebhookEvent } from "@app/integrations/billing";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
@@ -106,4 +108,138 @@ async function resumeUnpaidCampaigns(db: Db, completeToken: NonNullable<BillingD
   if (!userId) return;
   const { data } = await db.from("campaigns").select("id, payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
   for (const c of data ?? []) await completeToken(c.payment_token_id!, { paid: true, subscription: s.stripeSubscriptionId });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Razorpay (BUILD_PLAN S.3, D98, D122). The app talks to it through the BillingProvider interface.
+
+export interface RazorpayBillingDeps {
+  db: Db;
+  provider: BillingProvider;
+  completeToken?: (tokenId: string, output: unknown) => Promise<void>;
+}
+
+const ctxFor = (userId: string | null, step: string) => ({ userId, campaignId: null, step });
+
+/**
+ * Checkout: reuse a subscription still awaiting authorisation, otherwise create one on the $99/month plan.
+ * Refuses when the user already has access, so a double click never starts a second paid subscription.
+ */
+export async function startRazorpayCheckout(deps: RazorpayBillingDeps, userId: string): Promise<{ url: string } | { error: string; status: 409 }> {
+  if (await hasActiveSubscription(deps.db, userId)) return { error: "Your subscription is already active.", status: 409 };
+  const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id").eq("user_id", userId).maybeSingle();
+  if (row?.provider === "razorpay" && row.razorpay_subscription_id) {
+    const current = await deps.provider.fetchSubscription(row.razorpay_subscription_id, ctxFor(userId, "billing-checkout"));
+    if (current.checkoutUrl) return { url: current.checkoutUrl };
+  }
+  const created = await deps.provider.createSubscription({ userId }, ctxFor(userId, "billing-checkout"));
+  const { error } = await deps.db.from("subscriptions").upsert(
+    { user_id: userId, provider: "razorpay", razorpay_subscription_id: created.subscriptionId, provider_status: "created", status: "incomplete", cancel_at_period_end: false, current_period_end: null },
+    { onConflict: "user_id" },
+  );
+  if (error) throw new Error(`subscription insert failed: ${error.message}`);
+  return { url: created.url };
+}
+
+/**
+ * Webhook after the signature check: dedupe on razorpay:{event_id} (processed_events), re-fetch the subscription from
+ * Razorpay (events can arrive out of order or twice), store it, and resume campaigns waiting for payment.
+ */
+export async function handleRazorpayEvent(deps: RazorpayBillingDeps, event: VerifiedWebhookEvent): Promise<WebhookOutcome> {
+  const key = idempotencyKey.razorpay(event.id);
+  const { error: dupErr } = await deps.db.from("processed_events").insert({ source: "razorpay", event_id: key });
+  if (dupErr) {
+    if (dupErr.code === "23505") return "duplicate";
+    throw new Error(`processed_events insert failed: ${dupErr.message}`);
+  }
+  try {
+    if (!event.type.startsWith("subscription.") || !event.subscriptionId) return "ignored";
+    const sub = await deps.provider.fetchSubscription(event.subscriptionId, ctxFor(null, "billing-webhook"));
+    const userId = await razorpayOwner(deps.db, sub);
+    const { data: existing } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, cancel_at_period_end").eq("user_id", userId).maybeSingle();
+    // A late event about a different (older or abandoned) subscription must not take away access the user has now.
+    const other = existing && (existing.provider !== "razorpay" || existing.razorpay_subscription_id !== sub.subscriptionId);
+    if (other && sub.status !== "active" && (await hasActiveSubscription(deps.db, userId))) return "ignored";
+    const { error } = await deps.db.from("subscriptions").upsert(
+      {
+        user_id: userId,
+        provider: "razorpay",
+        razorpay_subscription_id: sub.subscriptionId,
+        razorpay_customer_id: sub.customerId,
+        price_id: sub.planId,
+        status: sub.status,
+        provider_status: sub.providerStatus,
+        current_period_end: sub.currentPeriodEnd,
+        // Razorpay shows no cancel-at-cycle-end flag; keep ours until the subscription actually ends.
+        cancel_at_period_end: sub.status === "active" ? (existing?.cancel_at_period_end ?? false) : false,
+      },
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error(`subscription upsert failed: ${error.message}`);
+    if (sub.status === "active" && deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, subscription: sub.subscriptionId });
+    return "processed";
+  } catch (e) {
+    // Let Razorpay retry: remove the dedupe marker so the retry is processed.
+    await deps.db.from("processed_events").delete().eq("source", "razorpay").eq("event_id", key);
+    throw e;
+  }
+}
+
+async function razorpayOwner(db: Db, sub: ProviderSubscription): Promise<string> {
+  const { data } = await db.from("subscriptions").select("user_id").eq("razorpay_subscription_id", sub.subscriptionId).maybeSingle();
+  const userId = data?.user_id ?? sub.userId;
+  if (!userId) throw new Error(`cannot map Razorpay subscription ${sub.subscriptionId} to a user`);
+  return userId;
+}
+
+/** Cancel at the end of the paid period (the user keeps access until then). */
+export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userId: string): Promise<{ ok: true } | { error: string; status: 404 | 409 }> {
+  const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, status, cancel_at_period_end").eq("user_id", userId).maybeSingle();
+  if (row?.provider !== "razorpay" || !row.razorpay_subscription_id) return { error: "No Razorpay subscription to cancel.", status: 404 };
+  if (row.status !== "active") return { error: "This subscription is not active.", status: 409 };
+  if (row.cancel_at_period_end) return { ok: true };
+  await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: true }, ctxFor(userId, "billing-cancel"));
+  await deps.db.from("subscriptions").update({ cancel_at_period_end: true }).eq("user_id", userId);
+  return { ok: true };
+}
+
+/**
+ * Manual activation by an admin for concierge users (no charge, D122). Grants access for `days`; renew by activating
+ * again. Refused for non-concierge users and while a paid subscription is active.
+ */
+export async function adminActivateSubscription(
+  deps: { db: Db; completeToken?: RazorpayBillingDeps["completeToken"] },
+  adminId: string,
+  userId: string,
+  days = 30,
+  now = new Date(),
+): Promise<{ ok: true; until: string } | { error: string }> {
+  const { data: profile } = await deps.db.from("profiles").select("concierge").eq("user_id", userId).maybeSingle();
+  if (!profile) return { error: "User not found." };
+  if (!profile.concierge) return { error: "Manual activation is only for concierge users." };
+  const { data: before } = await deps.db.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
+  if (before && before.provider !== "manual" && (await hasActiveSubscription(deps.db, userId, now))) return { error: "This user already has an active paid subscription." };
+  const until = new Date(now.getTime() + days * 86_400_000).toISOString();
+  const { error } = await deps.db.from("subscriptions").upsert(
+    { user_id: userId, provider: "manual", status: "active", provider_status: "manual", current_period_end: until, cancel_at_period_end: false, price_id: null },
+    { onConflict: "user_id" },
+  );
+  if (error) throw new Error(`manual activation failed: ${error.message}`);
+  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days } });
+  if (deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, manual: true });
+  return { ok: true, until };
+}
+
+/** Ends a manual activation now (admin). Paid subscriptions are not touched. */
+export async function adminDeactivateManual(db: Db, adminId: string, userId: string, now = new Date()): Promise<{ ok: true } | { error: string }> {
+  const { data: before } = await db.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
+  if (before?.provider !== "manual") return { error: "No manual activation to end." };
+  await db.from("subscriptions").update({ status: "canceled", current_period_end: now.toISOString() }).eq("user_id", userId);
+  await db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_deactivated", entity: "subscriptions", entity_id: userId, before_json: before as never });
+  return { ok: true };
+}
+
+async function resumeWaitingCampaigns(db: Db, completeToken: NonNullable<RazorpayBillingDeps["completeToken"]>, userId: string, output: unknown): Promise<void> {
+  const { data } = await db.from("campaigns").select("payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
+  for (const c of data ?? []) await completeToken(c.payment_token_id!, output);
 }

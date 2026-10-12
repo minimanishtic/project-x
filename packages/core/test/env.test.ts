@@ -30,9 +30,9 @@ describe("parseServerEnv", () => {
     const full: Record<string, string> = { APP_ENV: "production", FIXTURE_MODE: "replay" };
     for (const k of [
       "SUPABASE_SECRET_KEY", "TRIGGER_SECRET_KEY", "ANTHROPIC_API_KEY", "APIFY_TOKEN", "APOLLO_API_KEY",
-      "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "STRIPE_PRICE_ID_MONTHLY", "RESEND_API_KEY",
+      "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_PLAN_ID", "RESEND_API_KEY",
       "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "SENTRY_DSN", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
-      "TRIGGER_PROJECT_REF", "NOTIFY_FROM_EMAIL", "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY", "LANGFUSE_BASE_URL",
+      "TRIGGER_PROJECT_REF", "NOTIFY_FROM_EMAIL", "LANGFUSE_BASE_URL",
     ]) full[k] = "x";
     expect(() => parseServerEnv(full)).toThrow(/FIXTURE_MODE/);
     expect(() => parseServerEnv({ ...full, FIXTURE_MODE: "off" })).not.toThrow();
@@ -52,7 +52,18 @@ describe("envStatus (pnpm env:check)", () => {
     expect(by.ANTHROPIC_API_KEY).toMatchObject({ set: true, invalid: false, requiredDeployed: true });
     expect(by.NEXT_PUBLIC_APP_URL).toMatchObject({ set: true, invalid: true });
     expect(by.RESEND_API_KEY).toMatchObject({ set: false });
-    expect(by.STRIPE_SECRET_KEY).toMatchObject({ set: false, requiredDeployed: true });
+    // D122: Razorpay replaces Stripe; Stripe stays in the schema, unused and not required.
+    expect(by.STRIPE_SECRET_KEY).toMatchObject({ set: false, requiredDeployed: false });
     expect(JSON.stringify(rows)).not.toContain(secret);
+  });
+
+  it("lists the Razorpay keys as required when deployed and never prints their values", async () => {
+    const { envStatus } = await import("../src/env");
+    const values = { RAZORPAY_KEY_ID: "rzp_test_never_print", RAZORPAY_KEY_SECRET: "secret_never_print", RAZORPAY_WEBHOOK_SECRET: "whsec_never_print" };
+    const rows = envStatus(values);
+    const by = Object.fromEntries(rows.map((r) => [r.name, r]));
+    for (const k of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET", "RAZORPAY_WEBHOOK_SECRET"]) expect(by[k]).toMatchObject({ set: true, requiredDeployed: true });
+    expect(by.RAZORPAY_PLAN_ID).toMatchObject({ set: false, requiredDeployed: true });
+    for (const v of Object.values(values)) expect(JSON.stringify(rows)).not.toContain(v);
   });
 });

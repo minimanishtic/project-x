@@ -1,0 +1,5 @@
+{ "id": "sub_00000000000001", "entity": "subscription", "plan_id": "plan_00000000000001", "customer_id": "cust_00000000000001", "status": "halted",
+  "current_start": 1793678500, "current_end": 1796270500, "ended_at": null, "quantity": 1, "notes": { "userId": "USER_ID" }, "charge_at": null,
+  "start_at": 1791000100, "end_at": 2106533000, "auth_attempts": 4, "total_count": 120, "paid_count": 1, "customer_notify": true,
+  "created_at": 1791000000, "expire_by": null, "short_url": "https://rzp.io/i/fixture01", "has_scheduled_changes": false,
+  "change_scheduled_at": null, "source": "api", "remaining_count": 119 }

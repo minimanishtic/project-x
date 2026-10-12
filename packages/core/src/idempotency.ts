@@ -7,6 +7,7 @@ export const idempotencyKey = {
     `enrich:${req(contactId, "contactId")}:${req(cycleId, "cycleId")}`,
   render: (docId: string, version: number) => `render:${req(docId, "docId")}:${version}`,
   stripe: (eventId: string) => `stripe:${req(eventId, "eventId")}`,
+  razorpay: (eventId: string) => `razorpay:${req(eventId, "eventId")}`,
 } as const;
 
 function req(value: string, name: string): string {

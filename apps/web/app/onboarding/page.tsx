@@ -22,7 +22,7 @@ export default async function Onboarding() {
   const hasPrefs = !!prefs?.target_markets?.length;
   const paid = await hasActiveSubscription(db, user.id);
   const env = serverEnv();
-  const localTest = env.APP_ENV === "local" && !env.STRIPE_SECRET_KEY;
+  const localTest = env.APP_ENV === "local" && !env.RAZORPAY_KEY_ID;
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-10">

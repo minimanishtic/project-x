@@ -33,6 +33,10 @@ export const VENDOR_KEYS = [
   "STRIPE_SECRET_KEY",
   "STRIPE_WEBHOOK_SECRET",
   "STRIPE_PRICE_ID_MONTHLY",
+  "RAZORPAY_KEY_ID",
+  "RAZORPAY_KEY_SECRET",
+  "RAZORPAY_WEBHOOK_SECRET",
+  "RAZORPAY_PLAN_ID",
   "RESEND_API_KEY",
   "LANGFUSE_PUBLIC_KEY",
   "LANGFUSE_SECRET_KEY",
@@ -78,6 +82,13 @@ export const serverEnvSchema = z.object({
   STRIPE_PRICE_ID_MONTHLY: optional,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: optional,
 
+  // Razorpay billing (D98, D122). Test mode outside production: key ids start with rzp_test_.
+  RAZORPAY_KEY_ID: optional,
+  RAZORPAY_KEY_SECRET: optional,
+  RAZORPAY_WEBHOOK_SECRET: optional,
+  // Plan id printed by `pnpm billing:create-plan` (not a secret).
+  RAZORPAY_PLAN_ID: optional,
+
   LANGFUSE_PUBLIC_KEY: optional,
   LANGFUSE_SECRET_KEY: optional,
   LANGFUSE_BASE_URL: optional,
@@ -92,11 +103,11 @@ export const serverEnvSchema = z.object({
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 export const DEPLOYED_REQUIRED = [
-  ...VENDOR_KEYS.filter((k) => !k.startsWith("GOOGLE_OAUTH")), // Google OAuth is Phase 4 and optional until then
+  // Google OAuth is Phase 4 and optional until then; Stripe is replaced by Razorpay and stays unused (D98, D122).
+  ...VENDOR_KEYS.filter((k) => !k.startsWith("GOOGLE_OAUTH") && !k.startsWith("STRIPE_")),
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "TRIGGER_PROJECT_REF",
   "NOTIFY_FROM_EMAIL",
-  "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
   "LANGFUSE_BASE_URL",
 ] as const;
 

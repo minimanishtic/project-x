@@ -1,0 +1,165 @@
+// Razorpay billing (BUILD_PLAN S.3, D122): real local DB, real signature verification, Razorpay API answered from
+// doc-shaped fixtures (fixtures/razorpay; not recorded live yet, NEEDS-KEY: RAZORPAY_KEY_ID).
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import type pg from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { FixtureStore, MemoryLedger } from "@app/integrations/base";
+import type { BillingProvider, ProviderSubscription } from "@app/integrations/billing";
+import { RazorpayAdapter, razorpaySignature, snapshotFromRazorpay } from "@app/integrations/razorpay";
+import type { Database } from "@app/schemas";
+import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
+import {
+  adminActivateSubscription, adminDeactivateManual, cancelRazorpayAtPeriodEnd, handleRazorpayEvent, hasActiveSubscription, startRazorpayCheckout,
+} from "../lib/billing";
+
+const FIX = resolve(import.meta.dirname, "../../../fixtures/razorpay");
+const SECRET = "fixture_webhook_secret";
+let pgc: pg.Client;
+let db: ReturnType<typeof createClient<Database>>;
+let userId: string, admin: string, concierge: string, paying: string;
+const tag = Date.now().toString(36);
+const subId = `sub_it${tag}`;
+
+/** Fixture subscription for this user and id, with the given status. */
+function sub(status: string, id = subId, owner = userId): ProviderSubscription {
+  const raw = JSON.parse(readFileSync(join(FIX, "subscription-active.json"), "utf8"));
+  return snapshotFromRazorpay({ ...raw, id, status, notes: { userId: owner }, current_end: status === "active" ? Math.floor(Date.now() / 1000) + 30 * 86400 : raw.current_end });
+}
+
+function fakeProvider(state: { current: ProviderSubscription }): BillingProvider & { calls: string[] } {
+  const calls: string[] = [];
+  return {
+    name: "razorpay",
+    calls,
+    createSubscription: async ({ userId: u }) => { calls.push(`create:${u}`); return { subscriptionId: state.current.subscriptionId, url: "https://rzp.io/i/fixture01" }; },
+    fetchSubscription: async (id) => { calls.push(`fetch:${id}`); return state.current.subscriptionId === id ? state.current : { ...state.current, subscriptionId: id }; },
+    cancelSubscription: async (id, o) => { calls.push(`cancel:${id}:${o.atPeriodEnd}`); },
+    verifyWebhook: () => { throw new Error("not used"); },
+  };
+}
+
+const verifier = new RazorpayAdapter({ mode: "off", fixtures: new FixtureStore(), ledger: new MemoryLedger() }, { keyId: "rzp_test_x", keySecret: "s", webhookSecret: SECRET, planId: "plan_1", appEnv: "local" });
+function signedEvent(eventId: string, event: string, id = subId) {
+  const body = JSON.stringify({ entity: "event", account_id: "acc_1", event, contains: ["subscription"], payload: { subscription: { entity: { id, status: "x" } } }, created_at: 1 });
+  return verifier.verifyWebhook(body, new Headers({ "x-razorpay-signature": razorpaySignature(body, SECRET), "x-razorpay-event-id": eventId }));
+}
+
+beforeAll(async () => {
+  pgc = await connect();
+  const k = localKeys();
+  db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
+  [userId, admin, concierge, paying] = await Promise.all([createUser(pgc, "rzp"), createUser(pgc, "rzpadm"), createUser(pgc, "rzpcon"), createUser(pgc, "rzppay")]);
+  await pgc.query(`update profiles set concierge = false where user_id = any($1)`, [[userId, paying]]);
+  await pgc.query(`update profiles set concierge = true where user_id = $1`, [concierge]);
+});
+afterAll(async () => {
+  await pgc.query(`delete from auth.users where id = any($1)`, [[userId, admin, concierge, paying]]);
+  await pgc.query(`delete from processed_events where source = 'razorpay' and event_id like 'razorpay:evt_it${tag}%'`);
+  await pgc.end();
+});
+
+describe("Razorpay checkout and webhooks", () => {
+  const state = { current: sub("created") };
+  const provider = fakeProvider(state);
+  const deps = () => ({ db, provider });
+
+  it("creates a subscription on checkout and stores it as not yet paid", async () => {
+    const r = await startRazorpayCheckout(deps(), userId);
+    expect(r).toEqual({ url: "https://rzp.io/i/fixture01" });
+    const row = (await pgc.query(`select provider, razorpay_subscription_id, status, provider_status from subscriptions where user_id = $1`, [userId])).rows[0];
+    expect(row).toEqual({ provider: "razorpay", razorpay_subscription_id: subId, status: "incomplete", provider_status: "created" });
+    expect(await hasActiveSubscription(db, userId)).toBe(false);
+  });
+
+  it("reuses the subscription still awaiting authorisation instead of creating a second one", async () => {
+    state.current = { ...sub("created"), checkoutUrl: "https://rzp.io/i/fixture01" };
+    provider.calls.length = 0;
+    expect(await startRazorpayCheckout(deps(), userId)).toEqual({ url: "https://rzp.io/i/fixture01" });
+    expect(provider.calls).toEqual([`fetch:${subId}`]);
+  });
+
+  it("activates access from a signed webhook, resumes the waiting campaign, and dedupes razorpay:{event_id}", async () => {
+    const camp = (await pgc.query(`insert into campaigns (user_id, state, paused_reason, payment_token_id) values ($1,'paused','no_subscription','tok_it') returning id`, [userId])).rows[0].id;
+    state.current = sub("active");
+    const completeToken = vi.fn(async () => {});
+    const ev = signedEvent(`evt_it${tag}a`, "subscription.activated");
+    expect(await handleRazorpayEvent({ db, provider, completeToken }, ev)).toBe("processed");
+    expect(await hasActiveSubscription(db, userId)).toBe(true);
+    expect(completeToken).toHaveBeenCalledWith("tok_it", { paid: true, subscription: subId });
+    const row = (await pgc.query(`select status, provider_status, razorpay_customer_id, price_id from subscriptions where user_id = $1`, [userId])).rows[0];
+    expect(row).toEqual({ status: "active", provider_status: "active", razorpay_customer_id: "cust_00000000000001", price_id: "plan_00000000000001" });
+    expect((await pgc.query(`select 1 from processed_events where source='razorpay' and event_id=$1`, [`razorpay:evt_it${tag}a`])).rowCount).toBe(1);
+    expect(await handleRazorpayEvent({ db, provider, completeToken }, ev)).toBe("duplicate");
+    expect(completeToken).toHaveBeenCalledTimes(1);
+    await pgc.query(`delete from campaigns where id = $1`, [camp]);
+  });
+
+  it("ignores a late event about an older subscription while the current one is active", async () => {
+    state.current = { ...sub("expired", "sub_old_it"), userId };
+    expect(await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}b`, "subscription.expired", "sub_old_it"))).toBe("ignored");
+    expect(await hasActiveSubscription(db, userId)).toBe(true);
+  });
+
+  it("refuses a second checkout while active", async () => {
+    expect(await startRazorpayCheckout(deps(), userId)).toMatchObject({ status: 409 });
+  });
+
+  it("cancels at the end of the period: access stays until Razorpay reports cancelled", async () => {
+    state.current = sub("active");
+    expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toEqual({ ok: true });
+    expect(provider.calls).toContain(`cancel:${subId}:true`);
+    expect(await hasActiveSubscription(db, userId)).toBe(true);
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}c`, "subscription.charged"));
+    expect((await pgc.query(`select cancel_at_period_end from subscriptions where user_id=$1`, [userId])).rows[0].cancel_at_period_end).toBe(true);
+    state.current = sub("cancelled");
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}d`, "subscription.cancelled"));
+    expect(await hasActiveSubscription(db, userId)).toBe(false);
+  });
+
+  it("revokes access when retries run out (halted)", async () => {
+    state.current = sub("active");
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}e`, "subscription.activated"));
+    state.current = sub("halted");
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}f`, "subscription.halted"));
+    expect(await hasActiveSubscription(db, userId)).toBe(false);
+    expect((await pgc.query(`select status from subscriptions where user_id=$1`, [userId])).rows[0].status).toBe("unpaid");
+  });
+
+  it("lets Razorpay retry when processing fails (dedupe marker removed)", async () => {
+    const failing = { ...provider, fetchSubscription: async () => { throw new Error("razorpay down"); } };
+    const ev = signedEvent(`evt_it${tag}g`, "subscription.charged");
+    await expect(handleRazorpayEvent({ db, provider: failing }, ev)).rejects.toThrow("razorpay down");
+    state.current = sub("active");
+    expect(await handleRazorpayEvent({ db, provider }, ev)).toBe("processed");
+  });
+
+  it("ignores non-subscription events", async () => {
+    const body = JSON.stringify({ event: "payment.captured", payload: {} });
+    const ev = verifier.verifyWebhook(body, new Headers({ "x-razorpay-signature": razorpaySignature(body, SECRET), "x-razorpay-event-id": `evt_it${tag}h` }));
+    expect(await handleRazorpayEvent({ db, provider }, ev)).toBe("ignored");
+  });
+});
+
+describe("Manual activation for concierge users (D122)", () => {
+  it("activates a concierge user for 30 days with an audit row, and can end it", async () => {
+    const now = new Date();
+    const r = await adminActivateSubscription({ db }, admin, concierge, 30, now);
+    expect(r).toMatchObject({ ok: true });
+    expect(await hasActiveSubscription(db, concierge)).toBe(true);
+    const row = (await pgc.query(`select provider, status from subscriptions where user_id=$1`, [concierge])).rows[0];
+    expect(row).toEqual({ provider: "manual", status: "active" });
+    expect((await pgc.query(`select 1 from audit_log where subject_user_id=$1 and action='subscription.manual_activated'`, [concierge])).rowCount).toBe(1);
+    expect(await adminDeactivateManual(db, admin, concierge)).toEqual({ ok: true });
+    expect(await hasActiveSubscription(db, concierge)).toBe(false);
+  });
+
+  it("refuses non-concierge users and users with an active paid subscription", async () => {
+    expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "Manual activation is only for concierge users." });
+    await pgc.query(`update profiles set concierge = true where user_id = $1`, [paying]);
+    await pgc.query(`insert into subscriptions (user_id, provider, status, current_period_end, razorpay_subscription_id) values ($1,'razorpay','active', now() + interval '10 days', $2)`, [paying, `sub_pay${tag}`]);
+    expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "This user already has an active paid subscription." });
+    expect(await adminDeactivateManual(db, admin, paying)).toEqual({ error: "No manual activation to end." });
+  });
+});

@@ -7,6 +7,8 @@
     "./base": "./src/base/index.ts",
     "./claude": "./src/claude/index.ts",
     "./stripe": "./src/stripe/index.ts",
+    "./billing": "./src/billing/index.ts",
+    "./razorpay": "./src/razorpay/index.ts",
     "./langfuse": "./src/langfuse/index.ts",
     "./ops": "./src/ops/index.ts",
     "./db": "./src/db/index.ts",

@@ -25,7 +25,21 @@ export const accountDeletion = schedules.task({
     const env = (await import("@app/core/env")).serverEnv();
     const s = setup();
     const stripe = env.STRIPE_SECRET_KEY ? new StripeAdapter({ secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET, priceId: env.STRIPE_PRICE_ID_MONTHLY, appEnv: env.APP_ENV }) : null;
-    return processDeletions({ db: s.db, cancelSubscription: stripe ? (id) => stripe.cancelSubscription(id) : undefined, log: console.warn });
+    const { RazorpayAdapter } = await import("@app/integrations/razorpay");
+    const { FixtureStore } = await import("@app/integrations/base");
+    const { DbLedger } = await import("@app/integrations/db");
+    const razorpay = env.RAZORPAY_KEY_ID
+      ? new RazorpayAdapter(
+          { mode: env.FIXTURE_MODE === "replay" ? "off" : env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(s.db) },
+          { keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET, webhookSecret: env.RAZORPAY_WEBHOOK_SECRET, planId: env.RAZORPAY_PLAN_ID, appEnv: env.APP_ENV },
+        )
+      : null;
+    return processDeletions({
+      db: s.db,
+      cancelSubscription: stripe ? (id) => stripe.cancelSubscription(id) : undefined,
+      cancelRazorpay: razorpay ? (id) => razorpay.cancelSubscription(id, { atPeriodEnd: false }, { userId: null, campaignId: null, step: "account-deletion" }) : undefined,
+      log: console.warn,
+    });
   },
 });
 

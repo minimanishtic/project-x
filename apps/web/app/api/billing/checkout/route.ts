@@ -1,24 +1,18 @@
+// Checkout (BUILD_PLAN S.3, D122): a Razorpay subscription on the $99/month plan; the user authorises it on Razorpay.
 import { NextResponse } from "next/server";
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
 import { getUser } from "@/lib/auth";
-import { stripeAdapter } from "@/lib/stripe-server";
+import { startRazorpayCheckout } from "@/lib/billing";
+import { razorpayAdapter } from "@/lib/razorpay-server";
 
 export async function POST() {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const env = serverEnv();
-  const { data: sub } = await createServiceClient(env)
-    .from("subscriptions")
-    .select("stripe_customer_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  const { url } = await stripeAdapter().createCheckoutSession({
-    userId: user.id,
-    email: user.email,
-    customerId: sub?.stripe_customer_id ?? null,
-    successUrl: `${env.NEXT_PUBLIC_APP_URL}/app?checkout=success`,
-    cancelUrl: `${env.NEXT_PUBLIC_APP_URL}/pricing?checkout=cancelled`,
-  });
-  return NextResponse.json({ url });
+  try {
+    const r = await startRazorpayCheckout({ db: createServiceClient(serverEnv()), provider: razorpayAdapter() }, user.id);
+    return "url" in r ? NextResponse.json({ url: r.url }) : NextResponse.json({ error: r.error }, { status: r.status });
+  } catch {
+    return NextResponse.json({ error: "Payments are not available right now. Try again later." }, { status: 503 });
+  }
 }

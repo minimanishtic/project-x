@@ -5,6 +5,8 @@ export interface DeletionDeps {
   db: Db;
   /** Cancels the Stripe subscription immediately. Absent when no Stripe key is configured (no real subscription). */
   cancelSubscription?: (stripeSubscriptionId: string) => Promise<void>;
+  /** Cancels the Razorpay subscription immediately (D122). Absent when no Razorpay key is configured. */
+  cancelRazorpay?: (razorpaySubscriptionId: string) => Promise<void>;
   log?: (line: string) => void;
 }
 
@@ -35,10 +37,15 @@ export async function processDeletions(deps: DeletionDeps, now = new Date()): Pr
   const failed: { userId: string; error: string }[] = [];
   for (const { user_id: userId } of data ?? []) {
     try {
-      const { data: sub } = await deps.db.from("subscriptions").select("stripe_subscription_id, status").eq("user_id", userId).maybeSingle();
-      if (sub?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(sub.status)) {
+      const { data: sub } = await deps.db.from("subscriptions").select("provider, stripe_subscription_id, razorpay_subscription_id, status, provider_status").eq("user_id", userId).maybeSingle();
+      if (sub?.provider !== "razorpay" && sub?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(sub.status)) {
         if (!deps.cancelSubscription) throw new Error("NEEDS-KEY: STRIPE_SECRET_KEY to cancel the subscription before deleting");
         await deps.cancelSubscription(sub.stripe_subscription_id);
+      }
+      // Razorpay: anything that could still charge (authenticated, active, pending, halted, paused) is cancelled now.
+      if (sub?.provider === "razorpay" && sub.razorpay_subscription_id && !["cancelled", "completed", "expired", "created"].includes(sub.provider_status ?? "")) {
+        if (!deps.cancelRazorpay) throw new Error("NEEDS-KEY: RAZORPAY_KEY_ID to cancel the subscription before deleting");
+        await deps.cancelRazorpay(sub.razorpay_subscription_id);
       }
       const files = (await removeFolder(deps.db, "cvs", userId)) + (await removeFolder(deps.db, "generated", userId));
       const { error } = await deps.db.auth.admin.deleteUser(userId); // cascades to every per-user row

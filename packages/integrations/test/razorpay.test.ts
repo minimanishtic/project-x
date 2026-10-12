@@ -1,0 +1,132 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { FixtureStore, MemoryLedger } from "../src/base";
+import { RazorpayAdapter, accessStatusOf, razorpaySignature, snapshotFromRazorpay, type RazorpayConfig } from "../src/razorpay";
+
+// Doc-shaped fixtures (fixtures/razorpay/README.md): not recorded live yet.
+const FIX = resolve(import.meta.dirname, "../../../fixtures/razorpay");
+const fixture = (name: string) => readFileSync(join(FIX, name), "utf8");
+const json = (body: string | object, status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
+const ctx = { userId: "u1", campaignId: null, step: "billing" };
+const cfg: RazorpayConfig = { keyId: "rzp_test_abc", keySecret: "secret_xyz", webhookSecret: "fixture_webhook_secret", planId: "plan_00000000000001", appEnv: "local" };
+
+async function rt(mode: "off" | "record" | "replay" = "off", dir?: string) {
+  return { mode, fixtures: new FixtureStore(dir ?? (await mkdtemp(join(tmpdir(), "rzp-")))), ledger: new MemoryLedger(), retry: { sleep: async () => {}, random: () => 0 } };
+}
+const headers = (h: Record<string, string>) => new Headers(h);
+
+describe("RazorpayAdapter API calls", () => {
+  it("creates a subscription on the plan with basic auth, 120 monthly cycles and the user id in notes", async () => {
+    const f = vi.fn().mockResolvedValue(json(fixture("subscription-created.json")));
+    const r = await new RazorpayAdapter(await rt(), cfg, f).createSubscription({ userId: "u1" }, ctx);
+    expect(r).toEqual({ subscriptionId: "sub_00000000000001", url: "https://rzp.io/i/fixture01" });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe("https://api.razorpay.com/v1/subscriptions");
+    expect(init.method).toBe("POST");
+    expect(init.headers.authorization).toBe(`Basic ${Buffer.from("rzp_test_abc:secret_xyz").toString("base64")}`);
+    expect(JSON.parse(init.body)).toEqual({ plan_id: "plan_00000000000001", total_count: 120, quantity: 1, customer_notify: true, notes: { userId: "u1" } });
+  });
+
+  it("fetches a subscription and maps it to access status, period end and checkout url", async () => {
+    const f = vi.fn().mockResolvedValue(json(fixture("subscription-active.json")));
+    const s = await new RazorpayAdapter(await rt(), cfg, f).fetchSubscription("sub_00000000000001", ctx);
+    expect(f.mock.calls[0]![0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_00000000000001");
+    expect(s).toMatchObject({ status: "active", providerStatus: "active", customerId: "cust_00000000000001", planId: "plan_00000000000001", userId: "USER_ID", checkoutUrl: null });
+    expect(s.currentPeriodEnd).toBe(new Date(1793678500 * 1000).toISOString());
+    expect(snapshotFromRazorpay(JSON.parse(fixture("subscription-created.json"))).checkoutUrl).toBe("https://rzp.io/i/fixture01");
+  });
+
+  it("maps every documented Razorpay status; only active grants access", () => {
+    expect(Object.fromEntries(["created", "authenticated", "active", "pending", "halted", "cancelled", "completed", "expired", "paused"].map((s) => [s, accessStatusOf(s)]))).toEqual({
+      created: "incomplete", authenticated: "incomplete", active: "active", pending: "past_due", halted: "unpaid",
+      cancelled: "canceled", completed: "canceled", expired: "incomplete_expired", paused: "paused",
+    });
+  });
+
+  it("cancels at cycle end or immediately", async () => {
+    const f = vi.fn().mockImplementation(async () => json(fixture("subscription-active.json")));
+    const a = new RazorpayAdapter(await rt(), cfg, f);
+    await a.cancelSubscription("sub_1", { atPeriodEnd: true }, ctx);
+    await a.cancelSubscription("sub_1", { atPeriodEnd: false }, ctx);
+    expect(f.mock.calls[0]![0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_1/cancel");
+    expect(JSON.parse(f.mock.calls[0]![1].body)).toEqual({ cancel_at_cycle_end: true });
+    expect(JSON.parse(f.mock.calls[1]![1].body)).toEqual({ cancel_at_cycle_end: false });
+  });
+
+  it("refuses a live key outside production and reports missing keys", async () => {
+    const f = vi.fn();
+    await expect(new RazorpayAdapter(await rt(), { ...cfg, keyId: "rzp_live_abc" }, f).fetchSubscription("sub_1", ctx)).rejects.toThrow(/live Razorpay key/);
+    await expect(new RazorpayAdapter(await rt(), { ...cfg, keySecret: undefined }, f).fetchSubscription("sub_1", ctx)).rejects.toThrow(/RAZORPAY_KEY_SECRET/);
+    await expect(new RazorpayAdapter(await rt(), { ...cfg, planId: undefined }, f).createSubscription({ userId: "u1" }, ctx)).rejects.toThrow(/RAZORPAY_PLAN_ID/);
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("retries 5xx and treats 400 as terminal, keeping only Razorpay's description", async () => {
+    const f = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(fixture("subscription-active.json")));
+    await expect(new RazorpayAdapter(await rt(), cfg, f).fetchSubscription("sub_1", ctx)).resolves.toMatchObject({ status: "active" });
+    expect(f).toHaveBeenCalledTimes(2);
+    const bad = vi.fn().mockResolvedValue(json({ error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" } }, 400));
+    await expect(new RazorpayAdapter(await rt(), cfg, bad).fetchSubscription("sub_x", ctx)).rejects.toMatchObject({ errorClass: "terminal", message: expect.stringContaining("does not exist") });
+  });
+
+  it("records a response and replays it without a network call or keys (fixture mode)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "rzp-rec-"));
+    const f = vi.fn().mockResolvedValue(json({ entity: "collection", count: 1, items: [JSON.parse(fixture("plan.json"))] }));
+    const recorded = await new RazorpayAdapter(await rt("record", dir), cfg, f).listPlans(ctx);
+    const none = vi.fn();
+    const replayed = await new RazorpayAdapter(await rt("replay", dir), { ...cfg, keyId: undefined, keySecret: undefined }, none).listPlans(ctx);
+    expect(replayed).toEqual(recorded);
+    expect(replayed[0]).toMatchObject({ id: "plan_00000000000001", period: "monthly", interval: 1, item: { amount: 9900, currency: "USD" } });
+    expect(none).not.toHaveBeenCalled();
+    // The recorded file holds no key or secret.
+    const folder = join(dir, "razorpay", "plans.list");
+    const files = readdirSync(folder);
+    expect(files).toHaveLength(1);
+    const text = readFileSync(join(folder, files[0]!), "utf8");
+    for (const s of ["secret_xyz", "rzp_test_abc", Buffer.from("rzp_test_abc:secret_xyz").toString("base64")]) expect(text).not.toContain(s);
+  });
+});
+
+describe("RazorpayAdapter webhook verification", () => {
+  const raw = fixture("webhook-subscription-activated.json");
+  // Reference value computed independently (Python hmac/sha256) over the fixture file's exact bytes.
+  const SIG = "50df3e5209ff52d7944e8cd33e03980228089a02b0fb0dc6670e24e605ff40a6";
+  const adapter = async () => new RazorpayAdapter(await rt(), cfg, vi.fn());
+
+  it("computes HMAC-SHA256 hex over the raw body with the webhook secret", () => {
+    expect(razorpaySignature(raw, "fixture_webhook_secret")).toBe(SIG);
+  });
+
+  it("accepts a correctly signed event and returns its id, type and subscription", async () => {
+    expect((await adapter()).verifyWebhook(raw, headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" }))).toEqual({
+      id: "evt_1", type: "subscription.activated", subscriptionId: "sub_00000000000001",
+    });
+  });
+
+  it("rejects a tampered body, a wrong secret, and missing headers", async () => {
+    const a = await adapter();
+    expect(() => a.verifyWebhook(raw.replace("active", "halted"), headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" }))).toThrow(/does not match/);
+    expect(() => a.verifyWebhook(raw, headers({ "x-razorpay-signature": razorpaySignature(raw, "other"), "x-razorpay-event-id": "evt_1" }))).toThrow(/does not match/);
+    expect(() => a.verifyWebhook(raw, headers({ "x-razorpay-event-id": "evt_1" }))).toThrow(/Missing X-Razorpay-Signature/);
+    expect(() => a.verifyWebhook(raw, headers({ "x-razorpay-signature": SIG }))).toThrow(/x-razorpay-event-id/);
+    expect(() => a.verifyWebhook(raw, headers({ "x-razorpay-signature": "short", "x-razorpay-event-id": "evt_1" }))).toThrow(/does not match/);
+  });
+
+  it("needs the webhook secret", async () => {
+    expect(() => new RazorpayAdapter({ mode: "off", fixtures: new FixtureStore(), ledger: new MemoryLedger() }, { ...cfg, webhookSecret: undefined }).verifyWebhook(raw, headers({}))).toThrow(/RAZORPAY_WEBHOOK_SECRET/);
+  });
+});
+
+describe("create-plan script", () => {
+  it("defines $99/month in USD and recognises only its own plan", async () => {
+    const { PLAN, isOurPlan } = await import("../../../scripts/razorpay-create-plan");
+    expect(PLAN).toMatchObject({ amountMinor: 9900, currency: "USD" });
+    const plan = JSON.parse(fixture("plan.json"));
+    expect(isOurPlan(plan)).toBe(true);
+    expect(isOurPlan({ ...plan, item: { ...plan.item, currency: "INR" } })).toBe(false);
+    expect(isOurPlan({ ...plan, notes: {} })).toBe(false);
+  });
+});

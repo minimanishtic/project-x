@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { serverEnv } from "@app/core/env";
 import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
+import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
@@ -88,4 +89,19 @@ export async function sendPauseAction(_prev: ActionResult, form: FormData): Prom
   await setSendPause(adminDb(), admin.id, paused);
   revalidatePath("/admin", "layout");
   return { ok: true, message: paused ? "All sending is paused." : "Sending resumed." };
+}
+
+/** Manual activation for concierge users (no charge, D122): access for 30 days, renewable. */
+export async function activateSubscriptionAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const r = await adminActivateSubscription({ db: adminDb(), completeToken: runner.completeToken() }, admin.id, String(form.get("userId")));
+  revalidatePath("/admin", "layout");
+  return "ok" in r ? { ok: true, message: `Active until ${r.until.slice(0, 10)}.` } : { ok: false, message: r.error };
+}
+
+export async function deactivateSubscriptionAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const r = await adminDeactivateManual(adminDb(), admin.id, String(form.get("userId")));
+  revalidatePath("/admin", "layout");
+  return "ok" in r ? { ok: true, message: "Manual access ended." } : { ok: false, message: r.error };
 }

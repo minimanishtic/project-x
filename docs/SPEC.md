@@ -165,7 +165,7 @@ Pin exact versions at install. Verify current docs before use.
 | Enrichment | Apollo REST API [R12][R13] | |
 | Outreach email | Gmail API, scope `gmail.send` only (D3) [R2] | |
 | Notifications | Resend (D11) | |
-| Billing | Razorpay subscription, $99/month (D95, D98); integration spec pending. The Stripe Checkout, Portal and webhook code built earlier stays unused | D98 |
+| Billing | Razorpay subscription, $99/month in USD (D95, D98, D122): a plan made by `pnpm billing:create-plan`, checkout via the subscription's short_url, access only while Razorpay reports `active`, cancel at period end from settings, manual 30-day activation by an admin for concierge users. The Stripe Checkout, Portal and webhook code stays unused | D98, D122 |
 | Documents | react-pdf (PDF), docx (Word) (D8); PDF text extraction library chosen in Phase 1 and logged in DECISIONS (text-layer PDFs only, scanned PDFs rejected with a clear message) (D21b); mammoth (DOCX to text) | |
 | Observability | Langfuse (LLM traces, cost per user), Sentry (errors) | |
 | Ops alerts | n8n webhook to Slack | Off the critical path |
@@ -183,7 +183,7 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 | Table | Key columns | Scope |
 |---|---|---|
 | profiles | user_id (fk auth.users), function, cv_json, seniority, target_markets text[] (e.g. {'US','IN'}), preferences_json, compiled_filters_json, style_notes, concierge bool, role ('user'\|'admin') | Per user |
-| subscriptions | user_id, stripe_customer_id, stripe_subscription_id, status, current_period_end (provider columns change with the Razorpay work, D98) | Per user |
+| subscriptions | user_id, provider (stripe, razorpay, manual), razorpay_subscription_id, razorpay_customer_id, provider_status, status (access status), current_period_end, cancel_at_period_end; Stripe columns unused (D122) | Per user |
 | mailboxes | user_id, email, vault_secret_id, status ('connected'\|'revoked'), daily_send_cap default 10 | Per user |
 | engine_versions | function, semver, config_json, eval_score, released_at | Global |
 | campaigns | user_id, engine_version_id, cycle_start, cycle_end, state ('draft'\|'onboarding'\|'shortlisting'\|'await_g2'\|'active'\|'paused'\|'closed'), paused_reason, caps_json, counters_json (includes `replacements_offered`, `replacements_used`), budget_usd | Per user |
@@ -234,6 +234,8 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 | POST /api/replies/:messageId | Mark reply and type; cancels pending follow-ups | Session + owner |
 | POST /api/followups/:id/confirm | "No reply yet" so a follow-up may send | Session + owner |
 | POST /api/webhooks/stripe | Subscription lifecycle (unused; a Razorpay webhook replaces it, D98) | Stripe signature |
+| POST /api/webhooks/razorpay | Subscription lifecycle; dedupe on razorpay:{event_id}; re-fetches the subscription (D122) | X-Razorpay-Signature (HMAC-SHA256 of the raw body) |
+| POST /api/billing/cancel | Cancel the Razorpay subscription at the end of the paid period | Session + owner |
 | POST /api/webhooks/apify, /apollo | Run finished; async enrichment results | Shared secret |
 | GET /api/export, DELETE /api/account | Export and deletion | Session + re-auth |
 | /api/admin/* | Admin console actions (retry step, override draft, pause sends globally) | Admin role check server side |
@@ -434,7 +436,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Apify | Fallback job listings (Indeed, Google Jobs; Naukri for India, hidden during the US-only test, D99), company pages | Primary and backup actor per source, canary health check, per-source daily run caps (D26); existing credits | Retry once, then backup actor; cache under 7 days |
 | Apollo | Stakeholders | People Enrichment; Bulk People Enrichment up to 10 per call; personal emails/phones not returned by default; waterfall results via webhook [R12][R13] | No credits: pause enrichment queue, alert; contacts cached 90 days |
 | Gmail API | Send approved emails | OAuth `gmail.send` (sensitive scope, no security assessment) [R2]; unverified apps capped at 100 new users for the project lifetime [R1]; follow-ups in the same thread [unverified] | 401: pause mailbox, email reconnect link |
-| Razorpay | Billing (D98) | Subscription, webhooks: spec pending (separate billing prompt). Stripe adapter unused | Dedupe on event id |
+| Razorpay | Billing (D98, D122) | REST v1 with basic auth (no SDK): plans, subscriptions (create, fetch, cancel), webhook signature. Test mode only outside production (rzp_test_ key ids). Stripe adapter unused | Dedupe on razorpay:{event_id} |
 | Resend | Notifications | Digest + alerts from product domain | Retry; non-critical |
 | Langfuse, Sentry | Observability | SDKs in web and workers | Non-blocking |
 | n8n | Ops alerts | App posts to n8n webhook, n8n posts to Slack | Non-critical |

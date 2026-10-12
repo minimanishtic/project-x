@@ -8,7 +8,7 @@ import { exportData, isRecentAuth, requestDeletion } from "../lib/account";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
-let userId: string, paidUser: string, campaignId: string, ucId: string;
+let userId: string, paidUser: string, rzpUser: string, campaignId: string, ucId: string;
 const tag = Date.now().toString(36);
 
 beforeAll(async () => {
@@ -73,5 +73,19 @@ describe("export and deletion (3.7)", () => {
     const withCancel = await processDeletions({ db, cancelSubscription: cancel }, new Date(Date.now() + 1000));
     expect(cancel).toHaveBeenCalledWith(`sub_${tag}`);
     expect(withCancel.deleted).toContain(paidUser);
+  });
+
+  it("cancels a Razorpay subscription immediately before deleting (D122)", async () => {
+    rzpUser = await createUser(pgc, "delrzp");
+    await pgc.query(`insert into subscriptions (user_id, provider, status, provider_status, razorpay_subscription_id) values ($1,'razorpay','active','active',$2)`, [rzpUser, `sub_rzp${tag}`]);
+    await pgc.query(`update profiles set deletion_requested_at=now() where user_id=$1`, [rzpUser]);
+    const without = await processDeletions({ db }, new Date(Date.now() + 1000));
+    expect(without.failed.find((f) => f.userId === rzpUser)?.error).toMatch(/RAZORPAY_KEY_ID/);
+    const cancelRazorpay = vi.fn(async () => {});
+    const stripe = vi.fn(async () => {});
+    const res = await processDeletions({ db, cancelRazorpay, cancelSubscription: stripe }, new Date(Date.now() + 1000));
+    expect(cancelRazorpay).toHaveBeenCalledWith(`sub_rzp${tag}`);
+    expect(stripe).not.toHaveBeenCalled();
+    expect(res.deleted).toContain(rzpUser);
   });
 });

@@ -1,0 +1,3 @@
+{ "entity": "event", "account_id": "acc_00000000000001", "event": "subscription.activated", "contains": ["subscription"],
+  "payload": { "subscription": { "entity": { "id": "sub_00000000000001", "entity": "subscription", "plan_id": "plan_00000000000001", "status": "active", "notes": { "userId": "USER_ID" }, "current_end": 1793678500 } } },
+  "created_at": 1791000100 }

@@ -246,7 +246,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Tasks (not yet specced or approved; order to be confirmed)**
 - [ ] S.1 PMM engine (`engines/pmm`; research-only draft 0.1.0 written 2026-10-08, awaiting expert answers and approval) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
 - [ ] S.2 Partnerships engine (`engines/partnerships_b2b_saas`), same method, after PMM.
-- [ ] S.3 Razorpay subscription billing replacing Stripe (D98); separate billing prompt to follow.
+- [x] S.3 Razorpay subscription billing replacing Stripe (D98); built in test mode against doc-shaped fixtures on 2026-10-12 (D122). Live test-mode check pending keys and dashboard setup.
 - [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.
 - [ ] S.5 Function picker: offer only the launch segment engines; product management and B2C BD/category hidden (D93).
 - [ ] S.6 Planned features from BRIEF (rolling replacement, status and next action, weekly scoreboard, connection-note and post-idea drafts): spec first (Q24).
