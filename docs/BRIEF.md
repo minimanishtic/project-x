@@ -1,8 +1,8 @@
 # BRIEF: current direction
-Updated 2026-10-07 from Manish's strategy sessions in claude.ai; proof-of-work length per engine added 2026-10-08 on Manish's instruction (Q38); segments, engine gate and segment-test inputs updated 2026-10-14 on Manish's instruction (D131, D132, D134). This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
+Updated 2026-10-07 from Manish's strategy sessions in claude.ai; proof-of-work length per engine added 2026-10-08 on Manish's instruction (Q38); segments, engine gate and segment-test inputs updated 2026-10-14 on Manish's instruction (D131, D132, D134); BD proof-of-work length and page wording 2026-10-14 (D141, D142). This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
 
 ## Product
-An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a proof of work whose length is set per engine (PMM: an 800 to 1,000 word brief plus a short note; product and BD: one page), identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
+An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a proof of work whose length is set per engine (PMM: an 800 to 1,000 word brief plus a short note; BD: one page of about 450 words, with a longer brief only after a reply; product: one page), identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
 We sell the quality and completeness of the effort. We never promise replies, interviews or offers.
 
 ## User
@@ -12,7 +12,7 @@ Experienced professionals (manager to director) in US B2B SaaS who are laid off 
 | Segment | Playbook status |
 |---|---|
 | Product marketing / demand gen, US B2B SaaS | v1 runs on the research playbook (docs/research/pmm-playbook-research.md), decided 2026-10-12 (D134). Expert answers tune the engine after launch; they are not a launch gate. The only gate on a live run is Manish's yes on the cost. |
-| Business development, US B2B SaaS: business development leaders (manager to director), partnerships included; not BDR/SDR | Engine (engines/bd/, same structure as engines/pmm/) is built from a BD playbook research document Claude.ai is producing, reviewed by Manish. The BD page launches complete, like the PMM page, once the research is in the repo, the engine is built and a BD fixture run passes (D131, D132). |
+| Business development, US B2B SaaS: business development leaders (manager to director), partnerships included; not BDR/SDR | Engine (engines/bd/, same structure as engines/pmm/) is built from the BD playbook research (docs/research/bd-playbook-research.md, 2026-10-14) once Manish adds his review notes. Page headline: "For business development and partnerships leaders in B2B SaaS"; the subhead names Manager to Head of and says it is not for BDR/SDR or quota-carrying AE roles (D142). The BD page launches complete, like the PMM page, once the research is in the repo, the engine is built and a BD fixture run passes (D131, D132). |
 
 The founder has no B2B function experience (his BD background is B2C edtech), so engine content comes only from cited research and expert answers, reviewed by Manish. The BD/category (B2C) and product management engines stay draft and hidden.
 

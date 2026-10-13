@@ -246,7 +246,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Goal:** one paying PMM user from landing page to delivered briefs in production. Evidence and effort per item: `docs/audits/2026-10-14-v1-audit.md`. **M** = only Manish can do it (production deploys, migrations, keys, brand, content, paid runs). **C** = Claude Code. "after X" means blocked by X. Gmail send is post-v1 (D133).
 
 **Infra (M, runs in parallel with the code)**
-- [ ] I1 M: decide APP_ENV for the test-key deploy (Q44; recommended preview with FIXTURE_MODE=off).
+- [x] I1 M: APP_ENV decided (D137): preview for the test-key deploy, staging before the first deployed PMM run.
 - [ ] I2 M: hosted Supabase staging project (new, never Gods-i): migrations, buckets, auth URLs. After C1.
 - [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2.
 - [ ] I4 M+C: D130 steps 2 to 4 (test-key deploy, checks, test-mode webhook). After I3. Cancel `sub_TnMqF1Gs3HK6Q7` by 16 Oct.
@@ -257,11 +257,11 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] I9 M: production Supabase project, APP_ENV=production, live Razorpay keys, live webhook on the custom domain (D130 step 7). After I5, I6, I7, V9.
 - [ ] I10 M: successful renewal verified (Q42, D130 step 5) before the first customer's first renewal date.
 
-**Code (C; each with tests and pnpm verify)**
-- [ ] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse an unset FIXTURE_MODE on a deploy in preview.
-- [ ] C2 Engines in deployed workers: copy `engines/` into the Trigger.dev build (current docs first), and an engine release step (register plus release a version; production pins released only).
-- [ ] C3 PMM function: migration for `pmm` (and the BD id after Q43), `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order per Q45.
-- [ ] C4 Landing pages `/pmm` and `/bd` (one template, level line, "Start for $99/month" to checkout), source page on the subscription (Razorpay notes plus `subscriptions.source_page`), first-party click counter per page (D131). The BD page stays unpublished until B4.
+**Code (C; each with tests and pnpm verify). Order (D136): C1, C5, then C2 onward.**
+- [ ] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137).
+- [ ] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only).
+- [ ] C3 PMM function: migration for `pmm` (and the BD id after Q43), `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
+- [ ] C4 Landing pages `/pmm` and `/bd` (one template, level line, "Start for $99/month" to checkout), source page on the subscription (Razorpay notes plus `subscriptions.source_page`), first-party click counter per page (D131). BD page wording per D142. The BD page stays unpublished until B4.
 - [ ] C5 Concierge hold: no user emails while drafts are held; "ready" email on release; hold status label; admin brief edit.
 - [ ] C6 Copy-and-send: follow-up copy buttons and "I sent it"; follow-up due dates from the sent date; "tracking" only after sending; hide Gmail statuses and the send cron (D133).
 - [ ] C7 Status visibility: retrying and queued states; auto-refresh while any run is active.
@@ -278,9 +278,9 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 
 **BD track (gates the BD page only)**
-- [ ] B1 M: BD playbook research in `docs/research/bd-playbook-research.md`, reviewed by Manish.
-- [ ] B2 C: move the B2C engine out of `engines/bd/` (Q43).
-- [ ] B3 C: build `engines/bd/` with the PMM engine's structure. After B1, B2.
+- [ ] B1 M: BD playbook research saved in `docs/research/bd-playbook-research.md` (2026-10-14); Manish adds his review notes in its last section.
+- [ ] B2 C: `git mv engines/bd engines/bd_b2c`, archived and never selectable in production (D138).
+- [ ] B3 C: build `engines/bd/` with the PMM engine's structure; proof of work one page of about 450 words, longer brief only after a reply (D141). After B1 (review notes in), B2.
 - [ ] B4 C: BD fixture run (evals plus a workflow fixture run). After B3. Then the BD page goes live (C4).
 
 ## Segment test: PMM vs business development, US B2B SaaS (D93, D99, D131; each task needs Manish's go)
