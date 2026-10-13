@@ -1,21 +1,18 @@
 {
-  "updated_at": "2026-10-13T21:30:32Z",
-  "updated_by_session": "2026-10-14 v1 audit (Claude Code)",
+  "updated_at": "2026-10-13T21:51:24Z",
+  "updated_by_session": "2026-10-14 v1 audit and rulings (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "6d90a85 (before this session's docs commit)",
-  "phase": "v1 critical path (BUILD_PLAN; D135 proposed). Segment test PMM vs business development, US B2B SaaS (D131). v1 audit done 2026-10-14: docs/audits/2026-10-14-v1-audit.md. PMM engine 0.3.0 runs v1 on the research playbook, no expert gate (D134). S.3 Razorpay billing verified in test mode except a successful renewal (Q42); test-key deploy (D130 step 2) next, APP_ENV per Q44.",
+  "last_commit": "0de65a2 (this session adds a rulings commit and the journal commit on top)",
+  "phase": "v1 critical path approved (BUILD_PLAN; D135, D136). Segment test PMM vs business development, US B2B SaaS (D131). Audit: docs/audits/2026-10-14-v1-audit.md. PMM engine 0.3.0 runs v1 on the research playbook, no expert gate (D134). S.3 Razorpay billing verified in test mode except a successful renewal (Q42). Test-key deploy on APP_ENV=preview (D137).",
   "engines": {
     "pmm_b2b_saas": "draft 0.3.0: engines/pmm; v1 runs on the research playbook (D134); release needs Manish's yes after the first live run (V8, V9); demo evals 270/270; not selectable in the app yet (C3)",
-    "bd_category_b2c": "draft, hidden: engines/bd v0.1.0 (D93); to move out of engines/bd/ (Q43); my-preferences-bd.json is stale (D97)",
+    "bd_category_b2c": "draft, archived: engines/bd v0.1.0 to move to engines/bd_b2c/, never selectable in production (D138, BUILD_PLAN B2); my-preferences-bd.json is stale (D97)",
     "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)",
-    "bd_b2b_saas": "not started: engines/bd/ (D132) from BD playbook research by Claude.ai, reviewed by Manish; engines/bd/ currently holds the B2C engine (Q43)"
+    "bd_b2b_saas": "not started: engines/bd/ (D132) from docs/research/bd-playbook-research.md; waits on Manish's review notes (D141); proof of work one page about 450 words"
   },
   "next_actions": [
-    "Manish: approve the v1 critical path (D135) and answer Q43 (B2C engine folder), Q44 (APP_ENV, preview recommended), Q45 (pay before or after CV)",
-    "Claude: C1 to C10 one at a time after approval (BUILD_PLAN v1 critical path)",
-    "Manish in parallel: I2 hosted Supabase staging, I5 brand and domain, I8 accounts and Apollo plan check",
-    "Razorpay ticket 21372582 (Q42): waiting on reply. Two follow-up questions to add: card statement descriptor for US cardholders, and whether retries go to an updated webhook URL.",
-    "Cancel sub_TnMqF1Gs3HK6Q7 after Razorpay replies, or by 16 Oct.",
+    "C1 (first open item on the D135 critical path): deployed env check adds NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL and refuses a deployed preview unless FIXTURE_MODE=off (D137); then C5 (no user emails during the concierge hold, D136), then C2 onward",
+    "Manish in parallel: I2 hosted Supabase staging project, I5 brand and domain, I8 accounts and Apollo plan check",
     "First live PMM run (V8): prepared in the audit report section 4; needs C9 and Manish's yes on about $6 to $8 (cap $10)"
   ],
   "blockers": [
@@ -24,15 +21,14 @@
     "No hosted Supabase, Vercel or Trigger.dev deploy yet (I2, I3)",
     "Brand and domain (D7, Q41) gate live payments, Resend domain and the live webhook",
     "Razorpay ticket 21372582 (Q42)",
-    "BD page waits on BD research (B1)"
+    "engines/bd/ build waits on Manish's BD review notes (D141)"
   ],
   "waiting_on_manish": [
-    "Approve the v1 critical path (D135)",
-    "Q43 B2C BD engine folder; Q44 APP_ENV for the test-key deploy; Q45 onboarding order",
+    "BD review notes in docs/research/bd-playbook-research.md (Founder review notes section)",
+    "Brand and domain decision (D7, Q41)",
     "Yes on the first live PMM run cost (V8), then yes to release PMM (V9)",
     "Hosted Supabase staging project, Vercel and Trigger.dev projects, test-key deploy (I2 to I4)",
-    "Brand and domain (D7, Q41); legal copy; Resend domain; Sentry and Langfuse accounts; Apollo plan check",
-    "BD playbook research in docs/research/ (B1)",
+    "Legal copy; Resend domain; Sentry and Langfuse accounts; Apollo plan check",
     "Q21 consented test CV (not a v1 gate)",
     "Q22 confirm the segment decision rule (inputs: payments and button clicks per page)",
     "Q24 spec the planned features (after the first paying user)",
@@ -66,9 +62,10 @@
     "Whether a profile row is created on signup by a database trigger was not checked"
   ],
   "open_items": [
-    "Razorpay ticket 21372582 (Q42): waiting on reply. Two follow-up questions to add: card statement descriptor for US cardholders, and whether retries go to an updated webhook URL.",
-    "Cancel sub_TnMqF1Gs3HK6Q7 after Razorpay replies, or by 16 Oct.",
-    "Test-mode webhook: off or failing until the deploy (D130 step 4).",
-    "Q44 APP_ENV for the test-key deploy: Manish decides (preview recommended)."
+    "Manish's BD review notes in docs/research/bd-playbook-research.md before engines/bd/ is built (D141)",
+    "Brand and domain decision (D7, Q41)",
+    "Razorpay ticket 21372582 (Q42) follow-ups: card statement descriptor for US cardholders; whether retries go to an updated webhook URL",
+    "Cancel sub_TnMqF1Gs3HK6Q7 by 16 Oct",
+    "Test-mode webhook: off or failing until the deploy (D130 step 4)"
   ]
 }

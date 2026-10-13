@@ -1,11 +1,11 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
-## 2026-10-14 (evening) · v1 audit (report only) and Manish's rulings (D131 to D135)
-- Did: applied Manish's rulings: BD replaces partnerships as segment 2, with the same offer and checkout plus a source page on the subscription (D131); BD page gated by research, engine and fixture run (D132); copy-and-send is v1 and Gmail is post-v1 (D133); no expert gate, Manish's yes on cost is the only gate (D134). BRIEF updated for D131, D132, D134. Ran the v1 audit with three read-only subagents and re-checked key claims in code. Report: docs/audits/2026-10-14-v1-audit.md. Critical path in BUILD_PLAN "v1 critical path" (D135 proposed). First live PMM run prepared, not run.
-- Changed: docs only: BRIEF, BUILD_PLAN, DECISIONS D131 to D135, QUESTIONS Q22 note, Q43 to Q45, audits/2026-10-14-v1-audit.md, STATE.
-- Learned: PMM cannot be onboarded (function fixed to product in the UI, API and DB constraint); production pins released engines only and nothing releases one; concierge hold still emails the user; follow-ups lack copy and "I sent it"; engines/ is read from disk, which probably fails in a deployed Trigger.dev worker (not verified); engines/bd/ is taken by the B2C engine (Q43).
-- Next: Manish approves the critical path (D135) and answers Q43 to Q45; then C1 to C10 one at a time; Manish starts I1, I2 and I5 in parallel.
+## 2026-10-14 (evening) · v1 audit (report only) and Manish's rulings (D131 to D142)
+- Did: applied rulings on segments and gates: BD replaces partnerships (D131); BD page gated by research, engine and fixture run (D132); copy-and-send is v1, Gmail post-v1 (D133); no expert gate (D134). Ran the v1 audit with three read-only subagents and re-checked key claims in code: docs/audits/2026-10-14-v1-audit.md; critical path in BUILD_PLAN (D135). Then Manish approved it with C5 moved up (D136) and ruled Q44 preview then staging (D137), Q43 engines/bd_b2c archived (D138), Q45 sign in, pay, CV (D139), Trigger.dev additionalFiles proved by a local build or YAML bundled (D140), BD proof of work one page about 450 words (D141), BD page wording (D142). BD research saved and committed. First live PMM run prepared, not run.
+- Changed: docs only: BRIEF, BUILD_PLAN, DECISIONS D131 to D142, QUESTIONS (Q22 note; Q43 to Q45 opened and answered), audits/2026-10-14-v1-audit.md, research/bd-playbook-research.md, STATE.
+- Learned: PMM cannot be onboarded (function fixed to product in UI, API and DB); production pins released engines only and nothing releases one; concierge hold still emails the user; follow-ups lack copy and "I sent it"; engines/ read from disk probably fails in a deployed worker (not verified).
+- Next: C1 (deployed env check incl. FIXTURE_MODE=off in preview), then C5, then C2 onward; Manish: I2 hosted Supabase staging, brand and domain, BD review notes.
 - Spend: none
 
 ## 2026-10-14 · Billing launch path; webhook acknowledged then processed (D128 to D130)
