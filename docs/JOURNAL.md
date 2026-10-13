@@ -6,6 +6,8 @@ Append-only, newest entry at the top. One entry per session, 10 lines at most. P
 - Changed: apps/web billing lib, Razorpay webhook route, runner; packages/integrations (billing/events, razorpay timeout, trigger adapter); trigger task and billing-events; local worker; scripts/webhook-timing.ts; docs BUILD_PLAN, DECISIONS D128 to D130, billing summary, runbook.
 - Learned: a raw idempotency key defaults to run scope in Trigger.dev SDK 4.3.1+, so the scope is explicit; Vercel Standard Protection leaves the production domain public but protects generated deployment URLs; NEXT_PUBLIC_SUPABASE_URL defaults to localhost and is not in the deploy boot check; a staging boot needs all 17 keys, including ones unrelated to billing.
 - Next: Manish deploys with test keys to <project>.vercel.app (runbook); then the unauthenticated check and the 20-request timing; then point and re-enable the test-mode webhook; Q42 when Razorpay answers ticket 21372582; cancel sub_TnMqF1Gs3HK6Q7 by about 16 Oct.
+- Handover: next session runs the v1 audit (docs/handoffs/2026-10-14-v1-audit.md, saved verbatim). The test-key deploy (D130 step 2) is on hold until the audit is done.
+- Open items: Razorpay ticket 21372582 (Q42) waiting on reply, with two follow-up questions to add (card statement descriptor for US cardholders; whether retries go to an updated webhook URL); cancel sub_TnMqF1Gs3HK6Q7 after Razorpay replies, or by 16 Oct; test-mode webhook off or failing until the deploy (D130 step 4); DECISION-NEEDED: full staging (all 17 keys) vs APP_ENV=preview, decide during the audit.
 - Spend: none
 
 ## 2026-10-13 (afternoon) · Billing follow-ups: activation, renewal, pending access
