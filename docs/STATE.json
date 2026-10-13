@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-10-13T13:41:22Z",
-  "updated_by_session": "2026-10-13 billing follow-ups (Claude Code)",
+  "updated_at": "2026-10-13T20:10:28Z",
+  "updated_by_session": "2026-10-14 billing critical path (Claude Code)",
   "branch": "build/v1",
   "last_commit": "9ff4223",
   "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.3.0 research-only in engines/pmm (KB primary, PR fills gaps; D107 to D121); awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.3 Razorpay billing built and run end to end in test mode on 2026-10-13 (first payment, webhooks, failed renewal, cancel); activation from a live webhook verified (second run); a successful renewal is not verified (Q42, Razorpay ticket 21372582). S.2, S.4 to S.6 not started.",
@@ -11,7 +11,8 @@
     "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
   },
   "next_actions": [
-    "Wait for Razorpay ticket 21372582 (Q42); then cancel test subscription sub_TnMqF1Gs3HK6Q7 (kept pending for their investigation; card tokens expire about 16 Oct)",
+    "S.3 launch critical path (BUILD_PLAN, D128): 1 re-enable test-mode webhook (Manish); 2 webhook under 5 s on Vercel (report given 2026-10-14, build after Manish's yes); 3 brand decision Q41; 4 production-domain webhooks; 5 successful renewal Q42 (Razorpay ticket 21372582)",
+    "Cancel test subscription sub_TnMqF1Gs3HK6Q7 after Razorpay replies or by about 16 Oct",
     "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md (INTERVIEW.md items 1 to 8)",
     "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text): code only, no spend"
   ],
