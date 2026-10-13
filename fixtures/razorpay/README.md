@@ -1,14 +1,14 @@
-Razorpay fixtures. Ids are from Razorpay TEST mode; personal data is replaced with placeholders.
+Razorpay fixtures. Ids are from Razorpay TEST mode. Personal data (email, contact, card holder name, our user id)
+is replaced with placeholders: customer@example.test, +10000000000, Test Customer, USER_ID.
 
-recorded/ (from the test-mode run of 2026-10-13, `pnpm billing:e2e`):
-- plan.json: GET /v1/plans/:id, raw response (the $99/month USD plan).
+recorded/ (real responses and webhook bodies from the test-mode runs of 2026-10-13):
+- plan.json: GET /v1/plans/:id (the $99/month USD plan).
 - subscription-created.json: POST /v1/subscriptions, as stored by the adapter (only the fields it parses).
-- subscription-cancelled.json: GET /v1/subscriptions/:id after the cancel, raw response; customer_email and
-  customer_contact replaced with placeholders, notes.userId with USER_ID.
+- subscription-active.json: the subscription entity inside the real subscription.activated webhook.
+- subscription-cancelled.json: GET /v1/subscriptions/:id after a cancel.
+- webhook-subscription-activated.json, webhook-subscription-charged.json, webhook-subscription-pending.json:
+  verified webhook bodies (captured locally with RAZORPAY_CAPTURE_WEBHOOKS, D127). Note card.network is "MC".
 
-Hand-written from the documented shapes (no live capture yet; accessed 2026-10-12):
-- subscription-active.json, subscription-halted.json: the run's subscription was fetched only after it had moved
-  to pending, and test mode could not simulate a successful renewal (Q42).
-- webhook-subscription-activated.json: webhook bodies are verified and processed but not stored.
-Docs: https://razorpay.com/docs/api/payments/subscriptions/fetch-subscription-id/ and
-https://razorpay.com/docs/webhooks/subscriptions/
+Hand-written from the documented shape (no live capture; accessed 2026-10-12):
+- subscription-halted.json: test mode never reached halted.
+Docs: https://razorpay.com/docs/api/payments/subscriptions/fetch-subscription-id/

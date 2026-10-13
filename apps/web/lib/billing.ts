@@ -1,18 +1,17 @@
 // Billing service (BUILD_PLAN 0.11; Razorpay S.3, D122). Webhooks: verify signature, dedupe in processed_events, sync, return 200.
 import type { Db } from "@app/integrations/db";
 import { snapshotFromSubscription, type Stripe, type SubscriptionSnapshot } from "@app/integrations/stripe";
-import { idempotencyKey } from "@app/core";
+import { grantsAccess, idempotencyKey } from "@app/core";
 import type { BillingProvider, ProviderSubscription, VerifiedWebhookEvent } from "@app/integrations/billing";
-import { AMEX } from "@app/integrations/razorpay";
+import { isAmex } from "@app/integrations/razorpay";
 
 const ACTIVE = new Set(["active", "trialing"]);
 
-/** Access gate: no active subscription means no campaign start (SPEC 8, D18). */
+/** Access gate: no access means no campaign start (SPEC 8, D18). Razorpay `pending` keeps access (D126). */
 export async function hasActiveSubscription(db: Db, userId: string, now = new Date()): Promise<boolean> {
-  const { data, error } = await db.from("subscriptions").select("status, current_period_end").eq("user_id", userId).maybeSingle();
+  const { data, error } = await db.from("subscriptions").select("provider, status, provider_status, current_period_end").eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`subscription lookup failed: ${error.message}`);
-  if (!data || !ACTIVE.has(data.status)) return false;
-  return !data.current_period_end || new Date(data.current_period_end) > now;
+  return grantsAccess(data, now);
 }
 
 export interface BillingDeps {
@@ -196,7 +195,7 @@ async function flagAmex(deps: RazorpayBillingDeps, userId: string, subscriptionI
   if (!p || p.method !== "card") return;
   const network = p.cardNetwork ?? (await deps.provider.fetchCardNetwork(p.id, ctxFor(userId, "billing-webhook")));
   if (!network) return;
-  const amex = network === AMEX;
+  const amex = isAmex(network);
   const { data: before } = await deps.db.from("subscriptions").select("needs_manual_renewal").eq("user_id", userId).maybeSingle();
   await deps.db.from("subscriptions").update({ card_network: network, ...(amex ? { needs_manual_renewal: true } : {}) }).eq("user_id", userId);
   if (amex && !before?.needs_manual_renewal) {

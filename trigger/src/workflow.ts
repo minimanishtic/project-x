@@ -22,7 +22,7 @@ import {
   type AgentResult,
   type LlmClient,
 } from "@app/agents";
-import { BudgetExceededError, CYCLE_CAPS } from "@app/core";
+import { BudgetExceededError, CYCLE_CAPS, grantsAccess } from "@app/core";
 import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/docs";
 import { loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
@@ -256,9 +256,8 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
 }
 
 async function hasActiveSubscriptionDb(db: Db, userId: string, now: Date): Promise<boolean> {
-  const { data } = await db.from("subscriptions").select("status, current_period_end").eq("user_id", userId).maybeSingle();
-  if (!data || !["active", "trialing"].includes(data.status)) return false;
-  return !data.current_period_end || Date.parse(data.current_period_end) > now.getTime();
+  const { data } = await db.from("subscriptions").select("provider, status, provider_status, current_period_end").eq("user_id", userId).maybeSingle();
+  return grantsAccess(data, now); // D126: Razorpay `pending` keeps access until `halted`
 }
 
 async function seenDomains(db: Db, userId: string): Promise<string[]> {

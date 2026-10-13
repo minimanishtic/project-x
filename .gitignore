@@ -32,3 +32,6 @@ my-preferences.json
 evals/reports/live-*/
 my-preferences-bd.json
 evals/reports/cv-parse-*/
+
+# Raw Razorpay webhook bodies captured locally (contain personal data); fixtures are made from them with placeholders
+fixtures/razorpay/.captured/

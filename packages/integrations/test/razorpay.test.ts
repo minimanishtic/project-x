@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { FixtureStore, MemoryLedger } from "../src/base";
-import { RazorpayAdapter, accessStatusOf, razorpaySignature, snapshotFromRazorpay, type RazorpayConfig } from "../src/razorpay";
+import { RazorpayAdapter, accessStatusOf, isAmex, razorpaySignature, snapshotFromRazorpay, type RazorpayConfig } from "../src/razorpay";
 
 // Fixtures: fixtures/razorpay/README.md (recorded/ from the 2026-10-13 test-mode run; the rest hand-written).
 const FIX = resolve(import.meta.dirname, "../../../fixtures/razorpay");
@@ -33,11 +33,12 @@ describe("RazorpayAdapter API calls", () => {
   });
 
   it("fetches a subscription and maps it to access status, period end and checkout url", async () => {
-    const f = vi.fn().mockResolvedValue(json(fixture("subscription-active.json")));
+    const f = vi.fn().mockResolvedValue(json(fixture("recorded/subscription-active.json")));
     const s = await new RazorpayAdapter(await rt(), cfg, f).fetchSubscription("sub_00000000000001", ctx);
     expect(f.mock.calls[0]![0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_00000000000001");
-    expect(s).toMatchObject({ status: "active", providerStatus: "active", customerId: "cust_00000000000001", planId: "plan_00000000000001", userId: "USER_ID", checkoutUrl: null });
-    expect(s.currentPeriodEnd).toBe(new Date(1793678500 * 1000).toISOString());
+    const act = JSON.parse(fixture("recorded/subscription-active.json"));
+    expect(s).toMatchObject({ status: "active", providerStatus: "active", customerId: act.customer_id ?? null, planId: act.plan_id, userId: "USER_ID", checkoutUrl: null });
+    expect(s.currentPeriodEnd).toBe(new Date(act.current_end * 1000).toISOString());
     const created = JSON.parse(fixture("recorded/subscription-created.json"));
     expect(snapshotFromRazorpay(created).checkoutUrl).toBe(created.short_url);
   });
@@ -46,6 +47,11 @@ describe("RazorpayAdapter API calls", () => {
     const s = snapshotFromRazorpay(JSON.parse(fixture("recorded/subscription-cancelled.json")));
     expect(s).toMatchObject({ status: "canceled", providerStatus: "cancelled", userId: "USER_ID", checkoutUrl: null });
     expect(JSON.stringify(s)).not.toMatch(/customer@example|\+10000000000/);
+  });
+
+  it("recognises Amex by its documented name or a short code, and not other networks (webhooks send 'MC')", () => {
+    for (const n of ["American Express", "AMEX", "amex", "AE"]) expect(isAmex(n)).toBe(true);
+    for (const n of ["MC", "MasterCard", "Visa", "VISA", "RuPay", "", null]) expect(isAmex(n)).toBe(false);
   });
 
   it("maps every documented Razorpay status; only active grants access", () => {
@@ -64,7 +70,7 @@ describe("RazorpayAdapter API calls", () => {
   });
 
   it("cancels at cycle end or immediately", async () => {
-    const f = vi.fn().mockImplementation(async () => json(fixture("subscription-active.json")));
+    const f = vi.fn().mockImplementation(async () => json(fixture("recorded/subscription-active.json")));
     const a = new RazorpayAdapter(await rt(), cfg, f);
     await a.cancelSubscription("sub_1", { atPeriodEnd: true }, ctx);
     await a.cancelSubscription("sub_1", { atPeriodEnd: false }, ctx);
@@ -82,7 +88,7 @@ describe("RazorpayAdapter API calls", () => {
   });
 
   it("retries 5xx and treats 400 as terminal, keeping only Razorpay's description", async () => {
-    const f = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(fixture("subscription-active.json")));
+    const f = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(fixture("recorded/subscription-active.json")));
     await expect(new RazorpayAdapter(await rt(), cfg, f).fetchSubscription("sub_1", ctx)).resolves.toMatchObject({ status: "active" });
     expect(f).toHaveBeenCalledTimes(2);
     const bad = vi.fn().mockResolvedValue(json({ error: { code: "BAD_REQUEST_ERROR", description: "The id provided does not exist" } }, 400));
@@ -108,9 +114,10 @@ describe("RazorpayAdapter API calls", () => {
 });
 
 describe("RazorpayAdapter webhook verification", () => {
-  const raw = fixture("webhook-subscription-activated.json");
+  // A real subscription.activated body from the 2026-10-13 test-mode run (personal data replaced).
+  const raw = fixture("recorded/webhook-subscription-activated.json");
   // Reference value computed independently (Python hmac/sha256) over the fixture file's exact bytes.
-  const SIG = "50df3e5209ff52d7944e8cd33e03980228089a02b0fb0dc6670e24e605ff40a6";
+  const SIG = "24c12b12d1af2e227a23bc448ec8b802be63688ac8534d1d2affba339ef499bb";
   const adapter = async () => new RazorpayAdapter(await rt(), cfg, vi.fn());
 
   it("computes HMAC-SHA256 hex over the raw body with the webhook secret", () => {
@@ -119,7 +126,8 @@ describe("RazorpayAdapter webhook verification", () => {
 
   it("accepts a correctly signed event and returns its id, type and subscription", async () => {
     expect((await adapter()).verifyWebhook(raw, headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" }))).toEqual({
-      id: "evt_1", type: "subscription.activated", subscriptionId: "sub_00000000000001", payment: null,
+      id: "evt_1", type: "subscription.activated", subscriptionId: JSON.parse(raw).payload.subscription.entity.id,
+      payment: { id: JSON.parse(raw).payload.payment.entity.id, method: "card", cardNetwork: "MC" },
     });
   });
 
@@ -128,7 +136,8 @@ describe("RazorpayAdapter webhook verification", () => {
     expect((await adapter()).verifyWebhook(body, headers({ "x-razorpay-signature": razorpaySignature(body, "fixture_webhook_secret"), "x-razorpay-event-id": "evt_2" })).payment).toEqual({
       id: "pay_1", method: "card", cardNetwork: "American Express",
     });
-    expect((await adapter()).verifyWebhook(raw, headers({ "x-razorpay-signature": SIG, "x-razorpay-event-id": "evt_1" })).payment).toBeNull();
+    const noPayment = JSON.stringify({ event: "subscription.updated", payload: { subscription: { entity: { id: "sub_1" } } } });
+    expect((await adapter()).verifyWebhook(noPayment, headers({ "x-razorpay-signature": razorpaySignature(noPayment, "fixture_webhook_secret"), "x-razorpay-event-id": "evt_3" })).payment).toBeNull();
   });
 
   it("rejects a tampered body, a wrong secret, and missing headers", async () => {

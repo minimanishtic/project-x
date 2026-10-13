@@ -55,8 +55,17 @@ export type RazorpayPlan = z.infer<typeof RazorpayPlan>;
 const PlanList = z.object({ items: z.array(RazorpayPlan) });
 const Payment = z.object({ id: z.string(), method: z.string().nullish(), card: z.object({ network: z.string().nullish() }).nullish() });
 
-/** Razorpay's network name for Amex (docs: fetch-with-id). */
+/** Razorpay's network name for Amex in the API docs (fetch-with-id). */
 export const AMEX = "American Express";
+
+/**
+ * Webhook payloads use short network codes: a live test-mode subscription.charged on 2026-10-13 carried
+ * card.network "MC" where the API docs list "MasterCard". Amex's short code was not observed (Amex is not enabled on
+ * the account), so both the documented name and the likely codes count. Not verified for Amex.
+ */
+export function isAmex(network: string | null | undefined): boolean {
+  return !!network && ["american express", "amex", "ae"].includes(network.trim().toLowerCase());
+}
 
 /**
  * Razorpay statuses (created, authenticated, active, pending, halted, cancelled, completed, expired, paused) mapped to

@@ -1,0 +1,77 @@
+{
+  "entity": "event",
+  "account_id": "acc_So9xs5XCHSmg7k",
+  "event": "subscription.pending",
+  "contains": [
+    "subscription"
+  ],
+  "payload": {
+    "subscription": {
+      "entity": {
+        "id": "sub_TnMqF1Gs3HK6Q7",
+        "entity": "subscription",
+        "plan_id": "plan_Tn0ohQ8rI7gURa",
+        "plan": {
+          "id": "plan_Tn0ohQ8rI7gURa",
+          "entity": "plan",
+          "interval": 1,
+          "period": "monthly",
+          "item": {
+            "id": "item_Tn0ohPayFzOlJl",
+            "active": true,
+            "name": "Project X monthly",
+            "description": "Targeted job search, 15 companies per cycle. $99 a month.",
+            "amount": 9900,
+            "unit_amount": 9900,
+            "currency": "USD",
+            "type": "plan",
+            "unit": null,
+            "tax_inclusive": false,
+            "hsn_code": null,
+            "sac_code": null,
+            "tax_rate": null,
+            "tax_id": null,
+            "tax_group_id": null,
+            "created_at": 1791811454,
+            "updated_at": 1791811454
+          },
+          "notes": {
+            "app": "project-x",
+            "plan": "monthly-99-usd"
+          },
+          "created_at": 1791811454
+        },
+        "customer_id": "cust_TnMA3zCwjC6MRR",
+        "customer_email": "customer@example.test",
+        "customer_contact": "+10000000000",
+        "status": "pending",
+        "type": 1,
+        "current_start": 1794508200,
+        "current_end": 1797100200,
+        "ended_at": null,
+        "quantity": 1,
+        "notes": {
+          "userId": "USER_ID"
+        },
+        "charge_at": 1794594600,
+        "start_at": 1791889529,
+        "end_at": 2104857000,
+        "auth_attempts": 1,
+        "total_count": 120,
+        "paid_count": 1,
+        "customer_notify": true,
+        "created_at": 1791889017,
+        "expire_by": null,
+        "short_url": null,
+        "has_scheduled_changes": false,
+        "change_scheduled_at": null,
+        "source": "api",
+        "payment_method": "card",
+        "offer_id": null,
+        "halted_at": null,
+        "remaining_count": 118
+      }
+    }
+  },
+  "created_at": 1791890078
+}

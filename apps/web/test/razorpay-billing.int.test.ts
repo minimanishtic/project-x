@@ -16,6 +16,8 @@ import {
 
 const FIX = resolve(import.meta.dirname, "../../../fixtures/razorpay");
 const SECRET = "fixture_webhook_secret";
+// Real active subscription from the 2026-10-13 test-mode run (fixtures/razorpay/README.md).
+const ACTIVE = JSON.parse(readFileSync(join(FIX, "recorded/subscription-active.json"), "utf8")) as { customer_id: string | null; plan_id: string };
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
 let userId: string, admin: string, concierge: string, paying: string;
@@ -24,7 +26,7 @@ const subId = `sub_it${tag}`;
 
 /** Fixture subscription for this user and id, with the given status. */
 function sub(status: string, id = subId, owner = userId): ProviderSubscription {
-  const raw = JSON.parse(readFileSync(join(FIX, "subscription-active.json"), "utf8"));
+  const raw = JSON.parse(readFileSync(join(FIX, "recorded/subscription-active.json"), "utf8"));
   return snapshotFromRazorpay({ ...raw, id, status, notes: { userId: owner }, current_end: status === "active" ? Math.floor(Date.now() / 1000) + 30 * 86400 : raw.current_end });
 }
 
@@ -90,7 +92,7 @@ describe("Razorpay checkout and webhooks", () => {
     expect(await hasActiveSubscription(db, userId)).toBe(true);
     expect(completeToken).toHaveBeenCalledWith("tok_it", { paid: true, subscription: subId });
     const row = (await pgc.query(`select status, provider_status, razorpay_customer_id, price_id from subscriptions where user_id = $1`, [userId])).rows[0];
-    expect(row).toEqual({ status: "active", provider_status: "active", razorpay_customer_id: "cust_00000000000001", price_id: "plan_00000000000001" });
+    expect(row).toEqual({ status: "active", provider_status: "active", razorpay_customer_id: ACTIVE.customer_id ?? null, price_id: ACTIVE.plan_id });
     expect((await pgc.query(`select 1 from processed_events where source='razorpay' and event_id=$1`, [`razorpay:evt_it${tag}a`])).rowCount).toBe(1);
     expect(await handleRazorpayEvent({ db, provider, completeToken }, ev)).toBe("duplicate");
     expect(completeToken).toHaveBeenCalledTimes(1);
@@ -132,6 +134,8 @@ describe("Razorpay checkout and webhooks", () => {
     state.current = sub("pending");
     await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}p`, "subscription.pending"));
     expect((await pgc.query(`select status from subscriptions where user_id=$1`, [userId])).rows[0].status).toBe("past_due");
+    // D126: access stays on while Razorpay retries.
+    expect(await hasActiveSubscription(db, userId)).toBe(true);
     provider.calls.length = 0;
     expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toEqual({ ok: true, immediate: true });
     expect(provider.calls).toEqual([`cancel:${subId}:false`]);

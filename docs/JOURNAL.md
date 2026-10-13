@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-13 (afternoon) · Billing follow-ups: activation, renewal, pending access
+- Did: confirmed the first run never went created -> active by webhook (activation events hit a dead tunnel); second run with card 5312: created -> active from live webhooks (11:05 UTC); renewal via 'Charge this now' created a payment that stayed authorized, so subscription pending (Q42, Razorpay ticket 21372582). Access kept while pending, removed at halted (D126). Webhook card.network is 'MC', so the Amex check accepts short codes (D127). Real webhook and active-subscription fixtures with placeholders. Q41 notes customer_notify off as an option.
+- Changed: packages/core access rule, apps/web billing and settings, trigger workflow, razorpay adapter (isAmex), webhook route (local-only capture), fixtures/razorpay/recorded, tests; DECISIONS D126, D127; QUESTIONS Q41, Q42.
+- Learned: Razorpay retries a webhook when the first answer is slow (dev server warm-up, about 14 s); duplicates were skipped. Test subscription sub_TnMqF1Gs3HK6Q7 is left pending for Razorpay's team; not cancelled.
+- Next: wait for ticket 21372582; cancel sub_TnMqF1Gs3HK6Q7 when support is done (or by about 16 Oct); push after Manish confirms.
+- Spend: none (Razorpay test mode)
+
 ## 2026-10-12 to 2026-10-13 · Razorpay test-mode run
 - Did: Q39/Q40 closed (Razorpay support), Amex flag (D123), fee breakdown (D124), Q41 brand question; cloudflared quick tunnel; plan created in test mode (plan_Tn0ohQ8rI7gURa); end-to-end run on sub_TnLbPkryr2vw5q: first $99 USD payment captured (international), webhooks verified and processed, failed renewal -> past_due (no access), cancel -> canceled via webhook. Cancel for failed renewals fixed (D125). pnpm verify: 236 unit, 163 integration passed.
 - Changed: apps/web billing lib, settings, admin, pricing copy; razorpay adapter (payment card network); migrations 20261012000100 (local only); scripts/razorpay-e2e.ts; fixtures/razorpay/recorded; DECISIONS D123 to D125; QUESTIONS Q39 to Q42.

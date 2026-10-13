@@ -88,6 +88,8 @@ export const serverEnvSchema = z.object({
   RAZORPAY_WEBHOOK_SECRET: optional,
   // Plan id printed by `pnpm billing:create-plan` (not a secret).
   RAZORPAY_PLAN_ID: optional,
+  // Local only: keep verified webhook bodies in fixtures/razorpay/.captured/ (gitignored) to make fixtures from.
+  RAZORPAY_CAPTURE_WEBHOOKS: bool,
 
   LANGFUSE_PUBLIC_KEY: optional,
   LANGFUSE_SECRET_KEY: optional,
