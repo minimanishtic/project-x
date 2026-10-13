@@ -211,15 +211,27 @@ async function razorpayOwner(db: Db, sub: ProviderSubscription): Promise<string>
   return userId;
 }
 
-/** Cancel at the end of the paid period (the user keeps access until then). */
-export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userId: string): Promise<{ ok: true } | { error: string; status: 404 | 409 }> {
+/**
+ * Cancel. Active: at the end of the paid period (the user keeps access until then). A failed renewal that Razorpay is
+ * still retrying (past_due, unpaid) or a paused subscription: immediately, so no later retry can charge the card;
+ * the user has no access then anyway (D125). Ended subscriptions have nothing to cancel.
+ */
+export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userId: string): Promise<{ ok: true; immediate: boolean } | { error: string; status: 404 | 409 }> {
   const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, status, cancel_at_period_end").eq("user_id", userId).maybeSingle();
   if (row?.provider !== "razorpay" || !row.razorpay_subscription_id) return { error: "No Razorpay subscription to cancel.", status: 404 };
-  if (row.status !== "active") return { error: "This subscription is not active.", status: 409 };
-  if (row.cancel_at_period_end) return { ok: true };
-  await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: true }, ctxFor(userId, "billing-cancel"));
-  await deps.db.from("subscriptions").update({ cancel_at_period_end: true }).eq("user_id", userId);
-  return { ok: true };
+  if (row.status === "active") {
+    if (row.cancel_at_period_end) return { ok: true, immediate: false };
+    await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: true }, ctxFor(userId, "billing-cancel"));
+    await deps.db.from("subscriptions").update({ cancel_at_period_end: true }).eq("user_id", userId);
+    return { ok: true, immediate: false };
+  }
+  if (["past_due", "unpaid", "paused"].includes(row.status)) {
+    await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: false }, ctxFor(userId, "billing-cancel"));
+    // The subscription.cancelled webhook confirms it; set it now so the page reflects the cancel at once.
+    await deps.db.from("subscriptions").update({ status: "canceled", provider_status: "cancelled", cancel_at_period_end: false }).eq("user_id", userId);
+    return { ok: true, immediate: true };
+  }
+  return { error: "This subscription has already ended.", status: 409 };
 }
 
 /**

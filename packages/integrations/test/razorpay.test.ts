@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FixtureStore, MemoryLedger } from "../src/base";
 import { RazorpayAdapter, accessStatusOf, razorpaySignature, snapshotFromRazorpay, type RazorpayConfig } from "../src/razorpay";
 
-// Doc-shaped fixtures (fixtures/razorpay/README.md): not recorded live yet.
+// Fixtures: fixtures/razorpay/README.md (recorded/ from the 2026-10-13 test-mode run; the rest hand-written).
 const FIX = resolve(import.meta.dirname, "../../../fixtures/razorpay");
 const fixture = (name: string) => readFileSync(join(FIX, name), "utf8");
 const json = (body: string | object, status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status });
@@ -20,9 +20,11 @@ const headers = (h: Record<string, string>) => new Headers(h);
 
 describe("RazorpayAdapter API calls", () => {
   it("creates a subscription on the plan with basic auth, 120 monthly cycles and the user id in notes", async () => {
-    const f = vi.fn().mockResolvedValue(json(fixture("subscription-created.json")));
+    const created = JSON.parse(fixture("recorded/subscription-created.json"));
+    const f = vi.fn().mockResolvedValue(json(created));
     const r = await new RazorpayAdapter(await rt(), cfg, f).createSubscription({ userId: "u1" }, ctx);
-    expect(r).toEqual({ subscriptionId: "sub_00000000000001", url: "https://rzp.io/i/fixture01" });
+    expect(r).toEqual({ subscriptionId: created.id, url: created.short_url });
+    expect(created.status).toBe("created");
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe("https://api.razorpay.com/v1/subscriptions");
     expect(init.method).toBe("POST");
@@ -36,7 +38,14 @@ describe("RazorpayAdapter API calls", () => {
     expect(f.mock.calls[0]![0]).toBe("https://api.razorpay.com/v1/subscriptions/sub_00000000000001");
     expect(s).toMatchObject({ status: "active", providerStatus: "active", customerId: "cust_00000000000001", planId: "plan_00000000000001", userId: "USER_ID", checkoutUrl: null });
     expect(s.currentPeriodEnd).toBe(new Date(1793678500 * 1000).toISOString());
-    expect(snapshotFromRazorpay(JSON.parse(fixture("subscription-created.json"))).checkoutUrl).toBe("https://rzp.io/i/fixture01");
+    const created = JSON.parse(fixture("recorded/subscription-created.json"));
+    expect(snapshotFromRazorpay(created).checkoutUrl).toBe(created.short_url);
+  });
+
+  it("maps a recorded cancelled subscription to no access and keeps no customer contact details", () => {
+    const s = snapshotFromRazorpay(JSON.parse(fixture("recorded/subscription-cancelled.json")));
+    expect(s).toMatchObject({ status: "canceled", providerStatus: "cancelled", userId: "USER_ID", checkoutUrl: null });
+    expect(JSON.stringify(s)).not.toMatch(/customer@example|\+10000000000/);
   });
 
   it("maps every documented Razorpay status; only active grants access", () => {
@@ -82,12 +91,12 @@ describe("RazorpayAdapter API calls", () => {
 
   it("records a response and replays it without a network call or keys (fixture mode)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rzp-rec-"));
-    const f = vi.fn().mockResolvedValue(json({ entity: "collection", count: 1, items: [JSON.parse(fixture("plan.json"))] }));
+    const f = vi.fn().mockResolvedValue(json({ entity: "collection", count: 1, items: [JSON.parse(fixture("recorded/plan.json"))] }));
     const recorded = await new RazorpayAdapter(await rt("record", dir), cfg, f).listPlans(ctx);
     const none = vi.fn();
     const replayed = await new RazorpayAdapter(await rt("replay", dir), { ...cfg, keyId: undefined, keySecret: undefined }, none).listPlans(ctx);
     expect(replayed).toEqual(recorded);
-    expect(replayed[0]).toMatchObject({ id: "plan_00000000000001", period: "monthly", interval: 1, item: { amount: 9900, currency: "USD" } });
+    expect(replayed[0]).toMatchObject({ id: JSON.parse(fixture("recorded/plan.json")).id, period: "monthly", interval: 1, item: { amount: 9900, currency: "USD" } });
     expect(none).not.toHaveBeenCalled();
     // The recorded file holds no key or secret.
     const folder = join(dir, "razorpay", "plans.list");
@@ -140,7 +149,7 @@ describe("create-plan script", () => {
   it("defines $99/month in USD and recognises only its own plan", async () => {
     const { PLAN, isOurPlan } = await import("../../../scripts/razorpay-create-plan");
     expect(PLAN).toMatchObject({ amountMinor: 9900, currency: "USD" });
-    const plan = JSON.parse(fixture("plan.json"));
+    const plan = JSON.parse(fixture("recorded/plan.json"));
     expect(isOurPlan(plan)).toBe(true);
     expect(isOurPlan({ ...plan, item: { ...plan.item, currency: "INR" } })).toBe(false);
     expect(isOurPlan({ ...plan, notes: {} })).toBe(false);

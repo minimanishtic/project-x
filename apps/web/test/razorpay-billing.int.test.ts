@@ -109,7 +109,7 @@ describe("Razorpay checkout and webhooks", () => {
 
   it("cancels at the end of the period: access stays until Razorpay reports cancelled", async () => {
     state.current = sub("active");
-    expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toEqual({ ok: true });
+    expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toEqual({ ok: true, immediate: false });
     expect(provider.calls).toContain(`cancel:${subId}:true`);
     expect(await hasActiveSubscription(db, userId)).toBe(true);
     await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}c`, "subscription.charged"));
@@ -126,6 +126,17 @@ describe("Razorpay checkout and webhooks", () => {
     await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}f`, "subscription.halted"));
     expect(await hasActiveSubscription(db, userId)).toBe(false);
     expect((await pgc.query(`select status from subscriptions where user_id=$1`, [userId])).rows[0].status).toBe("unpaid");
+  });
+
+  it("cancels a failed renewal immediately so no later retry charges the card (D125)", async () => {
+    state.current = sub("pending");
+    await handleRazorpayEvent({ db, provider }, signedEvent(`evt_it${tag}p`, "subscription.pending"));
+    expect((await pgc.query(`select status from subscriptions where user_id=$1`, [userId])).rows[0].status).toBe("past_due");
+    provider.calls.length = 0;
+    expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toEqual({ ok: true, immediate: true });
+    expect(provider.calls).toEqual([`cancel:${subId}:false`]);
+    expect((await pgc.query(`select status, provider_status from subscriptions where user_id=$1`, [userId])).rows[0]).toEqual({ status: "canceled", provider_status: "cancelled" });
+    expect(await cancelRazorpayAtPeriodEnd(deps(), userId)).toMatchObject({ status: 409 });
   });
 
   it("lets Razorpay retry when processing fails (dedupe marker removed)", async () => {

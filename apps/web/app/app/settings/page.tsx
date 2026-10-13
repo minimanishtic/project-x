@@ -54,6 +54,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <p className="mt-1 text-sm text-neutral-700">
           {sub ? `Status: ${sub.status}${sub.current_period_end ? `, ${sub.provider === "manual" || sub.cancel_at_period_end ? "until" : "renews"} ${sub.current_period_end.slice(0, 10)}` : ""}${sub.cancel_at_period_end ? " (cancels at the end of this period)" : ""}` : "No subscription."}
         </p>
+        {sub?.provider === "razorpay" && (sub.status === "past_due" || sub.status === "unpaid") && (
+          <p className="mt-1 text-sm text-red-800">Your last payment failed, so access is paused. Razorpay will retry your card. Update your card from the link in Razorpay&apos;s email, or cancel below.</p>
+        )}
         {sub?.needs_manual_renewal && (
           <p className="mt-1 text-sm text-amber-800">American Express cannot renew automatically. We will contact you before this period ends to renew by hand, or you can subscribe again with Visa or Mastercard.</p>
         )}

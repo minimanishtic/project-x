@@ -19,7 +19,9 @@ export function BillingButtons({ provider, status, cancelAtPeriodEnd }: { provid
   const [reason, setReason] = useState<string>("");
   const [note, setNote] = useState("");
   if (provider === "manual") return <p className="text-sm text-neutral-600">Your access was set up by our team. Reply to any of our emails to change it.</p>;
-  if (provider !== "razorpay" || status !== "active") return <p className="text-sm text-neutral-600">No active subscription.</p>;
+  // D125: a failed renewal (past_due, unpaid) or a paused subscription can be cancelled too, so Razorpay stops retrying the card.
+  const retrying = provider === "razorpay" && (status === "past_due" || status === "unpaid" || status === "paused");
+  if (provider !== "razorpay" || (status !== "active" && !retrying)) return <p className="text-sm text-neutral-600">No active subscription.</p>;
   if (cancelAtPeriodEnd) return <p className="text-sm text-neutral-600">Cancelled. You keep access until the end of this period, then you will not be charged again.</p>;
   return (
     <div className="space-y-3">
@@ -39,7 +41,7 @@ export function BillingButtons({ provider, status, cancelAtPeriodEnd }: { provid
             }}
             className="rounded bg-red-700 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
-            Cancel at the end of this period
+            {retrying ? "Cancel now" : "Cancel at the end of this period"}
           </button>
         </div>
       )}

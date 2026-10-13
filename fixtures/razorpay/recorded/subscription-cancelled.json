@@ -1,0 +1,33 @@
+{
+  "id": "sub_TnLbPkryr2vw5q",
+  "entity": "subscription",
+  "plan_id": "plan_Tn0ohQ8rI7gURa",
+  "customer_id": "cust_TnMA3zCwjC6MRR",
+  "customer_email": "customer@example.test",
+  "customer_contact": "+10000000000",
+  "status": "cancelled",
+  "current_start": 1794508200,
+  "current_end": 1797100200,
+  "ended_at": 1791887105,
+  "quantity": 1,
+  "notes": {
+    "userId": "USER_ID"
+  },
+  "charge_at": null,
+  "start_at": 1791885057,
+  "end_at": 2104857000,
+  "auth_attempts": 0,
+  "total_count": 120,
+  "paid_count": 1,
+  "customer_notify": true,
+  "created_at": 1791884654,
+  "expire_by": null,
+  "short_url": "https://rzp.io/rzp/BvkeHVtX",
+  "has_scheduled_changes": false,
+  "change_scheduled_at": null,
+  "source": "api",
+  "payment_method": "card",
+  "offer_id": null,
+  "halted_at": null,
+  "remaining_count": 118
+}
