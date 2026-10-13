@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-14 · Billing launch path; webhook acknowledged then processed (D128 to D130)
+- Did: put the "Before launch" items into an ordered S.3 launch path in BUILD_PLAN (D128, reordered by D130); reported on webhook reply time; built Option A (D129): the route verifies and starts the Trigger.dev task `razorpay-event` (idempotency key razorpay:{event_id}, global scope); processing moved to @app/integrations/billing/events with an 8 s limit per Razorpay call, no inline retries, Trigger.dev retries; `pnpm webhook:timing`; runbook docs/runbooks/vercel-test-deploy.md. Local check 5/5 through route and worker. pnpm verify: 248 unit, 163 integration passed.
+- Changed: apps/web billing lib, Razorpay webhook route, runner; packages/integrations (billing/events, razorpay timeout, trigger adapter); trigger task and billing-events; local worker; scripts/webhook-timing.ts; docs BUILD_PLAN, DECISIONS D128 to D130, billing summary, runbook.
+- Learned: a raw idempotency key defaults to run scope in Trigger.dev SDK 4.3.1+, so the scope is explicit; Vercel Standard Protection leaves the production domain public but protects generated deployment URLs; NEXT_PUBLIC_SUPABASE_URL defaults to localhost and is not in the deploy boot check; a staging boot needs all 17 keys, including ones unrelated to billing.
+- Next: Manish deploys with test keys to <project>.vercel.app (runbook); then the unauthenticated check and the 20-request timing; then point and re-enable the test-mode webhook; Q42 when Razorpay answers ticket 21372582; cancel sub_TnMqF1Gs3HK6Q7 by about 16 Oct.
+- Spend: none
+
 ## 2026-10-13 (afternoon) · Billing follow-ups: activation, renewal, pending access
 - Did: confirmed the first run never went created -> active by webhook (activation events hit a dead tunnel); second run with card 5312: created -> active from live webhooks (11:05 UTC); renewal via 'Charge this now' created a payment that stayed authorized, so subscription pending (Q42, Razorpay ticket 21372582). Access kept while pending, removed at halted (D126). Webhook card.network is 'MC', so the Amex check accepts short codes (D127). Real webhook and active-subscription fixtures with placeholders. Q41 notes customer_notify off as an option.
 - Changed: packages/core access rule, apps/web billing and settings, trigger workflow, razorpay adapter (isAmex), webhook route (local-only capture), fixtures/razorpay/recorded, tests; DECISIONS D126, D127; QUESTIONS Q41, Q42.
