@@ -1,30 +1,20 @@
-// Razorpay webhooks (BUILD_PLAN S.3, D122): signature first (raw body), dedupe on razorpay:{event_id}, re-fetch the
-// subscription, store, 200. A 5xx makes Razorpay retry. Excluded from the auth proxy matcher.
-// Docs: https://razorpay.com/docs/webhooks/validate-test/
+// Razorpay webhooks (BUILD_PLAN S.3, D122, D129): verify the signature over the raw body, start the `razorpay-event`
+// run (idempotency key razorpay:{event_id}), reply. Processing happens in the run, not here, so the reply stays inside
+// Razorpay's 5-second timeout. A 5xx makes Razorpay resend. Excluded from the auth proxy matcher.
+// Docs: https://razorpay.com/docs/webhooks/validate-test/, https://razorpay.com/docs/webhooks/faqs.md
 import { NextResponse, type NextRequest } from "next/server";
 import { serverEnv } from "@app/core/env";
-import { createServiceClient } from "@app/integrations/db";
-import { handleRazorpayEvent } from "@/lib/billing";
+import { acceptRazorpayWebhook } from "@/lib/billing";
 import { razorpayAdapter } from "@/lib/razorpay-server";
 import { runner } from "@/lib/runner";
 
 export async function POST(request: NextRequest) {
-  const provider = razorpayAdapter();
   const raw = await request.text(); // raw body: the signature is computed over the exact bytes
-  let event;
-  try {
-    event = provider.verifyWebhook(raw, request.headers);
-  } catch {
-    return NextResponse.json({ error: "Invalid signature." }, { status: 400 });
-  }
+  const provider = razorpayAdapter();
+  const r = await acceptRazorpayWebhook(raw, request.headers, { verify: (b, h) => provider.verifyWebhook(b, h), start: (e) => runner.razorpayEvent(e) });
   const env = serverEnv();
-  if (env.APP_ENV === "local" && env.RAZORPAY_CAPTURE_WEBHOOKS) await captureLocally(event.id, event.type, raw);
-  try {
-    const outcome = await handleRazorpayEvent({ db: createServiceClient(env), provider, completeToken: runner.completeToken() }, event);
-    return NextResponse.json({ received: true, outcome });
-  } catch {
-    return NextResponse.json({ error: "Processing failed; Razorpay will retry." }, { status: 500 });
-  }
+  if (r.event && env.APP_ENV === "local" && env.RAZORPAY_CAPTURE_WEBHOOKS) await captureLocally(r.event.id, r.event.type, raw);
+  return NextResponse.json(r.body, { status: r.status });
 }
 
 /** Local only (RAZORPAY_CAPTURE_WEBHOOKS): the verified raw body, to turn into a fixture. Holds personal data: gitignored. */

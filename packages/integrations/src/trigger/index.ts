@@ -1,6 +1,7 @@
 // Server-side Trigger.dev calls from the web app (complete a gate token, start a run).
 // Docs (accessed 2026-10-04): https://trigger.dev/docs/wait-for-token
 import { configure, wait } from "@trigger.dev/sdk";
+import { idempotencyKey as idempotencyKeyFor } from "@app/core";
 import { NeedsKeyError } from "@app/core/env";
 
 let configured = false;
@@ -48,5 +49,19 @@ export async function triggerRenderAssignment(secretKey: string | undefined, ass
   ensureConfigured(secretKey);
   const { tasks } = await import("@trigger.dev/sdk");
   const h = await tasks.trigger("render-assignment", { assignmentId }, { idempotencyKey: `render:${assignmentId}` });
+  return h.id;
+}
+
+/**
+ * Starts Razorpay webhook processing (task id "razorpay-event", D129). The key razorpay:{event_id} is created with
+ * global scope: from a backend, a raw string key defaults to "run" scope in SDK 4.3.1+, so the scope is explicit.
+ * Trigger.dev returns the existing run for a repeated key and keeps keys 30 days by default, so a resend cannot start
+ * a second run. Docs (accessed 2026-10-14): https://trigger.dev/docs/idempotency
+ */
+export async function triggerRazorpayEvent(secretKey: string | undefined, event: { id: string; type: string; subscriptionId: string | null; payment: unknown }): Promise<string> {
+  ensureConfigured(secretKey);
+  const { idempotencyKeys, tasks } = await import("@trigger.dev/sdk");
+  const idempotencyKey = await idempotencyKeys.create(idempotencyKeyFor.razorpay(event.id), { scope: "global" });
+  const h = await tasks.trigger("razorpay-event", event, { idempotencyKey });
   return h.id;
 }

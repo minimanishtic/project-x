@@ -87,6 +87,16 @@ describe("RazorpayAdapter API calls", () => {
     expect(f).not.toHaveBeenCalled();
   });
 
+  it("puts a time limit on every call; with no inline retries a timeout fails once and is retryable (D129)", async () => {
+    const f = vi.fn().mockImplementation(async (_u: string, init: { signal: AbortSignal }) => {
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      return await new Promise<Response>((_res, rej) => init.signal.addEventListener("abort", () => rej(init.signal.reason)));
+    });
+    const r = { ...(await rt()), retry: { maxAttempts: 1 } };
+    await expect(new RazorpayAdapter(r, { ...cfg, timeoutMs: 50 }, f).fetchSubscription("sub_1", ctx)).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it("retries 5xx and treats 400 as terminal, keeping only Razorpay's description", async () => {
     const f = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValueOnce(json(fixture("recorded/subscription-active.json")));
     await expect(new RazorpayAdapter(await rt(), cfg, f).fetchSubscription("sub_1", ctx)).resolves.toMatchObject({ status: "active" });
@@ -162,5 +172,17 @@ describe("create-plan script", () => {
     expect(isOurPlan(plan)).toBe(true);
     expect(isOurPlan({ ...plan, item: { ...plan.item, currency: "INR" } })).toBe(false);
     expect(isOurPlan({ ...plan, notes: {} })).toBe(false);
+  });
+});
+
+describe("webhook timing check (D129)", () => {
+  it("passes only when every request started a run, the slowest is under 5 s and p95 under 2 s", async () => {
+    const { summarize } = await import("../../../scripts/webhook-timing");
+    const fast = Array.from({ length: 20 }, (_, i) => ({ ms: 200 + i * 10, ok: true }));
+    expect(summarize(fast)).toMatchObject({ count: 20, ok: 20, p50: 290, p95: 380, max: 390, pass: true });
+    expect(summarize([...fast.slice(1), { ms: 5200, ok: true }]).pass).toBe(false);
+    expect(summarize([...fast.slice(1), { ms: 300, ok: false }]).pass).toBe(false);
+    expect(summarize(Array.from({ length: 20 }, (_, i) => ({ ms: i < 18 ? 300 : 2500, ok: true }))).pass).toBe(false);
+    expect(summarize([]).pass).toBe(false);
   });
 });

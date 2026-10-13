@@ -28,7 +28,12 @@ export interface RazorpayConfig {
   webhookSecret: string | undefined; // NEEDS-KEY: RAZORPAY_WEBHOOK_SECRET
   planId: string | undefined; // NEEDS-KEY: RAZORPAY_PLAN_ID
   appEnv: string;
+  /** Time limit per Razorpay HTTP call (D129). A timeout is a retryable error; who retries is the caller's choice. */
+  timeoutMs?: number;
 }
+
+/** Default time limit per Razorpay call. */
+export const RAZORPAY_TIMEOUT_MS = 8000;
 
 /** Monthly cycles a subscription runs for before it completes: 10 years. Docs allow up to 100 years. */
 export const SUBSCRIPTION_TOTAL_COUNT = 120;
@@ -204,6 +209,8 @@ export class RazorpayAdapter implements BillingProvider {
           method,
           headers: { authorization: this.auth(), "content-type": "application/json" },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          // AbortSignal.timeout rejects with a TimeoutError, which classifyError treats as retryable.
+          signal: AbortSignal.timeout(this.cfg.timeoutMs ?? RAZORPAY_TIMEOUT_MS),
         });
         const text = await res.text();
         if (!res.ok) {

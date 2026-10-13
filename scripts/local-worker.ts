@@ -1,6 +1,7 @@
 // Local worker (APP_ENV=local, no TRIGGER_SECRET_KEY): runs the workflow in its own process, like Trigger.dev
 // would, and accepts commands from the web app over localhost. Start with `pnpm dev:worker`. Not durable.
 import { createServer } from "node:http";
+import { processRazorpayEvent } from "../trigger/src/billing-events";
 import { localRunner } from "../trigger/src/local-runner";
 import { dispatchSends } from "../trigger/src/send";
 import { sendDepsFromEnv } from "../trigger/src/send-deps";
@@ -48,6 +49,12 @@ createServer(async (req, res) => {
       case "/complete-token":
         await localRunner.completeToken(b.tokenId!, JSON.parse(b.output ?? "null"));
         return send(200, { ok: true });
+      case "/razorpay-event": {
+        // Local stand-in for the Trigger.dev task (D129): processed here and awaited, so a failure reaches the route
+        // as an error and Razorpay resends (no Trigger.dev retries locally).
+        const outcome = await processRazorpayEvent(JSON.parse(b.event!), (id, output) => localRunner.completeToken(id, output));
+        return send(200, { runId: `local-razorpay-${outcome}` });
+      }
       case "/send-dispatch":
         return send(200, await dispatchOnce());
       case "/errors":

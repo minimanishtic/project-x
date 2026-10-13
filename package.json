@@ -29,7 +29,8 @@
     "env:check": "tsx scripts/env-check.ts",
     "parse-cv": "tsx --env-file-if-exists=.env.local scripts/parse-cv.ts",
     "billing:create-plan": "tsx --env-file-if-exists=.env.local scripts/razorpay-create-plan.ts",
-    "billing:e2e": "tsx --env-file-if-exists=.env.local scripts/razorpay-e2e.ts"
+    "billing:e2e": "tsx --env-file-if-exists=.env.local scripts/razorpay-e2e.ts",
+    "webhook:timing": "tsx scripts/webhook-timing.ts"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",

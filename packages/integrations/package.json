@@ -8,6 +8,7 @@
     "./claude": "./src/claude/index.ts",
     "./stripe": "./src/stripe/index.ts",
     "./billing": "./src/billing/index.ts",
+    "./billing/events": "./src/billing/events.ts",
     "./razorpay": "./src/razorpay/index.ts",
     "./langfuse": "./src/langfuse/index.ts",
     "./ops": "./src/ops/index.ts",

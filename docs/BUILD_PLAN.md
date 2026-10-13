@@ -247,12 +247,14 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] S.1 PMM engine (`engines/pmm`; research-only draft 0.1.0 written 2026-10-08, awaiting expert answers and approval) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
 - [ ] S.2 Partnerships engine (`engines/partnerships_b2b_saas`), same method, after PMM.
 - [x] S.3 Razorpay subscription billing replacing Stripe (D98, D122 to D127). Verified in test mode on 2026-10-13 except a successful renewal (Q42, Razorpay ticket 21372582). Summary: docs/billing/razorpay-s3.md.
-  **S.3 launch critical path (D128), in order.** Each step is blocked until the ones it names are done:
-  1. [ ] **c) Re-enable the test-mode webhook** if Razorpay disabled it after 24 hours of failures while the tunnel was down (Manish, dashboard). Needed before any further test-mode run, including the Q42 retest.
-  2. [ ] **a) Webhook replies within 5 seconds on Vercel, cold starts included.** Report first (2026-10-14), build only after Manish's yes, then measure on the Vercel staging deployment with signed test requests after an idle period.
-  3. [ ] **e) Brand decision (Q41, D7):** the name shown on Razorpay checkout, SMS/email and (unverified) card statements, and the production domain. Manish's decision; it blocks step 4 and any live payment.
-  4. [ ] **b) Webhooks on the Vercel production domain**, never a preview URL: one test-mode and one live-mode webhook, each with its own secret. Needs step 2 deployed and the domain from step 3.
-  5. [ ] **d) Successful renewal verified (Q42):** captured renewal, `subscription.charged`, period extended, access kept. Rerun against the production-domain test-mode webhook from step 4 once Razorpay answers ticket 21372582. Deadline: before the first live customer's first renewal date (about one month after the first live payment).
+  **S.3 launch critical path (D130, supersedes the order in D128).** Each step is blocked until the ones before it are done:
+  1. [x] **a) Webhook built for the 5-second limit (D129):** the route only verifies the signature and starts the `razorpay-event` Trigger.dev run (idempotency key `razorpay:{event_id}`, global scope); processing, with a time limit on every Razorpay call and Trigger.dev retries, runs in the task. Built 2026-10-14; local check 5/5.
+  2. [ ] **Test-key deploy** to the project's `<project>.vercel.app` production domain (Manish deploys; runbook docs/runbooks/vercel-test-deploy.md). Brand does not block it.
+  3. [ ] **Checks on the deploy:** one unauthenticated request returns 400, not Vercel's login (Standard Protection); then `pnpm webhook:timing` 20 signed requests warm and 20 after 15+ minutes idle, including the Trigger.dev start: all start a run, max < 5 s, p95 < 2 s.
+  4. [ ] **c) Point the test-mode webhook at the deployed URL** (new secret) and re-enable it if Razorpay disabled it. Not before step 2: earlier it would point at a dead tunnel.
+  5. [ ] **d) Successful renewal verified (Q42)** against the deployed test-mode webhook, once Razorpay answers ticket 21372582. Deadline: before the first live customer's first renewal date.
+  6. [ ] **e) Brand decision (Q41, D7):** gates only the custom domain and any live payment.
+  7. [ ] **b) Live-mode webhook** on the custom production domain (never a preview URL), separate from the test-mode one, with its own secret; live keys. After step 6.
 - [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.
 - [ ] S.5 Function picker: offer only the launch segment engines; product management and B2C BD/category hidden (D93).
 - [ ] S.6 Planned features from BRIEF (rolling replacement, status and next action, weekly scoreboard, connection-note and post-idea drafts): spec first (Q24).

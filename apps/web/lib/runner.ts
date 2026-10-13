@@ -2,7 +2,8 @@
 // no Trigger key. The web app never runs workflow code itself.
 import "server-only";
 import { serverEnv } from "@app/core/env";
-import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerParseCv, triggerRenderAssignment } from "@app/integrations/trigger";
+import type { VerifiedWebhookEvent } from "@app/integrations/billing";
+import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerParseCv, triggerRazorpayEvent, triggerRenderAssignment } from "@app/integrations/trigger";
 
 function isLocal(): boolean {
   const env = serverEnv();
@@ -27,6 +28,11 @@ export const runner = {
   async startCampaign(campaignId: string, userId: string): Promise<string> {
     if (isLocal()) return String((await worker("/campaign", { campaignId })).runId);
     return triggerCampaignRun(serverEnv().TRIGGER_SECRET_KEY, campaignId, userId);
+  },
+  /** Razorpay webhook processing (D129): a Trigger.dev run keyed by razorpay:{event_id}; the local worker when local. */
+  async razorpayEvent(event: VerifiedWebhookEvent): Promise<string> {
+    if (isLocal()) return String((await worker("/razorpay-event", { event: JSON.stringify(event) })).runId);
+    return triggerRazorpayEvent(serverEnv().TRIGGER_SECRET_KEY, event);
   },
   async startPipeline(userCompanyId: string, userId: string, idempotencyKey: string): Promise<string> {
     if (isLocal()) return String((await worker("/pipeline", { userCompanyId })).runId);

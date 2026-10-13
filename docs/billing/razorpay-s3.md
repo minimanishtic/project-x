@@ -106,7 +106,8 @@ with international cards; the merchant account is Indian.
 - D124: currency conversion markup; whether the fee is returned on a refund.
 
 ## Before launch
-Ordered as the S.3 launch critical path in docs/BUILD_PLAN.md (D128): c, a, e, b, d.
+Ordered as the S.3 launch critical path in docs/BUILD_PLAN.md (D130, superseding D128): a (built, D129), test-key deploy to
+`<project>.vercel.app`, deploy checks (unauthenticated 400, 20-request timing), c, d, e, b (live).
 a. Webhook replies within 5 seconds on Vercel, including cold starts (about 14 seconds was seen locally during
    dev-server warm-up; Razorpay times out at 5 seconds and resends).
 b. The webhook URL is the Vercel production domain, not a preview URL, with separate test-mode and live-mode webhooks.
