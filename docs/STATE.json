@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-10-12T10:32:49Z",
-  "updated_by_session": "2026-10-12 S.3 Razorpay billing (Claude Code)",
+  "updated_at": "2026-10-13T10:28:30Z",
+  "updated_by_session": "2026-10-13 Razorpay test-mode run (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "13b509b",
-  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.3.0 research-only in engines/pmm (KB primary, PR fills gaps; D107 to D121); awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.3 Razorpay billing built in test mode against doc-shaped fixtures (D122); live test-mode check pending keys. S.2, S.4 to S.6 not started.",
+  "last_commit": "9ff4223",
+  "phase": "Segment test (PMM vs partnerships, US B2B SaaS; D93, D99). S.1: PMM engine 0.3.0 research-only in engines/pmm (KB primary, PR fills gaps; D107 to D121); awaiting expert answers and Manish's approval; no live run until Q21 is settled. S.3 Razorpay billing built and run end to end in test mode on 2026-10-13 (first payment, webhooks, failed renewal, cancel); a successful renewal is not verified (Q42). S.2, S.4 to S.6 not started.",
   "engines": {
     "pmm_b2b_saas": "draft 0.3.0, research-only: engines/pmm; kb_brief with point-first headings (D118, D120), stakeholders by stage (D116), one lead plus recruiter (D119), exclusion guards (D117); demo evals 270/270; expert answers pending",
     "partnerships_b2b_saas": "not started: follows PMM with the same method (D96)",
@@ -11,7 +11,7 @@
     "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)"
   },
   "next_actions": [
-    "Razorpay test-mode check once Manish has added keys, enabled international payments, created the plan and set up the webhook (Q39)",
+    "Ask Razorpay support how to simulate a successful renewal in test mode (Q42); decide the brand shown on Razorpay (Q41)",
     "Apply the expert answers to engines/pmm once they are in docs/research/interviews/<date>-<role>.md (INTERVIEW.md items 1 to 8)",
     "Fix the A1 CV-parse verification false positives (curly quotes, glued PDF text): code only, no spend"
   ],
@@ -28,11 +28,9 @@
     "Q15 small model after Haiku 4.5 (Active; not sooner than 2026-10-15; no deprecation notice as of 2026-10-07)",
     "Q16 lane words",
     "Q17 pycache in the Gods-i clone",
-    "RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET in .env.local; RAZORPAY_PLAN_ID after pnpm billing:create-plan",
-    "Razorpay dashboard: international payments, webhook URL and events",
-    "Q39 foreign-card recurring on our account",
-    "Q40 manual activation length",
-    "Go for BUILD_PLAN segment-test tasks S.2, S.4 to S.6"
+    "Go for BUILD_PLAN segment-test tasks S.2, S.4 to S.6",
+    "Q41 brand on Razorpay checkout and statements",
+    "Q42 renewal simulation (Razorpay support)"
   ],
   "spend_usd": {
     "llm_total": 5.2147,
@@ -52,6 +50,6 @@
     "PMM engine quality is unmeasured: evals ran on the offline demo model only",
     "The PDF export of the PMM research was compared to the Markdown per question (numbers and wording), not word for word",
     "The kb_brief layout and A8 brief writer ran on the offline demo model only; live A8/A13 behaviour on 800-1,000 word briefs is not verified",
-    "Razorpay fixtures are hand-authored from doc shapes, not recorded live; no live test-mode call has been made"
+    "Razorpay: active and halted subscription fixtures and the webhook fixture are still hand-written (no live capture); a successful renewal was never observed (Q42); currency conversion markup and refund fee return unconfirmed (D124)"
   ]
 }

@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-12 to 2026-10-13 · Razorpay test-mode run
+- Did: Q39/Q40 closed (Razorpay support), Amex flag (D123), fee breakdown (D124), Q41 brand question; cloudflared quick tunnel; plan created in test mode (plan_Tn0ohQ8rI7gURa); end-to-end run on sub_TnLbPkryr2vw5q: first $99 USD payment captured (international), webhooks verified and processed, failed renewal -> past_due (no access), cancel -> canceled via webhook. Cancel for failed renewals fixed (D125). pnpm verify: 236 unit, 163 integration passed.
+- Changed: apps/web billing lib, settings, admin, pricing copy; razorpay adapter (payment card network); migrations 20261012000100 (local only); scripts/razorpay-e2e.ts; fixtures/razorpay/recorded; DECISIONS D123 to D125; QUESTIONS Q39 to Q42.
+- Learned: the mock bank page is a pop-up that waits for Success/Failure; quick tunnels die overnight (URL changes, update the dashboard); events sent to a dead URL are not resent by changing it; test mode would not simulate a successful renewal (Q42); raw subscription responses include customer_email and customer_contact (redacted in fixtures; the app does not store them); Razorpay texts the customer on subscription events (customer_notify).
+- Next: Q42 with Razorpay support; Q41 brand; then a live-mode check before launch.
+- Spend: none (Razorpay test mode)
+
 ## 2026-10-12 · S.3 Razorpay billing, test mode
 - Did: read Razorpay docs (USD plans and international cards supported once international payments are enabled; settlement in INR); built RazorpayAdapter behind a BillingProvider interface, checkout, signed and deduped webhooks, cancel at period end, deletion cancel, manual 30-day concierge activation, create-plan script (D122). pnpm verify: 233 unit, 160 integration passed.
 - Changed: packages/integrations (billing, razorpay), apps/web billing lib, routes, settings, admin; trigger deletion; core env and idempotency; migration 20261012000000 (local only); fixtures/razorpay (doc-shaped, not recorded live); SPEC, BUILD_PLAN S.3, DECISIONS D122, QUESTIONS Q39, Q40.
