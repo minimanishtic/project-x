@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-14 (evening) · v1 audit (report only) and Manish's rulings (D131 to D135)
+- Did: applied Manish's rulings: BD replaces partnerships as segment 2, with the same offer and checkout plus a source page on the subscription (D131); BD page gated by research, engine and fixture run (D132); copy-and-send is v1 and Gmail is post-v1 (D133); no expert gate, Manish's yes on cost is the only gate (D134). BRIEF updated for D131, D132, D134. Ran the v1 audit with three read-only subagents and re-checked key claims in code. Report: docs/audits/2026-10-14-v1-audit.md. Critical path in BUILD_PLAN "v1 critical path" (D135 proposed). First live PMM run prepared, not run.
+- Changed: docs only: BRIEF, BUILD_PLAN, DECISIONS D131 to D135, QUESTIONS Q22 note, Q43 to Q45, audits/2026-10-14-v1-audit.md, STATE.
+- Learned: PMM cannot be onboarded (function fixed to product in the UI, API and DB constraint); production pins released engines only and nothing releases one; concierge hold still emails the user; follow-ups lack copy and "I sent it"; engines/ is read from disk, which probably fails in a deployed Trigger.dev worker (not verified); engines/bd/ is taken by the B2C engine (Q43).
+- Next: Manish approves the critical path (D135) and answers Q43 to Q45; then C1 to C10 one at a time; Manish starts I1, I2 and I5 in parallel.
+- Spend: none
+
 ## 2026-10-14 · Billing launch path; webhook acknowledged then processed (D128 to D130)
 - Did: put the "Before launch" items into an ordered S.3 launch path in BUILD_PLAN (D128, reordered by D130); reported on webhook reply time; built Option A (D129): the route verifies and starts the Trigger.dev task `razorpay-event` (idempotency key razorpay:{event_id}, global scope); processing moved to @app/integrations/billing/events with an 8 s limit per Razorpay call, no inline retries, Trigger.dev retries; `pnpm webhook:timing`; runbook docs/runbooks/vercel-test-deploy.md. Local check 5/5 through route and worker. pnpm verify: 248 unit, 163 integration passed.
 - Changed: apps/web billing lib, Razorpay webhook route, runner; packages/integrations (billing/events, razorpay timeout, trigger adapter); trigger task and billing-events; local worker; scripts/webhook-timing.ts; docs BUILD_PLAN, DECISIONS D128 to D130, billing summary, runbook.

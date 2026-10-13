@@ -194,6 +194,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 ## Phase 4: Automated outreach (Gmail send-only)
 
+**Post-v1 (D133).** v1 is copy-and-send from the user's own email after Manish's review. Nothing in this phase is a v1 gap.
+
 **Goal:** approved emails send from the user's own Gmail, spaced and capped, with zero duplicates.
 
 **Inputs from Manish:** Google Cloud OAuth client with consent screen requesting `gmail.send` only; verification status; allowlisted test mailboxes.
@@ -239,13 +241,55 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 ---
 
-## Segment test: PMM vs partnerships, US B2B SaaS (D93, D99; not started, each task needs Manish's go)
+## v1 critical path (2026-10-14 audit; D131 to D134)
+
+**Goal:** one paying PMM user from landing page to delivered briefs in production. Evidence and effort per item: `docs/audits/2026-10-14-v1-audit.md`. **M** = only Manish can do it (production deploys, migrations, keys, brand, content, paid runs). **C** = Claude Code. "after X" means blocked by X. Gmail send is post-v1 (D133).
+
+**Infra (M, runs in parallel with the code)**
+- [ ] I1 M: decide APP_ENV for the test-key deploy (Q44; recommended preview with FIXTURE_MODE=off).
+- [ ] I2 M: hosted Supabase staging project (new, never Gods-i): migrations, buckets, auth URLs. After C1.
+- [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2.
+- [ ] I4 M+C: D130 steps 2 to 4 (test-key deploy, checks, test-mode webhook). After I3. Cancel `sub_TnMqF1Gs3HK6Q7` by 16 Oct.
+- [ ] I5 M: brand and domain (D7, Q41). Gates I6, I7, I9.
+- [ ] I6 M: Resend domain and Supabase Auth SMTP. After I5.
+- [ ] I7 M: final legal copy (terms, privacy, refunds). After C10, I5.
+- [ ] I8 M: Sentry and Langfuse accounts; Apollo plan check (people search and enrichment).
+- [ ] I9 M: production Supabase project, APP_ENV=production, live Razorpay keys, live webhook on the custom domain (D130 step 7). After I5, I6, I7, V9.
+- [ ] I10 M: successful renewal verified (Q42, D130 step 5) before the first customer's first renewal date.
+
+**Code (C; each with tests and pnpm verify)**
+- [ ] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse an unset FIXTURE_MODE on a deploy in preview.
+- [ ] C2 Engines in deployed workers: copy `engines/` into the Trigger.dev build (current docs first), and an engine release step (register plus release a version; production pins released only).
+- [ ] C3 PMM function: migration for `pmm` (and the BD id after Q43), `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order per Q45.
+- [ ] C4 Landing pages `/pmm` and `/bd` (one template, level line, "Start for $99/month" to checkout), source page on the subscription (Razorpay notes plus `subscriptions.source_page`), first-party click counter per page (D131). The BD page stays unpublished until B4.
+- [ ] C5 Concierge hold: no user emails while drafts are held; "ready" email on release; hold status label; admin brief edit.
+- [ ] C6 Copy-and-send: follow-up copy buttons and "I sent it"; follow-up due dates from the sent date; "tracking" only after sending; hide Gmail statuses and the send cron (D133).
+- [ ] C7 Status visibility: retrying and queued states; auto-refresh while any run is active.
+- [ ] C8 A1 CV-parse false positives (glued PDF text, curly quotes).
+- [ ] C9 `live-run --engine pmm`; fictional senior PMM CV and preferences in `fixtures/cv/` (Manish reviews the CV first).
+- [ ] C10 Refund and cancellation page draft; refresh `docs/SETUP_CHECKLIST.md` (still says Stripe).
+
+**Validation (M decides)**
+- [ ] V8 First live PMM run on the fictional CV (about $6 to $8, cap $10; not verified). After C9 and Manish's yes on the cost.
+- [ ] V9 Manish reviews the run and says yes to release PMM 0.3.x. After V8, C2.
+- [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9 (APP_ENV=staging needs all 17 keys, so after I5, I6, I8).
+- [ ] V11 First paying PMM user. After V10, I9.
+
+**After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
+
+**BD track (gates the BD page only)**
+- [ ] B1 M: BD playbook research in `docs/research/bd-playbook-research.md`, reviewed by Manish.
+- [ ] B2 C: move the B2C engine out of `engines/bd/` (Q43).
+- [ ] B3 C: build `engines/bd/` with the PMM engine's structure. After B1, B2.
+- [ ] B4 C: BD fixture run (evals plus a workflow fixture run). After B3. Then the BD page goes live (C4).
+
+## Segment test: PMM vs business development, US B2B SaaS (D93, D99, D131; each task needs Manish's go)
 
 **Goal:** sell both segments side by side and keep the one with more paid seats (decision rule proposed in BRIEF, Q22).
 
 **Tasks (not yet specced or approved; order to be confirmed)**
-- [ ] S.1 PMM engine (`engines/pmm`; research-only draft 0.1.0 written 2026-10-08, awaiting expert answers and approval) from the expert questionnaire answers in `docs/research/interviews/` plus cited research (D96); evals on a consented practitioner CV (Q21).
-- [ ] S.2 Partnerships engine (`engines/partnerships_b2b_saas`), same method, after PMM.
+- [ ] S.1 PMM engine (`engines/pmm`, draft 0.3.0) runs v1 on the research playbook (D134). Expert answers tune it after launch; they do not gate it. Gate: Manish's yes on the cost of the first live run, then his yes to release (v1 critical path V8, V9).
+- [ ] S.2 Business development engine (`engines/bd/`, same structure as `engines/pmm/`; D131, D132) from BD playbook research by Claude.ai, reviewed by Manish. Gates the BD page (v1 critical path, BD track).
 - [x] S.3 Razorpay subscription billing replacing Stripe (D98, D122 to D127). Verified in test mode on 2026-10-13 except a successful renewal (Q42, Razorpay ticket 21372582). Summary: docs/billing/razorpay-s3.md.
   **S.3 launch critical path (D130, supersedes the order in D128).** Each step is blocked until the ones before it are done:
   1. [x] **a) Webhook built for the 5-second limit (D129):** the route only verifies the signature and starts the `razorpay-event` Trigger.dev run (idempotency key `razorpay:{event_id}`, global scope); processing, with a time limit on every Razorpay call and Trigger.dev retries, runs in the task. Built 2026-10-14; local check 5/5.
@@ -279,4 +323,4 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 | 3 | Feedback on UX from first users |
 | 4 | Google OAuth client (`gmail.send`), verification status, test mailboxes |
 | 5 | Approval for live-call spend in load test |
-| Segment test | Expert questionnaire answers (PMM first), consented practitioner CV (Q21), Razorpay account and billing spec (D98) |
+| Segment test | BD playbook research (D132), consented practitioner CV (Q21, not a v1 gate), Razorpay account and billing spec (D98); expert answers tune engines after launch (D134) |
