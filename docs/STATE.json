@@ -1,24 +1,24 @@
 {
-  "updated_at": "2026-10-20T00:00:00Z",
-  "updated_by_session": "2026-10-19 PMM-only ruling (Claude Code)",
+  "updated_at": "2026-10-20T13:40:00Z",
+  "updated_by_session": "2026-10-19 to 2026-10-20: PMM only; C1, C5, C2; PMM engine founder review (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "6b0078e (this session adds the D143 docs commit on top)",
-  "phase": "v1 critical path approved (BUILD_PLAN; D135, D136), PMM only (D143): no PMM vs BD test, BD deferred until early PMF. Audit: docs/audits/2026-10-14-v1-audit.md. PMM engine 0.3.0 runs v1 on the research playbook, no expert gate (D134). S.3 Razorpay billing verified in test mode except a successful renewal (Q42). Test-key deploy on APP_ENV=preview (D137).",
+  "last_commit": "f14fa95 (this session adds the journal commit on top)",
+  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.2: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.3.0: engines/pmm; v1 runs on the research playbook (D134); release needs Manish's yes after the first live run (V8, V9); demo evals 270/270; not selectable in the app yet (C3)",
-    "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; the move to engines/bd_b2c/ (D138, B2) is deferred with BD (D143); my-preferences-bd.json is stale (D97)",
-    "product_pm": "draft: engines/product v0.1.0; still offered in the onboarding picker until BUILD_PLAN S.5 hides it (needs go)",
-    "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md; D141 and D142 kept for later"
+    "pmm_b2b_saas": "draft 0.5.2: engines/pmm; no DRAFT items on the release checklist (D153, D154); placeholder weights accepted by Manish as starting values; 10 open values not reviewed (not blocking); demo evals 270/270; not selectable in the app yet (C3); not released (V8, V9)",
+    "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; opt-out rule removed (D154); deferred with BD (D143)",
+    "product_pm": "draft: engines/product v0.1.0; opt-out rule removed (D154); still in the onboarding picker until C3 hides it",
+    "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "C1 (first open item on the D135 critical path): deployed env check adds NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL and refuses a deployed preview unless FIXTURE_MODE=off (D137); then C5 (no user emails during the concierge hold, D136), then C2 onward",
-    "Manish in parallel: I2 hosted Supabase staging project, I5 brand and domain, I8 accounts and Apollo plan check",
-    "First live PMM run (V8): prepared in the audit report section 4; needs C9 and Manish's yes on about $6 to $8 (cap $10)"
+    "C3: PMM selectable (migration for pmm, /api/profile, onboarding from the source page, PMM lanes); onboarding order sign in, pay, CV (D139); hide product, B2C BD and India",
+    "Then C4 (landing page /pmm), C6 to C10 in BUILD_PLAN order",
+    "Manish in parallel: the 10 open values at /admin/engines/review (local); I2 hosted Supabase staging; I5 brand and domain; I8 accounts and Apollo plan check",
+    "First live PMM run (V8): needs C9 and Manish's yes on about $6 to $8 (cap $10); then V9 release on /admin/engines"
   ],
   "blockers": [
     "PMM not selectable in onboarding, API or DB constraint (C3)",
-    "Production pins released engines only; no release step yet (C2)",
-    "No hosted Supabase, Vercel or Trigger.dev deploy yet (I2, I3)",
+    "No hosted Supabase, Vercel or Trigger.dev deploy yet (I2, I3); Trigger.dev CLI not logged in",
     "Brand and domain (D7, Q41) gate live payments, Resend domain and the live webhook",
     "Razorpay ticket 21372582 (Q42)"
   ],
@@ -27,12 +27,14 @@
     "Yes on the first live PMM run cost (V8), then yes to release PMM (V9)",
     "Hosted Supabase staging project, Vercel and Trigger.dev projects, test-key deploy (I2 to I4)",
     "Legal copy; Resend domain; Sentry and Langfuse accounts; Apollo plan check",
+    "10 open values on the PMM checklist (role score cut-offs, follow-up spacing and length, CV format, sub-industries, the customer's-own-words brief check, 4 core skills)",
+    "Q48 later features from the Courageous Careers guide",
     "Q21 consented test CV (not a v1 gate)",
     "Q24 spec the planned features (after the first paying user)",
-    "Q15 small model after Haiku 4.5 (re-check on 2026-10-15)",
+    "Q15 small model after Haiku 4.5 (re-check was due 2026-10-15)",
     "Q16 lane words",
     "Q17 pycache in the Gods-i clone",
-    "Q42 renewal: Razorpay ticket 21372582; test keys shared 2026-10-19, rotate the test key once Razorpay finishes"
+    "Q42 renewal: Razorpay ticket 21372582 (follow-up ticket 21458458 marked resolved); rotate the test key once Razorpay finishes"
   ],
   "spend_usd": {
     "llm_total": 5.2147,
@@ -46,23 +48,24 @@
   },
   "unknowns": [
     "Billed amounts in the Anthropic and Apify consoles were not checked; llm_total = Test 1 ($5.1945, evals/reports/live-2026-10-05-10-54/90-cost-per-step.csv) + CV parse ($0.0202) + one 14-token key check, computed from token usage at list prices",
-    "vendors_total counts live vendor calls in the run outputs: Test 1 made no Apify calls and Apollo was never called live; Apify's own billing was not checked",
-    "LLM spend in the claude.ai strategy sessions is not tracked in the repo",
+    "LLM spend in the claude.ai strategy sessions and in Claude Code research subagents is not tracked in the repo",
     "The local usage_ledger table holds test rows written by integration and load tests; it is not real spend",
-    "PMM engine quality is unmeasured: evals ran on the offline demo model only",
-    "The PDF export of the PMM research was compared to the Markdown per question (numbers and wording), not word for word",
-    "The kb_brief layout and A8 brief writer ran on the offline demo model only; live A8/A13 behaviour on 800-1,000 word briefs is not verified",
-    "Razorpay: active and halted subscription fixtures and the webhook fixture are still hand-written (no live capture); a successful renewal was never observed (Q42); currency conversion markup and refund fee return unconfirmed (D124)",
-    "Webhook reply time on Vercel is unmeasured (no deploy yet); the local check (5/5, 43 to 1502 ms) includes the local worker's processing, not the Trigger.dev start",
-    "engines/ read from disk in a deployed Trigger.dev worker: probably fails without a build extension (not verified)",
-    "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured",
+    "PMM engine quality is unmeasured: evals ran on the offline demo model only; live A4 layoff classification by type (D152) is untested",
+    "Cold-email and layoff research (playbook Part 3) was gathered by subagents; their source URLs were not re-opened by the main session",
+    "The kb_brief layout and A8 brief writer ran on the offline demo model only; live behaviour on 800-1,000 word briefs is not verified",
+    "Razorpay: active and halted fixtures and the webhook fixture are hand-written; a successful renewal was never observed (Q42)",
+    "Webhook reply time on Vercel is unmeasured (no deploy yet)",
+    "Bundled engines in a deployed Trigger.dev worker: built and unit-tested, not run on a real deploy",
+    "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured; signal search was 75% of Test 1 cost ($3.91 of $5.19)",
     "Whether a profile row is created on signup by a database trigger was not checked"
   ],
   "open_items": [
     "Brand and domain decision (D7, Q41)",
     "Razorpay ticket 21372582 (Q42) follow-ups: card statement descriptor for US cardholders; whether retries go to an updated webhook URL",
-    "sub_TnMqF1Gs3HK6Q7: kept open while Razorpay replicates the renewal issue (16 Oct date passed); cancel after they reply",
+    "sub_TnMqF1Gs3HK6Q7: kept open while Razorpay replicates the renewal issue; cancel after they reply",
     "Test-mode webhook: off or failing until the deploy (D130 step 4)",
-    "Rotate the Razorpay test key after Razorpay finishes ticket 21372582 (shared with support 2026-10-19); update local .env"
+    "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update local .env",
+    "Local only: test admin founder-admin@project-x.test (sign in via http://127.0.0.1:54324); migrations 20261020000000 to 20261020000200 not applied anywhere but local",
+    "Untracked 'Project X.code-workspace': left alone"
   ]
 }
