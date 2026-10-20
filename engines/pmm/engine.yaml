@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.3.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.4.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.3
+version: 0.5.4
 status: draft
 
 selection_rubric:
@@ -143,12 +143,13 @@ role_rubric:
     approve: 70
     review: 52
     calibrated: false
-    method: "PLACEHOLDER copied from engines/product (uncalibrated). No source gives PMM role thresholds."
+    method: "PLACEHOLDER copied from engines/product (uncalibrated). No source gives PMM role thresholds. Accepted by Manish as a starting value on 2026-10-20 (checklist)."
   escalation_band: 8
 
 prefilter:
   placeholder_title_patterns: ["talent pool", "general application", "future opportunities", "expression of interest"]
   junior_title_tokens: ["intern", "internship", "trainee"]
+  # No source lists B2B SaaS sub-industries to avoid (G12); Manish accepted none for now on 2026-10-20 (checklist).
   default_excluded_industries: []
   # D108: content and execution marketing are not target families. Titles below are an inference from NR's
   # 'content and execution marketers' (no source lists titles); matched as substrings of the job TITLE only.
@@ -367,11 +368,11 @@ outreach_timing:
   # within KB §Q8's 'about 4-7 days' (marked inference by KB).
   follow_up_1_business_days: 5
   follow_up_2_business_days: 10
-  source: "Count: D112. Spacing PLACEHOLDER: KB §Q8 Agent rules 5 ('about 4-7 days', marked inference)"
+  source: "Count: D112. Spacing PLACEHOLDER: KB §Q8 Agent rules 5 ('about 4-7 days', marked inference). Accepted by Manish as a starting value on 2026-10-20 (checklist)."
 
 critic_rules:
   max_words_email: 100
-  # No source gives a follow-up length (gap); the first-email cap is reused as a PLACEHOLDER.
+  # No source gives a follow-up length (gap); the first-email cap is reused as a PLACEHOLDER. Accepted by Manish as a starting value on 2026-10-20 (checklist).
   max_words_follow_up: 100
   banned_phrases: ["pick your brain", "just chat", "i'm available", "interested in opportunities", "worth 15 minutes?", "obviously", "clearly", "everyone knows", "sort of", "kind of", "just a thought", "i'm not sure", "you should", "you must", "best-in-class", "significantly"]
   rules:
@@ -419,6 +420,7 @@ cv_rules:
     - { text: "Check the level's evidence: PMM (launch, enablement asset, one metric); Senior (segment ownership, influence without authority, samples with results); Director (team built, company narrative, CxO partnership, revenue impact with numbers).", source: "KB §Q3 Agent rules 2 [A + B]" }
     - { text: "Surface concrete AI-built work (systems or automations the candidate built).", source: "KB §Q1 Agent rules 4 [A/B]" }
     - { text: "Flag bullets that read like a job-description duty, or have no number, for Senior and above.", source: "KB §Q3 Agent rules 3 [B]" }
+  # No source gives PMM CV format rules (G8); Manish accepted none for now on 2026-10-20 (checklist).
   format: []
 
 research_rules:

@@ -1,5 +1,10 @@
 # PMM engine changelog
 
+## 0.5.4 (2026-10-20)
+- Manish approved the last 5 open values as they stand: role score cut-offs, follow-up spacing (5 and 10 business days),
+  follow-up length (100 words), no CV format rules, no excluded sub-industries. All checklist items are now reviewed.
+  Values are still uncalibrated starting points (D25), marked as accepted in engine.yaml.
+
 ## 0.5.3 (2026-10-20)
 - Manish approved the customer's-own-words assignment check and the 4 core skills (including the inferred cv_terms) on the
   checklist: draft: false. Open values still unreviewed: role score cut-offs, follow-up spacing and length, CV format,

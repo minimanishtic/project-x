@@ -3,9 +3,9 @@
   "updated_by_session": "2026-10-19 to 2026-10-20: PMM only; C1, C5, C2; PMM engine founder review (Claude Code)",
   "branch": "build/v1",
   "last_commit": "f14fa95 (this session adds the journal commit on top)",
-  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.3: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42).",
+  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.4: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.3: engines/pmm; no DRAFT items on the release checklist (D153 to D155); placeholder weights accepted by Manish as starting values; 5 open values not reviewed (not blocking); demo evals 270/270; not selectable in the app yet (C3); not released (V8, V9)",
+    "pmm_b2b_saas": "draft 0.5.4: engines/pmm; every checklist item and open value reviewed by Manish (D149 to D156); placeholder values accepted as uncalibrated starting points; demo evals 270/270; not selectable in the app yet (C3); not released (V8, V9)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; opt-out rule removed (D154); deferred with BD (D143)",
     "product_pm": "draft: engines/product v0.1.0; opt-out rule removed (D154); still in the onboarding picker until C3 hides it",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
@@ -13,8 +13,8 @@
   "next_actions": [
     "C3: PMM selectable (migration for pmm, /api/profile, onboarding from the source page, PMM lanes); onboarding order sign in, pay, CV (D139); hide product, B2C BD and India",
     "Then C4 (landing page /pmm), C6 to C10 in BUILD_PLAN order",
-    "Manish in parallel: the 5 open values left at /admin/engines/review (local); I2 hosted Supabase staging; I5 brand and domain; I8 accounts and Apollo plan check",
-    "First live PMM run (V8): needs C9 and Manish's yes on about $6 to $8 (cap $10); then V9 release of 0.5.3 or later on /admin/engines"
+    "Manish in parallel: I2 hosted Supabase staging; I5 brand and domain; I8 accounts and Apollo plan check",
+    "First live PMM run (V8): needs C9 and Manish's yes on about $6 to $8 (cap $10); then V9 release of 0.5.4 or later on /admin/engines"
   ],
   "blockers": [
     "PMM not selectable in onboarding, API or DB constraint (C3)",
@@ -27,7 +27,6 @@
     "Yes on the first live PMM run cost (V8), then yes to release PMM (V9)",
     "Hosted Supabase staging project, Vercel and Trigger.dev projects, test-key deploy (I2 to I4)",
     "Legal copy; Resend domain; Sentry and Langfuse accounts; Apollo plan check",
-    "5 open values on the PMM checklist: role score cut-offs, follow-up spacing, follow-up length, CV format, sub-industries",
     "Q48 later features from the Courageous Careers guide",
     "Q21 consented test CV (not a v1 gate)",
     "Q24 spec the planned features (after the first paying user)",
