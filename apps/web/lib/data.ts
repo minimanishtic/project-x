@@ -17,7 +17,7 @@ export async function currentCampaign(db: Db, userId: string) {
 }
 
 export async function waitingGates(db: Db, campaignId: string) {
-  const { data } = await db.from("gates").select("id, kind, user_company_id, created_at").eq("campaign_id", campaignId).eq("status", "waiting").order("created_at");
+  const { data } = await db.from("gates").select("id, kind, user_company_id, created_at, ready_at").eq("campaign_id", campaignId).eq("status", "waiting").order("created_at");
   return data ?? [];
 }
 

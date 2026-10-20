@@ -23,6 +23,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   enriching: { label: "Running: finding contacts", tone: "bg-blue-100 text-blue-900" },
   drafting: { label: "Running: writing emails", tone: "bg-blue-100 text-blue-900" },
   await_g5: { label: "Needs you: emails", tone: "bg-amber-100 text-amber-900" },
+  held: { label: "With our team: reviewing your drafts", tone: "bg-blue-100 text-blue-900" },
   sending: { label: "Sending", tone: "bg-blue-100 text-blue-900" },
   tracking: { label: "Sent: tracking replies", tone: "bg-green-100 text-green-900" },
   done: { label: "Done", tone: "bg-green-100 text-green-900" },

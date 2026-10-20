@@ -8,6 +8,7 @@ import { AssignmentEditor, Checklist } from "../../editors";
 import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { ownedCompany, problemsFor, releasedAssignment, waitingGates } from "@/lib/data";
+import { heldCompanyIds, shownStatus } from "@/lib/hold";
 import { ProblemDecision } from "../../gate-actions";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
       <PageTitle title={uc.company.name} sub={uc.company.domain} />
       <StageTracker status={uc.status} />
       <div className="flex flex-wrap gap-3 text-sm">
-        <StatusPill status={uc.status} />
+        <StatusPill status={shownStatus(uc.status, heldCompanyIds(gates), id)} />
         <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
         <Link className="underline" href={`/app/company/${id}/outreach`}>Emails</Link>
       </div>

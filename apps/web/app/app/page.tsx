@@ -6,6 +6,7 @@ import { Card, PageTitle, StageTracker, StatusPill } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, ownedCompanies, waitingGates } from "@/lib/data";
+import { heldCompanyIds, isHeld, shownStatus } from "@/lib/hold";
 import { replyStats } from "@/lib/outreach";
 import { ConfirmProfile } from "./gate-actions";
 
@@ -35,6 +36,8 @@ export default async function Dashboard() {
   const approved = companies.filter((c) => !["proposed", "rejected"].includes(c.status)).length;
   const running = companies.some((c) => ["researching", "enriching", "drafting"].includes(c.status)) || ["shortlisting", "draft"].includes(campaign.state);
   const g1 = gates.find((g) => g.kind === "g1");
+  const held = heldCompanyIds(gates);
+  const needsYou = gates.filter((g) => g.kind !== "g1" && !isHeld(g));
 
   return (
     <main className="space-y-6">
@@ -48,11 +51,11 @@ export default async function Dashboard() {
         </Card>
       )}
       {["draft", "shortlisting"].includes(campaign.state) && !g1 && <Card><p className="text-sm text-blue-800">Running: finding and scoring companies. Your shortlist is usually ready within two hours.</p></Card>}
-      {gates.filter((g) => g.kind !== "g1").length > 0 && (
+      {needsYou.length > 0 && (
         <Card>
           <h2 className="font-semibold">Needs you</h2>
           <ul className="mt-2 space-y-1 text-sm">
-            {gates.filter((g) => g.kind !== "g1").map((g) => (
+            {needsYou.map((g) => (
               <li key={g.id}>
                 <Link className="underline" href={GATE_LINK[g.kind]!(g.user_company_id)}>{GATE_LABEL[g.kind]}</Link>
                 {g.user_company_id && <span className="text-neutral-600"> for {names.get(g.user_company_id)}</span>}
@@ -79,7 +82,7 @@ export default async function Dashboard() {
             <li key={c.id} className="space-y-1 py-2 text-sm">
               <div className="flex items-center justify-between">
                 <Link className="underline" href={c.status === "proposed" ? "/app/shortlist" : `/app/company/${c.id}`}>{c.company.name}</Link>
-                <StatusPill status={c.status} />
+                <StatusPill status={shownStatus(c.status, held, c.id)} />
               </div>
               <StageTracker status={c.status} />
             </li>
