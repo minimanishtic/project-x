@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { adminDb, signedUrl } from "@/lib/admin-db";
-import { editMessageAction, releaseAction, retryCompanyAction } from "../../actions";
+import { ASSIGNMENT_LAYOUTS, AssignmentBody } from "@app/schemas";
+import { editAssignmentAction, editMessageAction, releaseAction, retryCompanyAction } from "../../actions";
 import { ActionForm } from "../../action-form";
 import { requireAdmin } from "@/lib/auth";
 
@@ -31,6 +32,9 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
   ]);
   const fit = uc.fit_breakdown_json as unknown as Fit | null;
   const assignmentLinks = await Promise.all((assignments ?? []).map((a) => signedUrl(a.file_path)));
+  // C5: the newest version, while held, can be edited before release.
+  const heldDraft = assignments?.[0]?.status === "admin_review" && !assignments[0].released_to_user ? assignments[0] : null;
+  const heldBody = heldDraft ? AssignmentBody.safeParse(heldDraft.body_json) : null;
   return (
     <main className="space-y-8">
       <div>
@@ -72,6 +76,28 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
             <li key={a.id}>v{a.version} {a.status}{a.released_to_user ? "" : " (held for QA)"} {assignmentLinks[i] && <a className="underline" href={assignmentLinks[i]!}>PDF</a>}</li>
           ))}
         </ul>
+        {heldDraft && heldBody?.success && (
+          <div className="mt-3 rounded border border-neutral-200 p-3">
+            <p className="text-sm font-medium">Edit v{heldDraft.version} before release ({heldBody.data.word_count} words)</p>
+            <ActionForm action={editAssignmentAction} submit="Save new version" hidden={{ assignmentId: heldDraft.id }}>
+              {ASSIGNMENT_LAYOUTS[heldBody.data.layout].sections.map((sec) => (
+                <label key={sec.key} className="block text-sm">
+                  <span className="text-neutral-600">{sec.label}</span>
+                  {heldBody.data.headings?.[sec.key] !== undefined && (
+                    <input name={`heading:${sec.key}`} defaultValue={heldBody.data.headings[sec.key]} className="mt-1 w-full rounded border border-neutral-300 p-1 text-sm font-medium" />
+                  )}
+                  <textarea name={`slot:${sec.key}`} rows={sec.rows} defaultValue={heldBody.data.slots[sec.key] ?? ""} className="mt-1 w-full rounded border border-neutral-300 p-2 text-sm" />
+                </label>
+              ))}
+              {heldBody.data.layout === "kb_brief" && (
+                <label className="block text-sm">
+                  <span className="text-neutral-600">Note</span>
+                  <textarea name="note" rows={3} defaultValue={heldBody.data.note ?? ""} className="mt-1 w-full rounded border border-neutral-300 p-2 text-sm" />
+                </label>
+              )}
+            </ActionForm>
+          </div>
+        )}
       </section>
       <section>
         <h2 className="font-semibold">Roles and tailored CVs</h2>

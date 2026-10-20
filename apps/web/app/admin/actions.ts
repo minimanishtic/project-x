@@ -5,6 +5,7 @@ import { serverEnv } from "@app/core/env";
 import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
 import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
+import { editAssignment, type Slots } from "@/lib/edits";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
 
@@ -35,6 +36,27 @@ export async function editMessageAction(_prev: ActionResult, form: FormData): Pr
   }
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Saved." };
+}
+
+/** C5: edit a brief held for review. Fields: slot:<key>, heading:<key>, note. The new version stays held. */
+export async function editAssignmentAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const db = adminDb();
+  const assignmentId = String(form.get("assignmentId"));
+  const { data: a } = await db.from("assignments").select("user_companies!inner(campaigns!inner(user_id))").eq("id", assignmentId).maybeSingle();
+  if (!a) return { ok: false, message: "Assignment not found." };
+  const owner = (a.user_companies as unknown as { campaigns: { user_id: string } }).campaigns.user_id;
+  const pick = (prefix: string): Slots => Object.fromEntries([...form.keys()].filter((k) => k.startsWith(prefix)).map((k) => [k.slice(prefix.length), String(form.get(k))]));
+  const note = form.get("note");
+  const r = await editAssignment(db, owner, assignmentId, pick("slot:"), typeof note === "string" ? note : undefined, pick("heading:"), { adminId: admin.id });
+  if (r.status !== 200) return { ok: false, message: r.body.error };
+  try {
+    if (r.body.id) await runner.renderAssignment(r.body.id);
+  } catch (e) {
+    return { ok: false, message: `Saved, but the PDF could not be re-rendered: ${(e as Error).message}` };
+  }
+  revalidatePath("/admin", "layout");
+  return { ok: true, message: "Saved as a new version. Still held until you release." };
 }
 
 export async function releaseAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {

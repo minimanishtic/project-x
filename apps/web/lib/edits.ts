@@ -28,16 +28,22 @@ export async function editMessage(db: Db, userId: string, messageId: string, inp
 /** Section text keyed by section id; the keys depend on the assignment's layout (D113). */
 export type Slots = Record<string, string>;
 
-/** New assignment version from edited sections (and, for a brief, its note); the worker re-renders the PDF. Returns the new version id. */
-export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string, headings?: Slots): Promise<Result> {
+/**
+ * New assignment version from edited sections (and, for a brief, its note); the worker re-renders the PDF. Returns the new version id.
+ * With adminId (concierge review, C5): only a held draft can be edited, the new version stays held, and the edit goes to the
+ * audit log instead of the user's edit history. userId is then the owner, read by the caller.
+ */
+export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string, headings?: Slots, opts: { adminId?: string } = {}): Promise<Result> {
   const { data: a } = await db
     .from("assignments")
     .select("id, user_company_id, version, template_id, body_json, status, released_to_user, prompt_version, engine_version_id, user_companies!inner(campaigns!inner(user_id))")
     .eq("id", assignmentId)
     .maybeSingle();
   const owner = (a?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
-  if (!a || owner !== userId || !a.released_to_user) return { status: 404, body: { error: "Assignment not found." } };
+  const admin = opts.adminId;
+  if (!a || owner !== userId || (!admin && !a.released_to_user)) return { status: 404, body: { error: "Assignment not found." } };
   if (a.status === "superseded") return { status: 409, body: { error: "A newer version exists. Reload the page." } };
+  if (admin && (a.released_to_user || a.status !== "admin_review")) return { status: 409, body: { error: "Only drafts held for review can be edited here." } };
   const body = AssignmentBody.parse(a.body_json);
   const keys = ASSIGNMENT_LAYOUTS[body.layout].sections.map((s) => s.key);
   for (const k of keys) if (typeof slots[k] !== "string" || !slots[k].trim()) return { status: 400, body: { error: "Every section needs text." } };
@@ -73,7 +79,7 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     .from("assignments")
     .insert({
       user_company_id: a.user_company_id, version: a.version + 1, template_id: a.template_id, body_json: next as never, file_path: null,
-      status: "ready", released_to_user: true, prompt_version: `${a.prompt_version}+user-edit`, engine_version_id: a.engine_version_id,
+      status: admin ? "admin_review" : "ready", released_to_user: !admin, prompt_version: `${a.prompt_version}+${admin ? "admin" : "user"}-edit`, engine_version_id: a.engine_version_id,
     })
     .select("id")
     .single();
@@ -82,7 +88,12 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     return { status: 409, body: { error: "Could not save. Try again." } };
   }
   const text = (s: Slots, n?: string, h?: Slots) => [...keys.map((k) => (h?.[k] ? `${h[k]}\n` : "") + (s[k] ?? "")), ...(n !== undefined ? [n] : [])].join("\n");
-  await recordEdit(db, userId, "assignment", created.id, text(body.slots, body.note, body.headings), text(clean, nextNote, nextHeadings));
+  const before = text(body.slots, body.note, body.headings), after = text(clean, nextNote, nextHeadings);
+  if (admin) {
+    await db.from("audit_log").insert({ actor_id: admin, subject_user_id: userId, action: "assignment.admin_edit", entity: "assignments", entity_id: created.id, before_json: { id: assignmentId, text: before } as never, after_json: { text: after } as never });
+  } else {
+    await recordEdit(db, userId, "assignment", created.id, before, after);
+  }
   return { status: 200, body: { ok: true, id: created.id } };
 }
 

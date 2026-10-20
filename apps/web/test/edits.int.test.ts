@@ -8,7 +8,7 @@ import { defendItChecklist, editAssignment, editMessage, type Slots } from "../l
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
-let owner: string, other: string, msgId: string, sentId: string, asgId: string, briefId: string;
+let owner: string, other: string, admin: string, msgId: string, sentId: string, asgId: string, briefId: string, heldId: string;
 const tag = Date.now().toString(36);
 const slots: Slots = {
   title: "Shorter signup", problem_statement: "Signup has 6 steps.", why_it_matters: "People drop off.", move_1: "Cut to email only.",
@@ -27,6 +27,7 @@ beforeAll(async () => {
   db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
   owner = await createUser(pgc, "ed");
   other = await createUser(pgc, "ed2");
+  admin = await createUser(pgc, "ed-admin");
   const camp = (await pgc.query(`insert into campaigns (user_id, state) values ($1,'active') returning id`, [owner])).rows[0].id;
   const company = (await pgc.query(`insert into companies (domain, name) values ($1,'Acme') returning id`, [`edit-${tag}.test`])).rows[0].id;
   const uc = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [camp, company])).rows[0].id;
@@ -43,11 +44,14 @@ beforeAll(async () => {
     markdown: "## The proof is not on the page\n" + Object.values(briefSlots).join("\n"),
   };
   briefId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'pmm_brief',$2,'a8-brief-v1','ready',true) returning id`, [uc2, brief])).rows[0].id;
+  const company3 = (await pgc.query(`insert into companies (domain, name) values ($1,'Gamma') returning id`, [`edit3-${tag}.test`])).rows[0].id;
+  const uc3 = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [camp, company3])).rows[0].id;
+  heldId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'t',$2,'a8-v1','admin_review',false) returning id`, [uc3, body])).rows[0].id;
   asgId = (await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user) values ($1,1,'t',$2,'a8-v1','ready',true) returning id`, [uc, body])).rows[0].id;
 });
 afterAll(async () => {
-  await pgc.query(`delete from auth.users where id = any($1)`, [[owner, other]]);
-  await pgc.query(`delete from companies where domain = any($1)`, [[`edit-${tag}.test`, `edit2-${tag}.test`]]);
+  await pgc.query(`delete from auth.users where id = any($1)`, [[owner, other, admin]]);
+  await pgc.query(`delete from companies where domain = any($1)`, [[`edit-${tag}.test`, `edit2-${tag}.test`, `edit3-${tag}.test`]]);
   await pgc.end();
 });
 
@@ -104,5 +108,30 @@ describe("draft edits (3.3)", () => {
     const items = defendItChecklist({ slots, citations });
     expect(items[0]).toContain("reviews.test, 2026-09-01");
     expect(items.some((i) => i.includes("9 days to 3 days"))).toBe(true);
+  });
+});
+
+describe("admin edit of a held assignment (C5)", () => {
+  it("is refused to the user while the draft is held", async () => {
+    expect((await editAssignment(db, owner, heldId, slots)).status).toBe(404);
+  });
+
+  it("saves a new version that stays held, audits it and records no user edit", async () => {
+    const r = await editAssignment(db, owner, heldId, { ...slots, move_1: "Cut signup to email only, then ask for the rest." }, undefined, undefined, { adminId: admin });
+    expect(r.status).toBe(200);
+    const id = (r.body as { id: string }).id;
+    const rows = await pgc.query(`select id, status, released_to_user, prompt_version, body_json from assignments where id = any($1) order by version`, [[heldId, id]]);
+    expect(rows.rows.map((x) => [x.status, x.released_to_user])).toEqual([["superseded", false], ["admin_review", false]]);
+    expect(rows.rows[1].prompt_version).toBe("a8-v1+admin-edit");
+    expect(rows.rows[1].body_json.slots.move_1).toBe("Cut signup to email only, then ask for the rest.");
+    const a = await pgc.query(`select actor_id, subject_user_id, action from audit_log where entity_id=$1`, [id]);
+    expect(a.rows[0]).toEqual({ actor_id: admin, subject_user_id: owner, action: "assignment.admin_edit" });
+    expect((await pgc.query(`select 1 from draft_edits where entity_id=$1`, [id])).rowCount).toBe(0);
+  });
+
+  it("refuses an admin edit of a released assignment", async () => {
+    const live = (await pgc.query(`select id from assignments where user_company_id=(select user_company_id from assignments where id=$1) and status='ready' and released_to_user`, [asgId])).rows[0].id;
+    const r = await editAssignment(db, owner, live, slots, undefined, undefined, { adminId: admin });
+    expect(r).toEqual({ status: 409, body: { error: "Only drafts held for review can be edited here." } });
   });
 });
