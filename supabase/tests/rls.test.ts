@@ -39,6 +39,7 @@ const GLOBAL_TABLES = [
   "contact_touches",
   "processed_events",
   "app_settings",
+  "engine_reviews",
 ];
 
 async function one(sql: string, params: unknown[] = []): Promise<string> {

@@ -232,6 +232,19 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"engine_reviews": {
+                  Row: {
+                    "content_hash": string,"created_at": string,"engine_version": string,"function": string,"id": string,"item_key": string,"note": string,"reviewed_at": string,"reviewed_by": string | null,"status": string,"updated_at": string
+                  }
+                  Insert: {
+                    "content_hash": string,"created_at"?: string,"engine_version": string,"function": string,"id"?: string,"item_key": string,"note"?: string,"reviewed_at"?: string,"reviewed_by"?: string | null,"status": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "content_hash"?: string,"created_at"?: string,"engine_version"?: string,"function"?: string,"id"?: string,"item_key"?: string,"note"?: string,"reviewed_at"?: string,"reviewed_by"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"engine_versions": {
                   Row: {
                     "config_json": NonNullable<Json>,"created_at": string,"eval_score": number | null,"function": string,"id": string,"released_at": string | null,"semver": string,"status": string,"updated_at": string

@@ -6,6 +6,7 @@ import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@
 import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
 import { editAssignment, type Slots } from "@/lib/edits";
+import { setReview } from "@/lib/engine-review";
 import { adminReleaseEngine } from "@/lib/engines-admin";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
@@ -67,6 +68,16 @@ export async function releaseEngineAction(_prev: ActionResult, form: FormData): 
   if ("error" in r) return { ok: false, message: r.error };
   revalidatePath("/admin/engines");
   return { ok: true, message: `Released ${String(form.get("function"))} ${r.semver}. New cycles in production now use it.` };
+}
+
+/** D149: the founder's verdict on one DRAFT engine item. */
+export async function reviewItemAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const status = String(form.get("status") ?? "");
+  const r = await setReview(adminDb(), admin.id, String(form.get("function")), String(form.get("key")), status, String(form.get("note") ?? ""));
+  if ("error" in r) return { ok: false, message: r.error };
+  revalidatePath("/admin/engines/review");
+  return { ok: true, message: status === "approved" ? "Approved." : status === "needs_change" ? "Marked as needing a change." : "Reopened." };
 }
 
 export async function releaseAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {

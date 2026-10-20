@@ -1,4 +1,5 @@
 // Engine versions and release (C2, D148). The bundled engine is what this deploy ships; production pins released only.
+import Link from "next/link";
 import { RELEASABLE_FUNCTIONS } from "@app/core/config";
 import { BUNDLED_ENGINES, draftCount, loadBundledEngine } from "@app/engines";
 import type { EngineFunction } from "@app/schemas";
@@ -17,6 +18,7 @@ export default async function AdminEngines() {
   return (
     <main className="space-y-6">
       <h1 className="text-2xl font-semibold">Engines</h1>
+      <p className="text-sm"><Link href="/admin/engines/review" className="underline">Review the PMM engine's draft items</Link></p>
       <p className="text-sm text-neutral-700">Production starts new cycles on the latest released version only. Releasing is your yes after reviewing a live run (V9). A released version never changes: to change it, bump the version in engine.yaml, run pnpm engines:bundle and deploy.</p>
       {engines.map((e) => {
         const fn = e.config.function;
