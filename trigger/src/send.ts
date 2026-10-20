@@ -3,7 +3,7 @@
 //   1. a row is claimed with a conditional update approved -> sending (copy-to-send uses the same guard);
 //   2. Gmail is called once, never retried inside the call;
 //   3. an unknown outcome (timeout, 5xx) parks the row in send_unknown for the user to confirm, never resent (D80).
-import { OPT_OUT_LINE, PRODUCT_NAME, canSendNow, recipientTimezone } from "@app/core";
+import { PRODUCT_NAME, canSendNow, recipientTimezone } from "@app/core";
 import { globalSendPaused, sendTimeCheck, type Db } from "@app/integrations/db";
 import { MailboxRevokedError, SendRejectedError, messageIdFor, type GmailAdapter } from "@app/integrations/gmail";
 import type { ResendAdapter } from "@app/integrations/resend";
@@ -109,7 +109,7 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
   const attachment = pick.kind === "initial" ? await assignmentPdf(deps.db, pick.user_company_id) : null;
   const name = (profile?.cv_json as { name?: string } | null)?.name?.replace(/[<>"]/g, "") ?? "";
   const rfcId = messageIdFor(pick.id, mb.email);
-  const body = pick.body.includes(OPT_OUT_LINE) ? pick.body : `${pick.body.trim()}\n\n${OPT_OUT_LINE}`;
+  const body = pick.body;
 
   try {
     if (!token) throw new MailboxRevokedError("no stored token");

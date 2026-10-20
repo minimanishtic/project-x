@@ -16,7 +16,8 @@ function state(it: ReviewItem, r: ReviewRow | undefined): { label: string; cls: 
   if (!r || r.status === "open") return { label: "Open", cls: "bg-neutral-100 text-neutral-700", done: false };
   if (r.content_hash !== it.hash) return { label: "Changed since review", cls: "bg-red-100 text-red-800", done: false };
   if (r.status === "approved") return { label: "Approved", cls: "bg-green-100 text-green-800", done: true };
-  return { label: "Needs change", cls: "bg-amber-100 text-amber-800", done: true };
+  // Still to review: a change was asked for, so it needs another look once the engine is updated (not done).
+  return { label: "Needs change", cls: "bg-amber-100 text-amber-800", done: false };
 }
 
 export default async function EngineReview({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
@@ -58,9 +59,9 @@ export default async function EngineReview({ searchParams }: { searchParams: Pro
         return (
           <section key={g} className="space-y-3">
             <h2 className="border-b border-neutral-200 pb-1 font-semibold">
-              {g} <span className="text-sm font-normal text-neutral-600">{gs.filter((x) => x.s.done).length} of {gs.length} reviewed</span>
+              {g} <span className="text-sm font-normal text-neutral-600">{gs.filter((x) => x.s.done).length} of {gs.length} approved</span>
             </h2>
-            {visible.length === 0 && <p className="text-sm text-neutral-600">All reviewed.</p>}
+            {visible.length === 0 && <p className="text-sm text-neutral-600">All approved.</p>}
             {visible.map(({ it, r, s }) => (
               <article key={it.key} className="space-y-2 rounded border border-neutral-200 p-3">
                 <div className="flex items-start justify-between gap-3">

@@ -4,7 +4,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { inBusinessHours, MIN_GAP_MIN, OPT_OUT_LINE } from "@app/core";
+import { inBusinessHours, MIN_GAP_MIN } from "@app/core";
 import { FixtureStore, MemoryLedger } from "@app/integrations/base";
 import { GmailAdapter } from "@app/integrations/gmail";
 import type { Database } from "@app/schemas";
@@ -51,7 +51,7 @@ beforeAll(async () => {
     const co = (await pgc.query(`insert into companies (domain, name, hq_country) values ($1,$2,'US') returning id`, [`reh${i}-${tag}.test`, `Co ${i}`])).rows[0].id;
     const uc = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'tracking') returning id`, [camp, co])).rows[0].id;
     const ct = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ($1,'R','VP',$2,'verified') returning id`, [co, recipients[i]])).rows[0].id;
-    await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial',$3,$4,'approved',true)`, [uc, ct, `Idea ${i}`, `Hi\n\n${OPT_OUT_LINE}`]);
+    await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial',$3,$4,'approved',true)`, [uc, ct, `Idea ${i}`, `Hi\n\nAsha`]);
   }
 });
 afterAll(async () => {

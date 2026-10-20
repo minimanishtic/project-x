@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { OPT_OUT_LINE } from "@app/core";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
 import { defendItChecklist, editAssignment, editMessage, type Slots } from "../lib/edits";
@@ -32,7 +31,7 @@ beforeAll(async () => {
   const company = (await pgc.query(`insert into companies (domain, name) values ($1,'Acme') returning id`, [`edit-${tag}.test`])).rows[0].id;
   const uc = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [camp, company])).rows[0].id;
   const contact = (await pgc.query(`insert into contacts (company_id, name, title) values ($1,'Ann','VP') returning id`, [company])).rows[0].id;
-  msgId = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Hi','Body\n\n${OPT_OUT_LINE}','draft',true) returning id`, [uc, contact])).rows[0].id;
+  msgId = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Hi','Body','draft',true) returning id`, [uc, contact])).rows[0].id;
   sentId = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'follow_up_1','Re','x','sent',true) returning id`, [uc, contact])).rows[0].id;
   const body = { template_id: "t", slots, citations, markdown: Object.values(slots).join("\n"), word_count: 40 };
   const company2 = (await pgc.query(`insert into companies (domain, name) values ($1,'Beta') returning id`, [`edit2-${tag}.test`])).rows[0].id;
@@ -56,12 +55,12 @@ afterAll(async () => {
 });
 
 describe("draft edits (3.3)", () => {
-  it("edits an unsent email, keeps the opt-out line and records a diff", async () => {
+  it("edits an unsent email, saves it as written (no opt-out line, D154) and records a diff", async () => {
     expect((await editMessage(db, other, msgId, { subject: "x", body: "y" })).status).toBe(404);
     expect((await editMessage(db, owner, msgId, { subject: "Hello Ann", body: "A shorter, sharper body." })).status).toBe(200);
     const m = await pgc.query(`select subject, body from outreach_messages where id=$1`, [msgId]);
     expect(m.rows[0].subject).toBe("Hello Ann");
-    expect(m.rows[0].body.endsWith(OPT_OUT_LINE)).toBe(true);
+    expect(m.rows[0].body).toBe("A shorter, sharper body.");
     const e = await pgc.query(`select entity, diff_json from draft_edits where entity_id=$1`, [msgId]);
     expect(e.rows[0].entity).toBe("outreach_message");
     expect(e.rows[0].diff_json.some((o: { op: string }) => o.op === "+")).toBe(true);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadEngine } from "@app/engines";
 import type { Claim } from "@app/schemas";
-import { A12OutreachWriter, A13Critic, ASSIGNMENT_CRITIC_RULES, OPT_OUT_LINE, assignmentCritic, checkOutreach, criticFor, emailCritic, finaliseEmails, renderEmailForCritic, runWithCritic, ScriptedLlm, staleClaims, type A12Input, type A12Output, type A8Input } from "../src";
+import { A12OutreachWriter, A13Critic, ASSIGNMENT_CRITIC_RULES, assignmentCritic, checkOutreach, criticFor, emailCritic, finaliseEmails, renderEmailForCritic, runWithCritic, ScriptedLlm, staleClaims, type A12Input, type A12Output, type A8Input } from "../src";
 
 const engine = loadEngine("product");
 const claims: Claim[] = [{ id: "c1", section: "product_signals", text: "Reviews mention a 6-step signup.", source_url: "https://reviews.test/1", observed_at: "2026-09-01", source_title: null }];
@@ -40,9 +40,12 @@ describe("A12 outreach checks", () => {
     expect(errs).toMatch(/numbers not in the win or the cited claims: 300%/);
   });
 
-  it("adds signature and opt-out line in code to every email", () => {
+  it("adds the signature in code to every email, and no opt-out line (D154)", () => {
     const f = finaliseEmails(good, "Asha Rao");
-    for (const b of [f.initial, f.follow_up_1, f.follow_up_2]) expect(b.endsWith(OPT_OUT_LINE)).toBe(true);
+    for (const b of [f.initial, f.follow_up_1, f.follow_up_2]) {
+      expect(b.endsWith("Asha Rao")).toBe(true);
+      expect(b).not.toMatch(/no thanks|opt.?out|unsubscribe/i);
+    }
   });
 
   it("flags claims older than 30 days at send time", () => {
@@ -76,11 +79,12 @@ describe("A13 critic gate", () => {
   it("judges assignments with the assignment rubric, not email rules", () => {
     const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
     for (const r of ASSIGNMENT_CRITIC_RULES) expect(sys).toContain(r);
-    expect(sys).toMatch(/not an email: do not ask for a greeting, sign-off, opt-out line/);
-    expect(sys).not.toMatch(/Every email carries an opt-out line/);
+    expect(sys).toMatch(/not an email: do not ask for a greeting, sign-off or a stated ask/);
+    expect(sys).not.toMatch(/opt-out/);
     expect(sys).not.toMatch(/30 seconds/);
     const email = A13Critic.system({ kind: "email", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
-    expect(email).toMatch(/Every email carries an opt-out line/);
+    expect(email).toMatch(/Every email references one specific signal/);
+    expect(email).not.toMatch(/opt-out/);
   });
 
   it("passes the evidence (problem, cited claims with sources, matching win) to the critic", async () => {
@@ -97,13 +101,13 @@ describe("A13 critic gate", () => {
     expect(() => criticFor({ llm, engine: engine.config, call }, "assignment", { ...evidence, claims: [] }, String)).toThrow(/at least one cited claim/);
   });
 
-  it("shows the email critic the email as sent, with signature and opt-out line", async () => {
+  it("shows the email critic the email as sent, with the signature", async () => {
     const rendered = renderEmailForCritic(good, "Asha Rao");
-    expect(rendered).toContain(OPT_OUT_LINE);
+    expect(rendered).toContain("Asha Rao");
     expect(rendered).toMatch(/^Subject: A shorter signup for Acme/);
     const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [] }] });
     await emailCritic({ llm, engine: engine.config, call }, input)(good);
-    expect(llm.requests[0]!.user).toContain(OPT_OUT_LINE);
+    expect(llm.requests[0]!.user).toContain("Asha Rao");
     expect(llm.requests[0]!.tier).toBe("small");
   });
 

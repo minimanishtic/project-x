@@ -23,7 +23,7 @@ export function assignmentCritic(actx: AgentContext, input: A8Input, sink?: Agen
   );
 }
 
-/** The critic sees the email as it will be sent: signature and opt-out line included. */
+/** The critic sees the email as it will be sent: signature included. */
 export function renderEmailForCritic(o: A12Output, senderName: string): string {
   const m = finaliseEmails(o, senderName);
   return `Subject: ${m.subject}\n\n${m.initial}\n\n--- follow-up 1 ---\n${m.follow_up_1}\n\n--- follow-up 2 ---\n${m.follow_up_2}`;

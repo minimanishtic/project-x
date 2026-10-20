@@ -58,7 +58,6 @@ export function EmailEditor({ id, subject, body }: { id: string; subject: string
     <div className="mt-2 space-y-2">
       <input value={s} onChange={(e) => setS(e.target.value)} className="w-full rounded border border-neutral-300 p-1.5 text-sm" />
       <textarea value={b} onChange={(e) => setB(e.target.value)} rows={8} className="w-full rounded border border-neutral-300 p-2 text-sm" />
-      <p className="text-xs text-neutral-500">The opt-out line stays at the end of every email.</p>
       <ErrorText error={error} />
       <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: s, body: b }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white">
         Save

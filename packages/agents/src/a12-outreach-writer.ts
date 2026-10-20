@@ -1,11 +1,9 @@
-// A12 Outreach Writer (SPEC 9.2): email + 2 follow-ups per contact. Mid tier. Opt-out line added by code (SPEC 15).
+// A12 Outreach Writer (SPEC 9.2): email + 2 follow-ups per contact. Mid tier. Signature added by code. No opt-out line (D154).
 import { z } from "zod";
 import { extractNumbers } from "@app/core";
 import { Claim, type EngineConfig } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
 
-export { OPT_OUT_LINE } from "@app/core";
-import { OPT_OUT_LINE } from "@app/core";
 
 export const A12Input = z.object({
   sender_name: z.string(),
@@ -31,7 +29,7 @@ export type A12Output = z.infer<typeof A12Output>;
 export const A12OutreachWriter: AgentDef<A12Input, A12Output> = {
   id: "A12",
   name: "Outreach Writer",
-  promptVersion: "a12-v1",
+  promptVersion: "a12-v2",
   tier: "mid",
   input: A12Input,
   output: A12Output,
@@ -43,7 +41,7 @@ Follow the angle and template you are given. Rules:
 - First email at most ${engine.critic_rules.max_words_email} words; each follow-up at most ${engine.critic_rules.max_words_follow_up} words.
 - Mention the one-page assignment, which is attached. Ask for one small thing (a short call or a reply).
 - Plain, direct sentences. No flattery, no hype words, no em dashes. Never claim a result the candidate did not state.
-- Do not add an opt-out line or a signature; both are added for you.
+- Do not add a signature; it is added for you.
 - Follow-up 1 adds one new useful point. Follow-up 2 is a brief, polite close.
 - claim_ids_used: the ids of the cited claims your email relies on.${engine.critic_rules.banned_phrases.length ? `\n- Never use: ${engine.critic_rules.banned_phrases.join("; ")}` : ""}`,
   user: (i) =>
@@ -90,9 +88,9 @@ export interface FinalEmails {
   follow_up_2: string;
 }
 
-/** Adds signature and opt-out line in code so they can never be dropped. */
+/** Adds the signature in code so it can never be dropped. */
 export function finaliseEmails(o: A12Output, senderName: string): FinalEmails {
-  const sign = (body: string) => `${body.trim()}\n\n${senderName}\n\n${OPT_OUT_LINE}`;
+  const sign = (body: string) => `${body.trim()}\n\n${senderName}`;
   return { subject: o.subject, initial: sign(o.body), follow_up_1: sign(o.follow_up_1), follow_up_2: sign(o.follow_up_2) };
 }
 

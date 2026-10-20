@@ -13,5 +13,3 @@ Subject: {{subject}}
 {{ask_line}}
 
 {{signoff}}
-
-{{opt_out_line}}

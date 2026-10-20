@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.5.2 (2026-10-20)
+- No opt-out line (Manish, Q53, D154): the email check "Every email carries an opt-out line" and {{opt_out_line}} in the
+  outreach templates are removed; code no longer appends the line. Recruiter and the first email check approved.
+
 ## 0.5.1 (2026-10-20) DRAFT, founder-reviewed except 3 items
 - Manish re-checked the 20 items changed or added in 0.5.0 and approved them all: they now carry draft: false (45 in all).
 - Fix: 0.5.0 marked the first email check ("Under 100 words by email...") as reviewed by mistake; his verdict on it is

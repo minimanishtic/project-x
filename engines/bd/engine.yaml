@@ -267,8 +267,6 @@ critic_rules:
       source: "SPEC 9.3"
     - text: "Email first. LinkedIn is only a manual fallback the user handles themselves."
       source: "gods-i:spec/job_agent_engineering_spec_v3.md:20"
-    - text: "Every email carries an opt-out line."
-      source: "SPEC 15"
 
 cv_rules:
   allowed_edits:

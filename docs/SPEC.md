@@ -464,7 +464,7 @@ await wait.completeToken(gate.tokenId, decision);
 - RLS everywhere (section 7). Service role key server-only.
 - Gmail refresh tokens in Supabase Vault; least-privilege `gmail.send`.
 - Contact emails revealed only at Gate 5; logs redact emails and phone numbers.
-- Every email approved by the user and sent one-to-one from their own mailbox; opt-out line in every email; global suppression list.
+- Every email approved by the user and sent one-to-one from their own mailbox; no opt-out line (D154: a job seeker's one-to-one email, nothing is sold); global suppression list.
 - Collision control: one outreach per contact per 30 days across all users; max 2 users contacting the same function head per company per week [DEFAULT]. If a contact is blocked, A11 moves to the next title in the engine stakeholder map; if no contact is available, the company becomes `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20).
 - Logs and Sentry events pass through a redaction step for emails, phone numbers, tokens and connection strings (D30, ported from gods-i:observability/redaction.py).
 - No tracking pixels.

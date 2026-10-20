@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.1.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.2.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.1
+version: 0.5.2
 status: draft
 
 selection_rubric:
@@ -344,7 +344,7 @@ stakeholder_map:
   # rank above general recruiters. D119 still allows one recruiter per company: the specialist wins when one is found.
   - { title: "Marketing Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research", draft: false }
   - { title: "GTM Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research", draft: false }
-  - { title: "Recruiter", priority: 6, role: recruiter, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)" }
+  - { title: "Recruiter", priority: 6, role: recruiter, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)", draft: false }
 
 # D119 (Manish): up to 2 contacts per company at a time: the hiring manager (the top lead for the stage) plus one other per
 # KB §Q12, the recruiter. A referral source comes from the user's own network, not from contact search.
@@ -377,6 +377,7 @@ critic_rules:
   rules:
     - text: "Under 100 words by email (under 400 characters on LinkedIn). Name the role or job ID, one proof point with a number, and one specific question or concrete near-term ask."
       source: "KB §Q12 Agent rules 3; §Q8 How to deliver it [B]"
+      draft: false
     - text: "Aim for 25 to 50 words in the first message; the 100-word cap stays the hard limit."
       source: "PR §7 Length (Lavender 2023, sales cold email used as a proxy; older than 2024, flagged by PR). KB sets only the cap"
       draft: false
@@ -392,8 +393,6 @@ critic_rules:
     - text: "Hedge only interpretations, with one calibrated term (likely, my read); state facts flatly; no self-doubt, absolutes or directives."
       source: "KB §Q9 Agent rules 2 [A]"
       draft: false
-    - text: "Every email carries an opt-out line."
-      source: "SPEC 15 (product rule, not the research)"
     # Playbook Part 3 R5 (D151): cold-email hooks from sales-email data. Proxy evidence: every source studies sellers
     # emailing buyers and sells email tooling; replace with reply data from our own users when it exists.
     - text: "Subject line: 2 to 6 words, no numbers, no hype; a short question is fine."

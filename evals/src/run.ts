@@ -5,7 +5,7 @@ import { join } from "node:path";
 import {
   A6ResearchAnalyst, A7ProblemFinder, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter,
   assignmentSettings, assignmentWriterFor, stakeholdersFor, checkOutreach, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
-  profileSummary, runAgent, runWithCritic, withFacts, OPT_OUT_LINE, type AgentContext, type LlmClient,
+  profileSummary, runAgent, runWithCritic, withFacts, type AgentContext, type LlmClient,
 } from "@app/agents";
 import { CYCLE_CAPS, factLock, prefilterCompany, weightedScore } from "@app/core";
 import { loadEngine } from "@app/engines";
@@ -147,7 +147,7 @@ export async function runEval(opts: {
         const a12 = await runWithCritic(A12OutreachWriter, a12in, actx, emailCritic(actx, a12in));
         const mail = finaliseEmails(a12.output, p.cv.name);
         check(p.id, "email within word limits", checkOutreach(a12in, a12.output, engine).length === 0);
-        check(p.id, "opt-out line on every email", [mail.initial, mail.follow_up_1, mail.follow_up_2].every((m) => m.endsWith(OPT_OUT_LINE)));
+        check(p.id, "signature on every email", [mail.initial, mail.follow_up_1, mail.follow_up_2].every((m) => m.endsWith(p.cv.name)));
         item(p.id, "email", `Subject: ${mail.subject}\n\n${mail.initial}\n\n--- follow-up 1 ---\n${mail.follow_up_1}\n\n--- follow-up 2 ---\n${mail.follow_up_2}`);
         res.costUsd += [a6, a7, a8, a9, a10, a11, a12].reduce((s, r) => s + r.costUsd, 0);
       }

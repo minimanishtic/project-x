@@ -42,11 +42,11 @@ const RUBRIC: Record<A13Input["kind"], (engine: Parameters<AgentDef<A13Input, A1
   assignment: (engine) => `${engine.assignment?.layout === "kb_brief"
     ? `You review a proof-of-work brief (an "assignment") that a job seeker sends with an application, with the short note that goes with it.`
     : `You review a one-page 30-day plan (an "assignment") that a job seeker attaches to a cold email to a hiring manager.`}
-It is a working document, not an email: do not ask for a greeting, sign-off, opt-out line or a stated ask.
+It is a working document, not an email: do not ask for a greeting, sign-off or a stated ask.
 Fail it if any of these is not true:
 - ${(engine.assignment_critic_rules.length ? engine.assignment_critic_rules.map((r) => r.text) : ASSIGNMENT_CRITIC_RULES).join("\n- ")}
 Score 0 to 10 for how useful and credible a hiring manager would find it.`,
-  email: (engine) => `You review a cold email a job seeker will send to a hiring manager. The signature and opt-out line are added by code and are included in the draft you see.
+  email: (engine) => `You review a cold email a job seeker will send to a hiring manager. The signature is added by code and is included in the draft you see.
 Fail it if any of these is true:
 - It is generic: it could be sent to any company unchanged.
 - It states something the evidence does not support, or overstates the candidate's results.
@@ -58,7 +58,7 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v3",
+  promptVersion: "a13-v4",
   tier: "small",
   input: A13Input,
   output: A13Output,

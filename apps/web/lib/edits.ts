@@ -1,5 +1,5 @@
 // User edits of generated drafts (BUILD_PLAN 3.3). Every edit is stored as a diff (draft_edits) for the feedback loop.
-import { OPT_OUT_LINE, wordDiff } from "@app/core";
+import { wordDiff } from "@app/core";
 import type { Db } from "@app/integrations/db";
 import { ASSIGNMENT_LAYOUTS, AssignmentBody, assignmentLimits, countWords, sectionWords, type AssignmentLayout } from "@app/schemas";
 
@@ -9,17 +9,16 @@ async function recordEdit(db: Db, userId: string, entity: "assignment" | "outrea
   await db.from("draft_edits").insert({ user_id: userId, entity, entity_id: entityId, before_text: before, after_text: after, diff_json: wordDiff(before, after) as never });
 }
 
-/** Subject and body of an unsent email. The opt-out line is always kept (SPEC 15). */
+/** Subject and body of an unsent email. */
 export async function editMessage(db: Db, userId: string, messageId: string, input: { subject: string; body: string }): Promise<Result> {
   const { data: m } = await db.from("outreach_messages").select("id, subject, body, status, released_to_user, user_companies!inner(campaigns!inner(user_id))").eq("id", messageId).maybeSingle();
   const owner = (m?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
   if (!m || owner !== userId || !m.released_to_user) return { status: 404, body: { error: "Email not found." } };
   if (!["draft", "approved"].includes(m.status)) return { status: 409, body: { error: "This email can no longer be edited." } };
   const subject = input.subject.trim();
-  let body = input.body.trim();
+  const body = input.body.trim();
   if (!subject || !body) return { status: 400, body: { error: "Subject and body cannot be empty." } };
   if (body.length > 5000 || subject.length > 200) return { status: 400, body: { error: "This is too long for a first email." } };
-  if (!body.includes(OPT_OUT_LINE)) body = `${body}\n\n${OPT_OUT_LINE}`;
   await db.from("outreach_messages").update({ subject, body }).eq("id", messageId);
   await recordEdit(db, userId, "outreach_message", messageId, `${m.subject ?? ""}\n${m.body}`, `${subject}\n${body}`);
   return { status: 200, body: { ok: true } };

@@ -41,10 +41,12 @@ describe("engine release (C2, D148)", () => {
   });
 
   it("refuses a version that still has DRAFT items and writes nothing (Q49)", async () => {
-    const v = loadBundledEngine("pmm").config.version;
-    const r = await adminReleaseEngine(db, admin, "pmm", v);
-    expect(r).toMatchObject({ error: expect.stringMatching(new RegExp(`^pmm ${v.replace(/\./g, "\\.")} cannot be released: released engine still has \\d+ DRAFT items\\.$`)) });
-    expect((await pgc.query(`select 1 from engine_versions where function='pmm' and semver=$1 and status='released'`, [v])).rowCount).toBe(0);
+    // A test-only copy with one item still draft: the real PMM version is never touched by this test.
+    const e = reviewedEngine();
+    const drafty: LoadedEngine = { ...e, config: { ...e.config, signals: e.config.signals.map((x, i) => (i === 0 ? { ...x, draft: true } : x)) } };
+    const r = await releaseEngineVersion(db, admin, drafty, semver);
+    expect(r).toEqual({ error: `pmm ${semver} cannot be released: released engine still has 1 DRAFT items.` });
+    expect((await pgc.query(`select 1 from engine_versions where function='pmm' and semver=$1`, [semver])).rowCount).toBe(0);
   });
 
   it("releases a reviewed version, audits it, and production pins it", async () => {
