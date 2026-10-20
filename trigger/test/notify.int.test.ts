@@ -21,6 +21,7 @@ beforeAll(async () => {
   db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
   userId = await createUser(pgc, "notify");
   email = (await pgc.query(`select email from profiles where user_id=$1`, [userId])).rows[0].email;
+  await pgc.query(`update profiles set concierge=true where user_id=$1`, [userId]); // D144: off by default; the hold tests need it on
   campaignId = (await pgc.query(`insert into campaigns (user_id, state) values ($1,'await_g2') returning id`, [userId])).rows[0].id;
   const company = (await pgc.query(`insert into companies (domain, name) values ($1,'Acme') returning id`, [`notify-${tag}.test`])).rows[0].id;
   ucId = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [campaignId, company])).rows[0].id;

@@ -100,7 +100,8 @@ export const serverEnvSchema = z.object({
   N8N_ALERT_WEBHOOK_URL: optional,
 
   FIXTURE_MODE: z.enum(["record", "replay", "off"]).default("replay"),
-  CONCIERGE_DEFAULT: bool.default(true),
+  // Not read by code: the profiles.concierge column default decides (false since D144).
+  CONCIERGE_DEFAULT: bool.default(false),
   GLOBAL_SEND_PAUSE: bool,
 });
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

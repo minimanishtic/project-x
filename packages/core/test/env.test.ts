@@ -8,7 +8,7 @@ describe("parseServerEnv", () => {
     expect(env.FIXTURE_MODE).toBe("replay");
     expect(env.DEV_MAX_LLM_USD).toBe(5);
     expect(env.ANTHROPIC_API_KEY).toBeUndefined();
-    expect(env.CONCIERGE_DEFAULT).toBe(true);
+    expect(env.CONCIERGE_DEFAULT).toBe(false);
   });
 
   it("treats blank strings as unset", () => {

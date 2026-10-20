@@ -81,11 +81,11 @@ Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_compa
 | Gate waiting 7 days | Campaign pauses; nothing sent; research cache stays warm 14 days |
 | Signal older than 30 days at send time | Draft flagged for refresh before approval |
 
-### 4.3 Concierge mode (first 10 users)
+### 4.3 Concierge mode (opt-in per user; off by default since D144)
 
-- Founder (admin) reviews and can edit every assignment, CV and email before the user sees it (admin override queue).
+- For a user set to concierge, the founder (admin) reviews and can edit every assignment, CV and email before the user sees it (admin override queue). New users are not set to concierge (D144): drafts go straight to them.
 - Before automated sending ships (BUILD_PLAN Phase 4), outreach is **copy-to-send**: the user copies the approved email and attachment and sends from their own mail client, then marks it sent.
-- Concierge is a feature flag per user (`profiles.concierge = true`).
+- Concierge is a feature flag per user (`profiles.concierge`, default false since D144; set by an admin).
 
 ---
 

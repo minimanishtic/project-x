@@ -63,7 +63,7 @@ describe("magic link sign-up", () => {
     const db = await connect();
     const r = await db.query(`select role, concierge from profiles where user_id = $1`, [data.session!.user.id]);
     await db.end();
-    expect(r.rows).toEqual([{ role: "user", concierge: true }]);
+    expect(r.rows).toEqual([{ role: "user", concierge: false }]); // D144: no concierge review by default
 
     // The session reads its own profile through RLS.
     const own = await client.from("profiles").select("user_id");

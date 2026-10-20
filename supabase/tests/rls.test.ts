@@ -144,9 +144,9 @@ afterAll(async () => {
 });
 
 describe("profile trigger", () => {
-  it("creates a profile row on sign-up with concierge on and role user", async () => {
+  it("creates a profile row on sign-up with concierge off (D144) and role user", async () => {
     const r = await db.query(`select concierge, role from profiles where user_id = $1`, [userA]);
-    expect(r.rows).toEqual([{ concierge: true, role: "user" }]);
+    expect(r.rows).toEqual([{ concierge: false, role: "user" }]);
   });
 });
 
