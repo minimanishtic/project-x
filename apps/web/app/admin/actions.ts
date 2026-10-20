@@ -6,6 +6,7 @@ import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@
 import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
 import { editAssignment, type Slots } from "@/lib/edits";
+import { adminReleaseEngine } from "@/lib/engines-admin";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
 
@@ -57,6 +58,15 @@ export async function editAssignmentAction(_prev: ActionResult, form: FormData):
   }
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Saved as a new version. Still held until you release." };
+}
+
+/** C2: release the bundled version of an engine so production can pin it (V9: the founder's yes). */
+export async function releaseEngineAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const r = await adminReleaseEngine(adminDb(), admin.id, String(form.get("function")), String(form.get("confirm") ?? ""));
+  if ("error" in r) return { ok: false, message: r.error };
+  revalidatePath("/admin/engines");
+  return { ok: true, message: `Released ${String(form.get("function"))} ${r.semver}. New cycles in production now use it.` };
 }
 
 export async function releaseAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {

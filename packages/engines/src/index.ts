@@ -1,8 +1,11 @@
 // Engine loader, validator and version registry (BUILD_PLAN 1.1, SPEC 10).
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { EngineConfig, type EngineFunction } from "@app/schemas";
+import { BUNDLED_ENGINES } from "./bundled.generated";
+
+export { BUNDLED_ENGINES };
 
 export interface LoadedEngine {
   config: EngineConfig;
@@ -23,9 +26,43 @@ export function enginesRoot(): string {
 
 export function loadEngine(fn: EngineFunction, root = enginesRoot()): LoadedEngine {
   const dir = join(root, fn);
-  const file = join(dir, "engine.yaml");
-  if (!existsSync(file)) throw new EngineValidationError(`No engine at ${file}`);
-  const parsed = EngineConfig.safeParse(parseYaml(readFileSync(file, "utf8")));
+  return parseEngine(fn, dir, (rel) => {
+    const p = join(dir, rel);
+    return existsSync(p) ? readFileSync(p, "utf8") : undefined;
+  });
+}
+
+/**
+ * The engine as bundled into the code (C2, D148): deployed workers cannot read engines/ from disk, so
+ * scripts/bundle-engines.ts copies engine.yaml and templates into bundled.generated.ts. A unit test fails when the
+ * bundle and engines/ differ; run `pnpm engines:bundle` after editing an engine.
+ */
+export function loadBundledEngine(fn: EngineFunction): LoadedEngine {
+  const files = BUNDLED_ENGINES[fn];
+  if (!files) throw new EngineValidationError(`No bundled engine for ${fn}. Run pnpm engines:bundle.`);
+  return parseEngine(fn, `bundled:engines/${fn}`, (rel) => files[rel]);
+}
+
+/** engine.yaml and templates/*.md of every engine folder, keyed by function then path relative to the folder. */
+export function bundleEngines(root = enginesRoot()): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const fn of readdirSync(root).sort()) {
+    const dir = join(root, fn);
+    if (!statSync(dir).isDirectory() || !existsSync(join(dir, "engine.yaml"))) continue;
+    const files: Record<string, string> = { "engine.yaml": readFileSync(join(dir, "engine.yaml"), "utf8") };
+    const tdir = join(dir, "templates");
+    if (existsSync(tdir)) {
+      for (const f of readdirSync(tdir).sort()) if (f.endsWith(".md")) files[relative(dir, join(tdir, f))] = readFileSync(join(tdir, f), "utf8");
+    }
+    out[fn] = files;
+  }
+  return out;
+}
+
+function parseEngine(fn: EngineFunction, dir: string, read: (rel: string) => string | undefined): LoadedEngine {
+  const yamlText = read("engine.yaml");
+  if (yamlText === undefined) throw new EngineValidationError(`No engine at ${join(dir, "engine.yaml")}`);
+  const parsed = EngineConfig.safeParse(parseYaml(yamlText));
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new EngineValidationError(`engines/${fn}/engine.yaml is invalid: ${issues}`);
@@ -35,9 +72,9 @@ export function loadEngine(fn: EngineFunction, root = enginesRoot()): LoadedEngi
 
   const templates: Record<string, string> = {};
   for (const ref of [...config.assignment_templates, ...config.outreach_angles]) {
-    const p = join(dir, ref.file);
-    if (!existsSync(p)) throw new EngineValidationError(`engines/${fn}: missing template ${ref.file}`);
-    templates[ref.id] = readFileSync(p, "utf8");
+    const text = read(ref.file);
+    if (text === undefined) throw new EngineValidationError(`engines/${fn}: missing template ${ref.file}`);
+    templates[ref.id] = text;
   }
   return { config, dir, templates };
 }

@@ -6,6 +6,8 @@ export const BILLING_CURRENCY = "usd";
 export const PRICE_USD_MONTHLY = 99;
 export const COMPANIES_PER_CYCLE = 15;
 export const SUPPORTED_MARKETS = ["US", "IN"] as const;
+/** Engines an admin may release for production (D143: PMM only; product and B2C BD stay draft and hidden). */
+export const RELEASABLE_FUNCTIONS = ["pmm"] as const;
 export type Market = (typeof SUPPORTED_MARKETS)[number];
 
 /** Added by code to every outreach email (SPEC 15). Shared by the writer, the editor and the critic. */

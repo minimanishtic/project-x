@@ -25,7 +25,7 @@ import {
 } from "@app/agents";
 import { BudgetExceededError, CYCLE_CAPS, grantsAccess } from "@app/core";
 import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/docs";
-import { loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
+import { loadBundledEngine, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import { dedupHash } from "@app/integrations/jobs";
 import type { OpsAlerter } from "@app/integrations/ops";
@@ -106,6 +106,9 @@ async function audit(db: Db, userId: string, action: string, entity: string, ent
 export function engineRegistry(db: Db): EngineRegistryDb {
   return {
     async upsertVersion(row) {
+      // A released version is never overwritten: registering a draft with the same semver keeps the release (C2).
+      const { data: existing } = await db.from("engine_versions").select("id, status").eq("function", row.function).eq("semver", row.semver).maybeSingle();
+      if (existing && existing.status !== "draft") return { id: existing.id };
       const { data, error } = await db
         .from("engine_versions")
         .upsert({ function: row.function, semver: row.semver, status: row.status as "draft" | "released", config_json: row.config_json as never }, { onConflict: "function,semver" })
@@ -151,8 +154,9 @@ async function engineFor(deps: WorkflowDeps, loaded: Loaded): Promise<{ id: stri
     const stored = r.config_json as EngineConfig & { templates?: Record<string, string> };
     return { id: r.id, config: EngineConfig.parse(stored), templates: stored.templates ?? {} };
   }
-  // Outside production the on-disk engine is registered so a draft can be pinned (production uses released only).
-  if (deps.appEnv !== "production") await registerEngine(reg, loadEngine(loaded.profile.function));
+  // Outside production the current engine is registered so a draft can be pinned (production uses released only).
+  // Locally it is read from engines/; a deployed worker has no engines/ folder and reads the bundle (C2, D148).
+  if (deps.appEnv !== "production") await registerEngine(reg, deps.appEnv === "local" ? loadEngine(loaded.profile.function) : loadBundledEngine(loaded.profile.function));
   const pinned = await pinEngineVersion(reg, loaded.profile.function, deps.appEnv);
   await setCampaign(deps.db, loaded.campaign.id, { engine_version_id: pinned.id });
   return { id: pinned.id, config: pinned.config, templates: pinned.templates };

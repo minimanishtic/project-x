@@ -27,6 +27,7 @@
     "e2e": "playwright test",
     "lcp": "tsx --env-file-if-exists=.env.local scripts/lcp.ts",
     "env:check": "tsx scripts/env-check.ts",
+    "engines:bundle": "tsx scripts/bundle-engines.ts",
     "parse-cv": "tsx --env-file-if-exists=.env.local scripts/parse-cv.ts",
     "billing:create-plan": "tsx --env-file-if-exists=.env.local scripts/razorpay-create-plan.ts",
     "billing:e2e": "tsx --env-file-if-exists=.env.local scripts/razorpay-e2e.ts",
