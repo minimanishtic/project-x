@@ -208,7 +208,7 @@ const RESPONDERS: Record<string, Respond> = {
     const first = /To: (.*?),/.exec(req.user)?.[1] ?? "there";
     const claims = fenced<{ id: string }[]>(req.user, "cited_claims") ?? [];
     return {
-      subject: `[DEMO] An idea for ${company}`,
+      subject: `Idea for ${company}`,
       body: `Hi ${first}, [DEMO] I noticed something about ${company}'s onboarding and wrote one page on it, attached. Open to a short call?`,
       follow_up_1: `Hi ${first}, [DEMO] one more idea on onboarding.`,
       follow_up_2: `Hi ${first}, [DEMO] I will leave it here.`,

@@ -27,6 +27,26 @@ const call = { userId: "u", campaignId: "c", step: "a12" };
 describe("A12 outreach checks", () => {
   it("passes a specific, short email", () => expect(checkOutreach(input, good, engine.config)).toEqual([]));
 
+  it("checks subject length, numbers in the subject and plain text when the engine asks (PMM, D157)", () => {
+    const pmm = loadEngine("pmm").config;
+    expect(checkOutreach(input, good, pmm)).toEqual([]);
+    expect(checkOutreach(input, good, engine.config)).toEqual([]); // product sets none of these
+    const errs = checkOutreach(input, {
+      ...good,
+      subject: "Acme",
+      body: good.body + " See https://acme.test/x or <b>this</b> or [page](https://x.test) \u{1F680}",
+      follow_up_1: "Hi Ann, ![meme](https://img.test/m.gif)",
+    }, pmm).join(" | ");
+    expect(errs).toMatch(/subject is 1 words; use 2 to 6/);
+    expect(errs).toMatch(/first email: no links/);
+    expect(errs).toMatch(/first email: plain text only, no HTML/);
+    expect(errs).toMatch(/first email: plain text only, no Markdown links or images/);
+    expect(errs).toMatch(/first email: no emoji/);
+    expect(errs).toMatch(/follow_up_1: plain text only, no Markdown links or images/);
+    expect(checkOutreach(input, { ...good, subject: "Seven ideas for Acme in 2026 and beyond today" }, pmm).join(" | ")).toMatch(/subject is 9 words/);
+    expect(checkOutreach(input, { ...good, subject: "3 ideas for Acme" }, pmm)).toContain("no numbers in the subject line");
+  });
+
   it("catches long, generic, invented and uncited drafts", () => {
     const errs = checkOutreach(input, {
       ...good,

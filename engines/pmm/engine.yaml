@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.4.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.5.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.4
+version: 0.5.5
 status: draft
 
 selection_rubric:
@@ -374,6 +374,10 @@ critic_rules:
   max_words_email: 100
   # No source gives a follow-up length (gap); the first-email cap is reused as a PLACEHOLDER. Accepted by Manish as a starting value on 2026-10-20 (checklist).
   max_words_follow_up: 100
+  # D157: the R5 subject and plain-text rules below are also checked in code (packages/agents checkOutreach).
+  subject_words: { min: 2, max: 6 }
+  subject_no_numbers: true
+  plain_text: true
   banned_phrases: ["pick your brain", "just chat", "i'm available", "interested in opportunities", "worth 15 minutes?", "obviously", "clearly", "everyone knows", "sort of", "kind of", "just a thought", "i'm not sure", "you should", "you must", "best-in-class", "significantly"]
   rules:
     - text: "Under 100 words by email (under 400 characters on LinkedIn). Name the role or job ID, one proof point with a number, and one specific question or concrete near-term ask."

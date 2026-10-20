@@ -175,6 +175,12 @@ export const EngineConfig = z
       max_words_follow_up: z.number().int().positive(),
       banned_phrases: z.array(z.string()),
       rules: z.array(GuidanceItem),
+      /** Code checks on every email (D157). Absent: not checked. */
+      subject_words: z.object({ min: z.number().int().positive(), max: z.number().int().positive() }).optional(),
+      /** No digits in the subject line. */
+      subject_no_numbers: z.boolean().default(false),
+      /** Plain text only: no links, HTML, Markdown links or images, or emoji in what the writer drafts. */
+      plain_text: z.boolean().default(false),
     }),
     cv_rules: z.object({
       allowed_edits: z.array(GuidanceItem),

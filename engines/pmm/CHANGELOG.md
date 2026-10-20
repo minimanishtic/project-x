@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.5.5 (2026-10-20)
+- Email rules from R5 are now also checked in code (D157): subject of 2 to 6 words, no numbers in the subject, and plain
+  text only (no links, HTML, Markdown links or images, or emoji in what the writer drafts). A failing draft is rewritten.
+
 ## 0.5.4 (2026-10-20)
 - Manish approved the last 5 open values as they stand: role score cut-offs, follow-up spacing (5 and 10 business days),
   follow-up length (100 words), no CV format rules, no excluded sub-industries. All checklist items are now reviewed.

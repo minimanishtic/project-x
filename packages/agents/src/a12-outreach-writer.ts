@@ -69,6 +69,19 @@ export function checkOutreach(i: A12Input, o: A12Output, engine: EngineConfig): 
   const all = [o.subject, o.body, o.follow_up_1, o.follow_up_2].join("\n");
   if (/—/.test(all)) e.push("remove em dashes");
   for (const p of r.banned_phrases) if (all.toLowerCase().includes(p.toLowerCase())) e.push(`banned phrase: "${p}"`);
+  if (r.subject_words) {
+    const n = words(o.subject);
+    if (n < r.subject_words.min || n > r.subject_words.max) e.push(`subject is ${n} words; use ${r.subject_words.min} to ${r.subject_words.max}`);
+  }
+  if (r.subject_no_numbers && /\d/.test(o.subject)) e.push("no numbers in the subject line");
+  if (r.plain_text) {
+    for (const [k, v] of [["subject", o.subject], ["first email", o.body], ["follow_up_1", o.follow_up_1], ["follow_up_2", o.follow_up_2]] as const) {
+      if (/https?:\/\/|www\./i.test(v)) e.push(`${k}: no links (the brief link is added by code)`);
+      if (/<\/?[a-z][^>]*>/i.test(v)) e.push(`${k}: plain text only, no HTML`);
+      if (/!?\[[^\]]*\]\([^)]*\)/.test(v)) e.push(`${k}: plain text only, no Markdown links or images`);
+      if (/\p{Extended_Pictographic}/u.test(v)) e.push(`${k}: no emoji`);
+    }
+  }
   const known = new Set(i.claims.map((c) => c.id));
   const unknown = o.claim_ids_used.filter((id) => !known.has(id));
   if (unknown.length) e.push(`uses claims that are not cited: ${unknown.join(", ")}`);
