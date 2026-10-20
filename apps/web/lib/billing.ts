@@ -152,8 +152,8 @@ export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userI
 }
 
 /**
- * Manual activation by an admin (no charge): for concierge users (D122) and for accounts flagged for manual renewal
- * because they pay with Amex (D123). Grants `days` of access from now, or from the end of a paid period still running
+ * Manual activation by an admin (no charge): for any user, e.g. beta volunteers or a failed payment (D122, widened by
+ * D146: no longer tied to concierge review), and for accounts flagged for manual renewal because they pay with Amex (D123). Grants `days` of access from now, or from the end of a paid period still running
  * for a flagged account; renew by activating again. Otherwise refused while a paid subscription is active.
  */
 export async function adminActivateSubscription(
@@ -163,11 +163,10 @@ export async function adminActivateSubscription(
   days = 30,
   now = new Date(),
 ): Promise<{ ok: true; until: string } | { error: string }> {
-  const { data: profile } = await deps.db.from("profiles").select("concierge").eq("user_id", userId).maybeSingle();
+  const { data: profile } = await deps.db.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
   if (!profile) return { error: "User not found." };
   const { data: before } = await deps.db.from("subscriptions").select("provider, status, current_period_end, needs_manual_renewal").eq("user_id", userId).maybeSingle();
   const flagged = !!before?.needs_manual_renewal;
-  if (!profile.concierge && !flagged) return { error: "Manual activation is only for concierge users and accounts flagged for manual renewal." };
   const paidActive = !!before && before.provider !== "manual" && (await hasActiveSubscription(deps.db, userId, now));
   if (paidActive && !flagged) return { error: "This user already has an active paid subscription." };
   const from = paidActive && before?.current_period_end && new Date(before.current_period_end) > now ? new Date(before.current_period_end) : now;
@@ -177,7 +176,7 @@ export async function adminActivateSubscription(
     { onConflict: "user_id" },
   );
   if (error) throw new Error(`manual activation failed: ${error.message}`);
-  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days, reason: flagged ? "amex_manual_renewal" : "concierge" } });
+  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days, reason: flagged ? "amex_manual_renewal" : "admin_grant" } });
   if (deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, manual: true });
   return { ok: true, until };
 }

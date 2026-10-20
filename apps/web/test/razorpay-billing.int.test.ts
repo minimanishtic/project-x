@@ -192,7 +192,7 @@ describe("Amex payers are flagged for manual renewal (D123)", () => {
   });
 });
 
-describe("Manual activation for concierge users (D122)", () => {
+describe("Manual activation by an admin (D122, D146)", () => {
   it("activates a concierge user for 30 days with an audit row, and can end it", async () => {
     const now = new Date();
     const r = await adminActivateSubscription({ db }, admin, concierge, 30, now);
@@ -205,9 +205,20 @@ describe("Manual activation for concierge users (D122)", () => {
     expect(await hasActiveSubscription(db, concierge)).toBe(false);
   });
 
-  it("refuses non-concierge users and users with an active paid subscription", async () => {
-    expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "Manual activation is only for concierge users and accounts flagged for manual renewal." });
-    await pgc.query(`update profiles set concierge = true where user_id = $1`, [paying]);
+  it("activates a user who is not on concierge review (D146), with reason admin_grant", async () => {
+    const volunteer = await createUser(pgc, "rzpvol");
+    try {
+      expect((await pgc.query(`select concierge from profiles where user_id=$1`, [volunteer])).rows[0].concierge).toBe(false);
+      expect(await adminActivateSubscription({ db }, admin, volunteer)).toMatchObject({ ok: true });
+      const a = await pgc.query(`select after_json from audit_log where subject_user_id=$1 and action='subscription.manual_activated'`, [volunteer]);
+      expect(a.rows[0].after_json.reason).toBe("admin_grant");
+      expect(await adminDeactivateManual(db, admin, volunteer)).toEqual({ ok: true });
+    } finally {
+      await pgc.query(`delete from auth.users where id = $1`, [volunteer]);
+    }
+  });
+
+  it("refuses users with an active paid subscription", async () => {
     await pgc.query(`insert into subscriptions (user_id, provider, status, current_period_end, razorpay_subscription_id) values ($1,'razorpay','active', now() + interval '10 days', $2)`, [paying, `sub_pay${tag}`]);
     expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "This user already has an active paid subscription." });
     expect(await adminDeactivateManual(db, admin, paying)).toEqual({ error: "No manual activation to end." });

@@ -5,7 +5,8 @@ import type { TokenRuntime } from "./gate";
 
 export const triggerTokens: TokenRuntime = {
   async createToken(opts) {
-    const t = await wait.createToken({ timeout: opts.timeout, tags: opts.tags, idempotencyKey: opts.idempotencyKey });
+    // No timeout: the token waits until completed (D145).
+    const t = await wait.createToken({ ...(opts.timeout ? { timeout: opts.timeout } : {}), tags: opts.tags, idempotencyKey: opts.idempotencyKey });
     return { id: t.id };
   },
   async waitForToken(tokenId) {

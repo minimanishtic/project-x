@@ -1,11 +1,12 @@
 // Gate decision service (SPEC 8: POST /api/gates/:gateId/decision). Server-side only.
+import { hasActiveSubscription } from "@app/integrations/billing/events";
 import type { Db } from "@app/integrations/db";
 import type { CompleteToken } from "@app/integrations/trigger";
 import { GateDecision } from "@app/schemas";
 
 export type DecideResult =
   | { status: 200; body: { ok: true } }
-  | { status: 400 | 404 | 409 | 502; body: { error: string } };
+  | { status: 400 | 402 | 404 | 409 | 502; body: { error: string } };
 
 export async function decideGate(
   deps: { db: Db; completeToken: CompleteToken },
@@ -34,6 +35,11 @@ export async function decideGate(
 
   const scopeError = await checkScope(deps.db, gate.campaign_id, gate.user_company_id, decision);
   if (scopeError) return { status: 400, body: { error: scopeError } };
+  // D145: gates never time out, so an ended subscription is what stops new work. Gate 1 (confirm profile) comes before
+  // payment; an admin deciding on the user's behalf is not blocked.
+  if (decision.kind !== "g1" && actorId === userId && !(await hasActiveSubscription(deps.db, userId))) {
+    return { status: 402, body: { error: "Your subscription has ended. Restart it to continue; your drafts are kept." } };
+  }
 
   // Claim the gate first so a double submit cannot complete it twice.
   const { data: claimed, error: claimErr } = await deps.db

@@ -119,7 +119,7 @@ export async function sendPauseAction(_prev: ActionResult, form: FormData): Prom
   return { ok: true, message: paused ? "All sending is paused." : "Sending resumed." };
 }
 
-/** Manual activation for concierge users (no charge, D122): access for 30 days, renewable. */
+/** Manual activation for any user (no charge, D122, D146): access for 30 days, renewable. */
 export async function activateSubscriptionAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const admin = await requireAdmin();
   const r = await adminActivateSubscription({ db: adminDb(), completeToken: runner.completeToken() }, admin.id, String(form.get("userId")));

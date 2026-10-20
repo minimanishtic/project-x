@@ -56,6 +56,12 @@ async function waitingGate(campaignId: string): Promise<{ id: string; token_id: 
   throw new Error("gate never opened");
 }
 
+async function shortlistDecision(campaignId: string) {
+  const co = (await pgc.query(`insert into companies (domain, name) values ($1, 'Acme') returning id`, [`gate-${campaignId}.test`])).rows[0].id;
+  const uc = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1, $2, 'proposed') returning id`, [campaignId, co])).rows[0].id;
+  return { kind: "g2" as const, companies: [{ userCompanyId: uc, approve: true }] };
+}
+
 beforeAll(async () => {
   pgc = await connect();
   const keys = localKeys();
@@ -65,6 +71,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id = any($1)`, [[userA, userB]]);
+  await pgc.query(`delete from companies where domain like 'gate-%.test'`);
   await pgc.end();
 });
 
@@ -133,7 +140,35 @@ describe("gate pause and resume", () => {
     await run;
   });
 
-  it("pauses the campaign when a gate times out (SPEC 4.2)", async () => {
+  it("refuses Gates 2 to 5 without an active subscription, but lets an admin decide (D145)", async () => {
+    const tokens = new MemoryTokens();
+    const campaignId = await newCampaign();
+    const run = gate({ tokens, store: supabaseGateStore(db), notify: { gateReady: async () => {} } }, { campaignId, kind: "g2", userCompanyId: null });
+    const g = await waitingGate(campaignId);
+    const d = await shortlistDecision(campaignId);
+    const refused = await decideGate({ db, completeToken: tokens.complete }, userA, g.id, d);
+    expect(refused).toEqual({ status: 402, body: { error: "Your subscription has ended. Restart it to continue; your drafts are kept." } });
+    expect((await pgc.query(`select status from gates where id = $1`, [g.id])).rows[0].status).toBe("waiting");
+    const admin = await decideGate({ db, completeToken: tokens.complete }, userA, g.id, d, userB);
+    expect(admin.status).toBe(200);
+    await expect(run).resolves.toMatchObject({ kind: "g2" });
+  });
+
+  it("lets a subscriber decide Gate 2 (D145)", async () => {
+    const tokens = new MemoryTokens();
+    const campaignId = await newCampaign();
+    await pgc.query(`insert into subscriptions (user_id, status, current_period_end) values ($1, 'active', now() + interval '30 days')`, [userA]);
+    try {
+      const run = gate({ tokens, store: supabaseGateStore(db), notify: { gateReady: async () => {} } }, { campaignId, kind: "g2", userCompanyId: null });
+      const g = await waitingGate(campaignId);
+      expect((await decideGate({ db, completeToken: tokens.complete }, userA, g.id, await shortlistDecision(campaignId))).status).toBe(200);
+      await run;
+    } finally {
+      await pgc.query(`delete from subscriptions where user_id = $1`, [userA]);
+    }
+  });
+
+  it("still pauses the campaign if an old token with a timeout expires (tokens made before D145)", async () => {
     const tokens = new MemoryTokens();
     const campaignId = await newCampaign();
     const run = gate({ tokens, store: supabaseGateStore(db), notify: { gateReady: async () => {} } }, { campaignId, kind: "g1", userCompanyId: null });

@@ -78,7 +78,7 @@ Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_compa
 |---|---|
 | Gate waiting 24h | Digest reminder |
 | Gate waiting 72h | Second reminder with count of drafts going stale |
-| Gate waiting 7 days | Campaign pauses; nothing sent; research cache stays warm 14 days |
+| Gate waiting | No time limit (D145): the step stays open while the subscription is active; nothing moves ahead or is sent without the user's approval, and nothing is assumed approved. Approving Gates 2 to 5 needs an active subscription |
 | Signal older than 30 days at send time | Draft flagged for refresh before approval |
 
 ### 4.3 Concierge mode (opt-in per user; off by default since D144)
@@ -387,11 +387,11 @@ About $0.49 per approved company and about $8 LLM cost per user per cycle at lis
 ### 12.1 Topology
 - One **campaign** parent run per user per cycle: stage order, gates, cycle close.
 - One **company pipeline** child run per approved company, concurrency key = user_id.
-- **Gates** are waitpoint tokens: create token, store token id on `gates`, pause until the UI completes the token or timeout [R6][R8][3P-2].
+- **Gates** are waitpoint tokens: create token (no timeout since D145), store token id on `gates`, wait until the UI completes the token [R6][R8][3P-2].
 - **Sends** run in a per-mailbox queue, concurrency 1, spaced through the recipient's business hours, keyed `send:{message_id}`.
 
 ### 12.2 State machine (two levels, D16)
-- **Campaign** (`campaigns.state`): `draft > onboarding > shortlisting > await_g2 > active > closed`. Any state can go to `paused` (cost cap, token revoked, user pause, gate timeout, no subscription) and resume at the same step.
+- **Campaign** (`campaigns.state`): `draft > onboarding > shortlisting > await_g2 > active > closed`. Any state can go to `paused` (cost cap, token revoked, user pause, no subscription; gate timeout only for tokens made before D145) and resume at the same step.
 - **Company** (`user_companies.status`, one per approved company): `researching > await_g3 > await_g4 > enriching > drafting > await_g5 > sending > tracking > done`. Any step can go to `failed` after retries, which alerts admin. `no_contact_available` is terminal for the cycle and triggers a replacement offer.
 - The campaign is `active` while any company pipeline runs; it closes at cycle end.
 
@@ -399,11 +399,11 @@ About $0.49 per approved company and about $8 LLM cost per user per cycle at lis
 ```ts
 async function gate(campaignId: string, kind: GateKind, userCompanyId: string | null, data?: unknown) {
   // userCompanyId is required for g3, g4, g5 (DB check constraint)
-  const token = await wait.createToken({ timeout: "7d", tags: [campaignId, kind] });
+  const token = await wait.createToken({ tags: [campaignId, kind] }); // no timeout (D145)
   await db.gates.insert({ campaignId, userCompanyId, kind, tokenId: token.id, data, status: "waiting" });
   await notify.gateReady(campaignId, kind);
   const res = await wait.forToken<GateDecision>(token);
-  if (!res.ok) return pauseCampaign(campaignId, "gate_timeout");
+  if (!res.ok) return pauseCampaign(campaignId, "gate_timeout"); // only tokens made before D145 can time out
   await db.gates.update(token.id, { status: "decided", decision: res.output });
   return res.output;
 }

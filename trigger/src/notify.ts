@@ -63,7 +63,7 @@ export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: s
     const ctx = { userId, campaignId: g.campaign_id, step: "reminder" };
     if (g.ready_at! <= h(72) && !g.reminded_72h_at) {
       const { count } = await db.from("outreach_messages").select("id, user_companies!inner(campaign_id)", { count: "exact", head: true }).eq("user_companies.campaign_id", g.campaign_id).in("status", ["draft", "approved"]);
-      await resend.send({ to, subject: `${PRODUCT_NAME}: still waiting for you`, text: `${WHAT[g.kind as GateKind]}. ${count ?? 0} draft(s) are getting older. After 7 days your search pauses; nothing is sent.\n\n${appUrl}/app`, idempotencyKey: `reminder72:${g.id}` }, ctx);
+      await resend.send({ to, subject: `${PRODUCT_NAME}: still waiting for you`, text: `${WHAT[g.kind as GateKind]}. ${count ?? 0} draft(s) are waiting for you. Nothing is sent without your approval.\n\n${appUrl}/app`, idempotencyKey: `reminder72:${g.id}` }, ctx);
       await db.from("gates").update({ reminded_72h_at: now.toISOString() }).eq("id", g.id);
       second++;
     } else if (!g.reminded_24h_at) {

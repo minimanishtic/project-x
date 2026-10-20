@@ -5,7 +5,7 @@ import { COMPANY_GATES, GateDecision, type GateKind } from "@app/schemas";
 
 export interface TokenRuntime {
   /** Same idempotency key returns the same token, so a retried run never opens a second gate. */
-  createToken(opts: { timeout: string; tags: string[]; idempotencyKey: string }): Promise<{ id: string }>;
+  createToken(opts: { timeout?: string; tags: string[]; idempotencyKey: string }): Promise<{ id: string }>;
   waitForToken(tokenId: string): Promise<{ ok: true; output: unknown } | { ok: false }>;
 }
 
@@ -27,7 +27,11 @@ export interface GateDeps {
   notify: GateNotifier;
 }
 
-export const GATE_TIMEOUT = "7d"; // SPEC 4.2: campaign pauses after 7 days
+// D145: a gate waits for the user with no time limit; nothing moves ahead without their approval and nothing is assumed
+// approved. A token created without a timeout never times out (https://trigger.dev/docs/wait-for-token, accessed
+// 2026-10-20). Approving Gates 2 to 5 needs an active subscription (apps/web/lib/gates.ts), so an ended subscription
+// stops new work. The timed-out branch below stays for tokens created before D145 with the old 7-day timeout.
+export const GATE_TIMEOUT: string | undefined = undefined;
 
 export class GateScopeError extends Error {}
 
@@ -41,7 +45,7 @@ export async function gate(
   }
 
   const token = await deps.tokens.createToken({
-    timeout: GATE_TIMEOUT,
+    ...(GATE_TIMEOUT ? { timeout: GATE_TIMEOUT } : {}),
     tags: [`campaign:${input.campaignId}`, `gate:${input.kind}`],
     // A re-opened gate (e.g. Gate 3 after a rejected draft) needs its own token: round is part of the key.
     idempotencyKey: `gate:${input.campaignId}:${input.kind}:${input.userCompanyId ?? "campaign"}${input.round && input.round > 1 ? `:r${input.round}` : ""}`,

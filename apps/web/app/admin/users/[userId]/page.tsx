@@ -31,13 +31,11 @@ export default async function AdminUser({ params }: { params: Promise<{ userId: 
           Pays with {sub.card_network ?? "Amex"}: Razorpay cannot renew it automatically (D123). Renew by hand before {sub.current_period_end?.slice(0, 10) ?? "the period ends"}, after collecting payment.
         </p>
       )}
-      {(p.concierge || sub?.needs_manual_renewal) && (
-        <div className="space-y-2 rounded border border-neutral-200 p-3">
-          <p className="text-sm">{sub?.needs_manual_renewal ? "Manual renewal (D123): 30 days from the end of the paid period, or from now if it has ended." : "Concierge access without payment (D122): active for 30 days from now; activate again to renew."}</p>
-          <ActionForm action={activateSubscriptionAction} submit="Activate manually for 30 days" hidden={{ userId }} />
-          {sub?.provider === "manual" && <ActionForm action={deactivateSubscriptionAction} submit="End manual access now" hidden={{ userId }} />}
-        </div>
-      )}
+      <div className="space-y-2 rounded border border-neutral-200 p-3">
+        <p className="text-sm">{sub?.needs_manual_renewal ? "Manual renewal (D123): 30 days from the end of the paid period, or from now if it has ended." : "Access without payment (D122, D146), e.g. for a beta volunteer: active for 30 days from now; activate again to renew."}</p>
+        <ActionForm action={activateSubscriptionAction} submit="Activate manually for 30 days" hidden={{ userId }} />
+        {sub?.provider === "manual" && <ActionForm action={deactivateSubscriptionAction} submit="End manual access now" hidden={{ userId }} />}
+      </div>
       <ul className="list-disc pl-5 text-sm">
         {(campaigns ?? []).map((c) => (
           <li key={c.id}><Link className="underline" href={`/admin/campaigns/${c.id}`}>{c.id.slice(0, 8)}</Link>, {c.state}</li>
