@@ -259,7 +259,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **Code (C; each with tests and pnpm verify). Order (D136): C1, C5, then C2 onward.**
 - [x] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137). Done 2026-10-20: any APP_ENV other than local needs FIXTURE_MODE=off and both URLs set and not localhost (packages/core/src/env.ts).
-- [x] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only). Built 2026-10-20 (D148): engines bundled into the code (`pnpm engines:bundle`, drift test), admin release page /admin/engines. Q49 resolved by option (a): Manish reviewed every checklist item at /admin/engines/review (D149 to D154); PMM 0.5.2 has no DRAFT items, so the release button now works.
+- [x] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only). Built 2026-10-20 (D148): engines bundled into the code (`pnpm engines:bundle`, drift test), admin release page /admin/engines. Q49 resolved by option (a): Manish reviewed every checklist item at /admin/engines/review (D149 to D154); PMM 0.5.3 has no DRAFT items on the release checklist, so the release button now works.
 - [ ] C3 PMM function: migration for `pmm`, `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
 - [ ] C4 Landing page `/pmm` (level line, "Start for $99/month" to checkout), built as a template so a later function page reuses it; source page on the subscription (Razorpay notes plus `subscriptions.source_page`) and a first-party click counter, kept so a second page can be compared later (D131). No `/bd` page (D143).
 - [x] C5 Concierge hold: no user emails while drafts are held; "ready" email on release; hold status label; admin brief edit. Done 2026-10-20: gates.ready_at (null while held) gates the gate-ready email, reminders and digest; release starts the drafts-ready email; "With our team" status; admin edits a held brief as a new held version. Open: Q47 (7-day gate timeout during the hold).
@@ -271,7 +271,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **Validation (M decides)**
 - [ ] V8 First live PMM run on the fictional CV (about $6 to $8, cap $10; not verified). After C9 and Manish's yes on the cost.
-- [ ] V9 Manish reviews the run and says yes to release PMM (0.5.2 or later). After V8, C2.
+- [ ] V9 Manish reviews the run and says yes to release PMM (0.5.3 or later). After V8, C2.
 - [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9 (APP_ENV=staging needs all 17 keys, so after I5, I6, I8).
 - [ ] V11 First paying PMM user. After V10, I9.
 

@@ -110,9 +110,10 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
     // Only the parts on the founder's review checklist can leave draft, and only by his review (engine 0.5.0).
     const reviewable = new Set<object>([
       ...e.config.selection_rubric.criteria, ...e.config.signals, ...e.config.stakeholder_map, ...e.config.outreach_angles, ...e.config.critic_rules.rules,
+      ...e.config.core_competencies, ...e.config.assignment_critic_rules.filter((x) => x.source?.includes("Courageous Careers")),
     ]);
     expect(items.filter((x) => !x.draft && !reviewable.has(x))).toEqual([]);
-    expect(items.filter((x) => !x.draft).length).toBe(47);
+    expect(items.filter((x) => !x.draft).length).toBe(52);
     // A PLACEHOLDER weight is marked reviewed only when the founder accepted it as a starting value.
     expect(e.config.signals.filter((x) => !x.draft && x.source?.includes("PLACEHOLDER") && !x.source.includes("accepted by Manish"))).toEqual([]);
   });

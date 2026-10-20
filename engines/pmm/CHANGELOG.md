@@ -1,5 +1,10 @@
 # PMM engine changelog
 
+## 0.5.3 (2026-10-20)
+- Manish approved the customer's-own-words assignment check and the 4 core skills (including the inferred cv_terms) on the
+  checklist: draft: false. Open values still unreviewed: role score cut-offs, follow-up spacing and length, CV format,
+  sub-industries.
+
 ## 0.5.2 (2026-10-20)
 - No opt-out line (Manish, Q53, D154): the email check "Every email carries an opt-out line" and {{opt_out_line}} in the
   outreach templates are removed; code no longer appends the line. Recruiter and the first email check approved.
