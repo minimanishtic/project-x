@@ -209,7 +209,7 @@ const RESPONDERS: Record<string, Respond> = {
     const claims = fenced<{ id: string }[]>(req.user, "cited_claims") ?? [];
     return {
       subject: `Idea for ${company}`,
-      body: `Hi ${first}, [DEMO] I noticed something about ${company}'s onboarding and wrote one page on it, attached. Open to a short call?`,
+      body: `Hi ${first}, [DEMO] I noticed something about ${company}'s onboarding and wrote a brief on it, linked below. Is this the right problem to look at?`,
       follow_up_1: `Hi ${first}, [DEMO] one more idea on onboarding.`,
       follow_up_2: `Hi ${first}, [DEMO] I will leave it here.`,
       claim_ids_used: claims.slice(0, 1).map((c) => c.id),

@@ -60,6 +60,7 @@ function deps(tokens: MemoryTokens, over: Partial<WorkflowDeps> = {}): WorkflowD
     tracer: new MemoryTracer(),
     ops: { send: vi.fn(async () => ({ delivered: false })) },
     appEnv: "local",
+    appUrl: "http://localhost:3000",
     now: () => new Date("2026-10-04T00:00:00Z"),
     startCompanyPipeline: async (id) => void pipelines.push(runCompanyPipeline(d, id)),
     pipelines,
@@ -150,6 +151,11 @@ describe("campaign workflow (headless, demo model)", () => {
     expect(Object.keys(cvs.rows[0].fact_map_json).length).toBeGreaterThan(0);
     const mail = await pgc.query(`select kind, status, body from outreach_messages where user_company_id=$1 order by kind`, [a]);
     expect(mail.rows.some((m) => m.body.includes("I will not write again"))).toBe(false); // no opt-out line (D154)
+    // D158: the first email carries the brief link on its own line; follow-ups do not.
+    const tok = (await pgc.query(`select brief_token from user_companies where id=$1`, [a])).rows[0].brief_token as string;
+    expect(tok).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(mail.rows.find((m) => m.kind === "initial")!.body).toContain(`http://localhost:3000/b/${tok}`);
+    expect(mail.rows.filter((m) => m.kind !== "initial").every((m) => !m.body.includes("/b/"))).toBe(true);
     expect(mail.rows.map((m) => m.status)).toEqual(expect.arrayContaining(["approved", "skipped", "cancelled"]));
     const runs = await pgc.query(`select distinct agent from agent_runs where campaign_id=$1 order by agent`, [campaignId]);
     expect(runs.rows.map((r) => r.agent)).toEqual(expect.arrayContaining(["A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13"]));

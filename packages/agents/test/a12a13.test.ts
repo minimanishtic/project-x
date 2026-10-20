@@ -60,6 +60,12 @@ describe("A12 outreach checks", () => {
     expect(errs).toMatch(/numbers not in the win or the cited claims: 300%/);
   });
 
+  it("puts the brief link on its own line in the first email only (D158)", () => {
+    const f = finaliseEmails(good, "Asha Rao", "http://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
+    expect(f.initial.endsWith("\n\nhttp://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n\nAsha Rao")).toBe(true);
+    for (const b of [f.follow_up_1, f.follow_up_2]) expect(b).not.toContain("/b/");
+    expect(renderEmailForCritic(good, "Asha Rao", "http://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")).toContain("/b/AAAA");
+  });
   it("adds the signature in code to every email, and no opt-out line (D154)", () => {
     const f = finaliseEmails(good, "Asha Rao");
     for (const b of [f.initial, f.follow_up_1, f.follow_up_2]) {

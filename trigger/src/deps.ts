@@ -57,6 +57,7 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
     tracer: createTracer(env),
     ops: createOpsAlerter({ webhookUrl: env.N8N_ALERT_WEBHOOK_URL, appEnv: env.APP_ENV }),
     appEnv: env.APP_ENV,
+    appUrl: env.NEXT_PUBLIC_APP_URL,
     now: () => new Date(),
     startCompanyPipeline,
   };

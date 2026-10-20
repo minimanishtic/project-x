@@ -67,7 +67,7 @@ For each user, every billing cycle:
 | 4 | Roles | Match open roles at approved companies from public ATS feeds first, then careers page, then Apify fallback (D14) | none |
 | 5 | CV | Tailored CV per selected role | **Gate 4:** select roles, approve CV; user applies on the ATS manually |
 | 6 | Stakeholders | Up to 2 contacts per company at a time, never 3 or more (hard cap 30 per cycle; D119; PMM: the hiring manager plus the recruiter), verified emails only. If none is available after collision control, the company is marked `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20) | removable at Gate 5; accept or decline replacement |
-| 7 | Outreach | Email plus 2 follow-ups per contact, assignment attached | **Gate 5:** approve, edit or skip each email |
+| 7 | Outreach | Email plus 2 follow-ups per contact; the first email links to the assignment (D158) | **Gate 5:** approve, edit or skip each email |
 | 8 | Send and track | Spaced sends from the user's Gmail; reply capture; follow-ups only after "no reply yet" confirmation; application status per role (applied, interviewing, offer, not_pursuing, rejected) (D29) | preference updates anytime; update application status |
 
 Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_company` each (D16).
@@ -84,7 +84,7 @@ Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_compa
 ### 4.3 Concierge mode (opt-in per user; off by default since D144)
 
 - For a user set to concierge, the founder (admin) reviews and can edit every assignment, CV and email before the user sees it (admin override queue). New users are not set to concierge (D144): drafts go straight to them.
-- Before automated sending ships (BUILD_PLAN Phase 4), outreach is **copy-to-send**: the user copies the approved email and attachment and sends from their own mail client, then marks it sent.
+- Before automated sending ships (BUILD_PLAN Phase 4), outreach is **copy-to-send**: the user copies the approved email (which already carries the brief link, D158) and sends from their own mail client, then marks it sent.
 - Concierge is a feature flag per user (`profiles.concierge`, default false since D144; set by an admin).
 
 ---
@@ -455,7 +455,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Canonical CV | JSON; each bullet has stable id, original text, extracted facts (employer, title, dates, metrics) |
 | Tailoring | A10 reorders, emphasises, rephrases; fact_map links each output bullet to source ids; code rejects new facts |
 | Rendering | react-pdf and docx from one layout definition; single column, standard headings, no tables or images [unverified ATS guidance] |
-| Assignment | Layout per engine (D118). one_page (product, BD): the problem (cited), why it matters, 3 prioritised moves, how the user has done this before, an opening question. kb_brief (PMM): KB §Q8's 8 section types, each with a point-first heading written per company (D120), 800 to 1,000 words, plus a note of 100 words or less; template by level. PDF, attached to approved email |
+| Assignment | Layout per engine (D118). one_page (product, BD): the problem (cited), why it matters, 3 prioritised moves, how the user has done this before, an opening question. kb_brief (PMM): KB §Q8's 8 section types, each with a point-first heading written per company (D120), 800 to 1,000 words, plus a note of 100 words or less; template by level. Shared as a link in the first email to a public, unguessable, not-indexed page /b/<token> with a PDF download (D158); no views are logged |
 | Storage | Private bucket, 15-minute signed URLs, key `render:{doc_id}:{version}` |
 
 ---

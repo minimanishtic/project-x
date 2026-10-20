@@ -47,7 +47,7 @@ async function world(opts: { hq?: string | null } = {}) {
   files.push(path);
   await db.storage.from("generated").upload(path, new Blob([new Uint8Array([37, 80, 68, 70])], { type: "application/pdf" }), { upsert: true });
   await pgc.query(`insert into assignments (user_company_id, version, template_id, body_json, prompt_version, status, released_to_user, file_path) values ($1,1,'t','{}','v1','approved',true,$2)`, [uc, path]);
-  const initial = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Idea for Acme',$3,'approved',true) returning id`, [uc, contact, `Hi Pat\n\nAsha`])).rows[0].id as string;
+  const initial = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user) values ($1,$2,'initial','Idea for Acme',$3,'approved',true) returning id`, [uc, contact, `Hi Pat\n\nhttp://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n\nAsha`])).rows[0].id as string;
   const fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, subject, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','Idea for Acme','Following up','draft',true,'2026-10-08T00:00:00Z') returning id`, [uc, contact])).rows[0].id as string;
   return { user, mb, uc, contact, to, initial, fu1, mailEmail };
 }
@@ -64,16 +64,17 @@ const deps = (f: ReturnType<typeof fakes>, user: string, now: Date): SendDeps =>
 const status = async (id: string) => (await pgc.query(`select status, send_via, send_error, thread_ref, rfc_message_id, gmail_message_id from outreach_messages where id=$1`, [id])).rows[0];
 
 describe("Gmail dispatcher", () => {
-  it("sends the first email with the PDF, then the follow-up in the same thread after the user confirms", async () => {
+  it("sends the first email with the brief link and no attachment (D158), then the follow-up in the same thread after the user confirms", async () => {
     const w = await world();
     const f = fakes();
     expect((await dispatchSends(deps(f, w.user, MON))).sent).toBe(1);
     expect(f.calls).toHaveLength(1);
-    const m = f.calls[0]!.m as { to: string; from: string; attachment: { filename: string; data: Uint8Array }; messageId: string; threadId: string | null };
+    const m = f.calls[0]!.m as { to: string; from: string; text: string; attachment: unknown; messageId: string; threadId: string | null };
     expect(f.calls[0]!.token).toBe(`rt-${w.user.slice(0, 8)}`);
     expect(m.to).toBe(w.to);
     expect(m.from).toBe(`"Asha Rao" <${w.mailEmail}>`);
-    expect(m.attachment.filename).toBe("Acme - 30-day plan.pdf");
+    expect(m.attachment).toBeNull();
+    expect(m.text).toContain("/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
     expect(m.threadId).toBeNull();
     expect(await status(w.initial)).toMatchObject({ status: "sent", send_via: "gmail", gmail_message_id: "g1", thread_ref: "t1", rfc_message_id: m.messageId });
     expect((await pgc.query(`select 1 from contact_touches where contact_id=$1 and user_id=$2`, [w.contact, w.user])).rowCount).toBe(1);

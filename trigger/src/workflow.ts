@@ -23,7 +23,7 @@ import {
   type AgentResult,
   type LlmClient,
 } from "@app/agents";
-import { BudgetExceededError, CYCLE_CAPS, grantsAccess } from "@app/core";
+import { BudgetExceededError, CYCLE_CAPS, briefUrl, grantsAccess, newBriefToken } from "@app/core";
 import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/docs";
 import { loadBundledEngine, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
@@ -72,6 +72,8 @@ export interface WorkflowDeps {
   tracer: Tracer;
   ops: OpsAlerter;
   appEnv: string;
+  /** Base URL for links in emails (the brief link, D158). */
+  appUrl: string;
   now(): Date;
   startCompanyPipeline(userCompanyId: string, userId: string): Promise<void>;
   /** Live sources and Claude (not the offline demo model): discovery uses job-board leads and must web-search. */
@@ -446,6 +448,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     const assignment = ok(await deps.db.from("assignments").select("body_json").eq("user_company_id", userCompanyId).order("version", { ascending: false }).limit(1).single(), "load assignment");
     const body = AssignmentBody.parse(assignment.body_json);
     const keys = ASSIGNMENT_LAYOUTS[body.layout];
+    const link = briefUrl(deps.appUrl, await ensureBriefToken(deps.db, userCompanyId));
     const drafted = await guard(deps, ctx, async () => {
       for (const { id: contactId, contact } of contacts.saved) {
         const angle = engine.config.outreach_angles[0]!;
@@ -458,11 +461,12 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           assignment_title: body.slots[keys.titleKey] ?? "",
           claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
           matching_win: body.slots[keys.winKey] ?? "",
+          brief_url: link,
         };
         const critic = emailCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, runs);
         const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
         runs.push(r);
-        const mail = finaliseEmails(r.output, profile.cv.name);
+        const mail = finaliseEmails(r.output, profile.cv.name, link);
         const timing = engine.config.outreach_timing;
         const rows = [
           { kind: "initial" as const, body: mail.initial, eligible_at: null },
@@ -579,4 +583,12 @@ export async function recordRunFailure(db: Db, ops: OpsAlerter, a: { campaignId?
   }
   await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action: "stage.failed", entity: a.userCompanyId ? "user_companies" : "campaigns", entity_id: a.userCompanyId ?? campaignId, after_json: { error: message.slice(0, 500) } as never });
   await ops.send({ level: "warning", kind: "run_failed", title: `${a.userCompanyId ? "Company pipeline" : "Campaign"} failed after retries`, details: { campaignId, userCompanyId: a.userCompanyId ?? null, error: message.slice(0, 300) } });
+}
+
+/** D158: one unguessable brief token per company in the user's list, created once (safe to call again). */
+export async function ensureBriefToken(db: Db, userCompanyId: string): Promise<string> {
+  await db.from("user_companies").update({ brief_token: newBriefToken() }).eq("id", userCompanyId).is("brief_token", null);
+  const row = ok(await db.from("user_companies").select("brief_token").eq("id", userCompanyId).single(), "load brief token");
+  if (!row.brief_token) throw new Error("brief token not set");
+  return row.brief_token;
 }

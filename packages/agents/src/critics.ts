@@ -23,9 +23,9 @@ export function assignmentCritic(actx: AgentContext, input: A8Input, sink?: Agen
   );
 }
 
-/** The critic sees the email as it will be sent: signature included. */
-export function renderEmailForCritic(o: A12Output, senderName: string): string {
-  const m = finaliseEmails(o, senderName);
+/** The critic sees the email as it will be sent: brief link and signature included. */
+export function renderEmailForCritic(o: A12Output, senderName: string, briefUrl?: string | null): string {
+  const m = finaliseEmails(o, senderName, briefUrl);
   return `Subject: ${m.subject}\n\n${m.initial}\n\n--- follow-up 1 ---\n${m.follow_up_1}\n\n--- follow-up 2 ---\n${m.follow_up_2}`;
 }
 
@@ -34,7 +34,7 @@ export function emailCritic(actx: AgentContext, input: A12Input, sink?: AgentRes
     actx,
     "email",
     { company: input.company_name, problem: input.problem, claims: input.claims, matching_win: input.matching_win, assignment_title: input.assignment_title },
-    (d) => renderEmailForCritic(d as A12Output, input.sender_name),
+    (d) => renderEmailForCritic(d as A12Output, input.sender_name, input.brief_url),
     (d) => checkOutreach(input, d as A12Output, actx.engine),
     sink,
   );

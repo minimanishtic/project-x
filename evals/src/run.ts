@@ -56,6 +56,9 @@ export function loadProfiles(fn: EngineFunction): EvalProfile[] {
     });
 }
 
+/** A fixed example link: the eval writes no rows, so no real token exists (D158). */
+const EVAL_BRIEF_URL = "http://localhost:3000/b/EVALEVALEVALEVALEVALEVALEVALEVAL";
+
 function syntheticPostings(company: string) {
   return [
     { title: "Senior Product Manager", company, location: "Remote", remote: true, description: "Own onboarding and activation. 8+ years of experience." },
@@ -143,10 +146,12 @@ export async function runEval(opts: {
           sender_name: p.cv.name, company_name: pick.company.name, contact: { first_name: "Jordan", title: "VP Product" },
           angle: { id: engine.outreach_angles[0]!.id, description: engine.outreach_angles[0]!.description, template: loaded.templates[engine.outreach_angles[0]!.id]! },
           problem: prob.statement, assignment_title: body.slots[keys.titleKey] ?? "", claims: brief.claims.filter((c) => prob.evidence_claim_ids.includes(c.id)), matching_win: body.slots[keys.winKey] ?? "",
+          brief_url: EVAL_BRIEF_URL,
         };
         const a12 = await runWithCritic(A12OutreachWriter, a12in, actx, emailCritic(actx, a12in));
-        const mail = finaliseEmails(a12.output, p.cv.name);
+        const mail = finaliseEmails(a12.output, p.cv.name, EVAL_BRIEF_URL);
         check(p.id, "email within word limits", checkOutreach(a12in, a12.output, engine).length === 0);
+        check(p.id, "brief link in the first email only (D158)", mail.initial.includes(EVAL_BRIEF_URL) && ![mail.follow_up_1, mail.follow_up_2].some((m) => m.includes(EVAL_BRIEF_URL)));
         check(p.id, "signature on every email", [mail.initial, mail.follow_up_1, mail.follow_up_2].every((m) => m.endsWith(p.cv.name)));
         item(p.id, "email", `Subject: ${mail.subject}\n\n${mail.initial}\n\n--- follow-up 1 ---\n${mail.follow_up_1}\n\n--- follow-up 2 ---\n${mail.follow_up_2}`);
         res.costUsd += [a6, a7, a8, a9, a10, a11, a12].reduce((s, r) => s + r.costUsd, 0);

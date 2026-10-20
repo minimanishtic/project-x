@@ -15,3 +15,4 @@ export * from "./collision";
 export * from "./diff";
 export * from "./cvfacts";
 export * from "./send-schedule";
+export * from "./brief-link";

@@ -14,6 +14,8 @@ export const A12Input = z.object({
   assignment_title: z.string(),
   claims: z.array(Claim),
   matching_win: z.string(),
+  /** D158: link to the brief, added by code on its own line after the first email. */
+  brief_url: z.string().url().nullable().optional(),
 });
 export type A12Input = z.infer<typeof A12Input>;
 
@@ -29,7 +31,7 @@ export type A12Output = z.infer<typeof A12Output>;
 export const A12OutreachWriter: AgentDef<A12Input, A12Output> = {
   id: "A12",
   name: "Outreach Writer",
-  promptVersion: "a12-v2",
+  promptVersion: "a12-v3",
   tier: "mid",
   input: A12Input,
   output: A12Output,
@@ -39,7 +41,7 @@ export const A12OutreachWriter: AgentDef<A12Input, A12Output> = {
 Follow the angle and template you are given. Rules:
 - ${engine.critic_rules.rules.map((r) => r.text).join("\n- ")}
 - First email at most ${engine.critic_rules.max_words_email} words; each follow-up at most ${engine.critic_rules.max_words_follow_up} words.
-- Mention the one-page assignment, which is attached. Ask for one small thing (a short call or a reply).
+- Mention the assignment. A link to it is added by code on its own line after your first email: refer to it (for example "the brief below") and never write a URL yourself. Ask for one small thing, as the rules above say.
 - Plain, direct sentences. No flattery, no hype words, no em dashes. Never claim a result the candidate did not state.
 - Do not add a signature; it is added for you.
 - Follow-up 1 adds one new useful point. Follow-up 2 is a brief, polite close.
@@ -48,7 +50,7 @@ Follow the angle and template you are given. Rules:
     [
       `From: ${i.sender_name}. To: ${i.contact.first_name}, ${i.contact.title} at ${i.company_name}.`,
       `Angle ${i.angle.id}: ${i.angle.description}\nTemplate:\n${i.angle.template}`,
-      `Problem: ${i.problem}\nAssignment attached: "${i.assignment_title}"\nCandidate's matching win: ${i.matching_win}`,
+      `Problem: ${i.problem}\nAssignment (linked below the first email): "${i.assignment_title}"\nCandidate's matching win: ${i.matching_win}`,
       quoted("cited_claims", JSON.stringify(i.claims)),
     ].join("\n\n"),
   check: (i, o, engine) => checkOutreach(i, o, engine),
@@ -101,10 +103,11 @@ export interface FinalEmails {
   follow_up_2: string;
 }
 
-/** Adds the signature in code so it can never be dropped. */
-export function finaliseEmails(o: A12Output, senderName: string): FinalEmails {
+/** Adds the brief link (first email only, D158) and the signature in code so neither can be dropped. */
+export function finaliseEmails(o: A12Output, senderName: string, briefUrl?: string | null): FinalEmails {
   const sign = (body: string) => `${body.trim()}\n\n${senderName}`;
-  return { subject: o.subject, initial: sign(o.body), follow_up_1: sign(o.follow_up_1), follow_up_2: sign(o.follow_up_2) };
+  const initial = briefUrl ? `${o.body.trim()}\n\n${briefUrl}` : o.body;
+  return { subject: o.subject, initial: sign(initial), follow_up_1: sign(o.follow_up_1), follow_up_2: sign(o.follow_up_2) };
 }
 
 /** SPEC 4.2: a draft whose cited signal is older than 30 days at send time is flagged for refresh. */

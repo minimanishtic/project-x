@@ -244,7 +244,7 @@ stakeholder_map:
 
 outreach_angles:
   - id: lead_with_problem
-    description: "Open with the specific problem and the attached assignment."
+    description: "Open with the specific problem and the linked assignment."
     file: templates/outreach_lead_with_problem.md
     source: "SPEC 10.2"
   - id: lead_with_shared_context

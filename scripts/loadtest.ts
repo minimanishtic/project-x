@@ -105,6 +105,7 @@ async function main() {
     tracer: new MemoryTracer(),
     ops: { send: async () => ({ delivered: false }) },
     appEnv: "local",
+    appUrl: "http://localhost:3000",
     now: () => new Date(),
     startCompanyPipeline: async (id, userId) => {
       const p = poolFor(userId).run(() => runCompanyPipeline(deps, id));

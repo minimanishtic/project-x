@@ -106,7 +106,6 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
 
   const { data: token } = await deps.db.rpc("mailbox_token_get", { p_mailbox_id: mb.id });
   const thread = pick.kind === "initial" ? null : await previousInThread(deps.db, pick);
-  const attachment = pick.kind === "initial" ? await assignmentPdf(deps.db, pick.user_company_id) : null;
   const name = (profile?.cv_json as { name?: string } | null)?.name?.replace(/[<>"]/g, "") ?? "";
   const rfcId = messageIdFor(pick.id, mb.email);
   const body = pick.body;
@@ -124,7 +123,8 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
         inReplyTo: thread?.rfc_message_id ?? null,
         references: thread?.references ?? [],
         threadId: thread?.thread_ref ?? null,
-        attachment,
+        // D158: the brief is a link inside the first email's body, never an attachment.
+        attachment: null,
         idempotencyKey: `send:${pick.id}`,
       },
       { userId: mb.user_id, campaignId: null, step: "send" },
@@ -192,15 +192,6 @@ async function previousInThread(db: Db, c: Candidate): Promise<{ thread_ref: str
   const last = sent.at(-1);
   if (!last) return null;
   return { thread_ref: last.thread_ref, rfc_message_id: last.rfc_message_id, references: sent.slice(0, -1).map((m) => m.rfc_message_id!) };
-}
-
-async function assignmentPdf(db: Db, userCompanyId: string): Promise<{ filename: string; contentType: string; data: Uint8Array } | null> {
-  const { data: a } = await db.from("assignments").select("file_path, user_companies!inner(companies!inner(name))").eq("user_company_id", userCompanyId).eq("status", "approved").order("version", { ascending: false }).limit(1).maybeSingle();
-  if (!a?.file_path) return null;
-  const { data: blob, error } = await db.storage.from("generated").download(a.file_path);
-  if (error || !blob) throw new Error(`assignment PDF missing: ${error?.message ?? a.file_path}`);
-  const company = (a.user_companies as unknown as { companies: { name: string } }).companies.name.replace(/[^\w .-]/g, "").trim();
-  return { filename: `${company || "Assignment"} - 30-day plan.pdf`, contentType: "application/pdf", data: new Uint8Array(await blob.arrayBuffer()) };
 }
 
 async function revokeMailbox(deps: SendDeps, mb: { id: string; user_id: string }, reason: string) {
