@@ -247,8 +247,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **Infra (M, runs in parallel with the code)**
 - [x] I1 M: APP_ENV decided (D137): preview for the test-key deploy, staging before the first deployed PMM run.
-- [ ] I2 M: hosted Supabase staging project (new, never Gods-i): migrations, buckets, auth URLs. After C1.
-- [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2.
+- [ ] I2 M: hosted Supabase staging project (new, never Gods-i): migrations, buckets, auth URLs. After C1. 2026-10-20 (D159, D160): Claude Code creates project-x-staging (Free plan, us-east-1) once the overdue invoices on the minimanishtic organization are settled; creation was refused until then.
+- [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2. 2026-10-20 (D159): Claude Code creates the Vercel project and copies the keys from .env.local; Manish logs in to the Trigger.dev CLI (`npx trigger.dev@latest login`) and creates the project, Claude Code deploys. build/v1 is on GitHub.
 - [ ] I4 M+C: D130 steps 2 to 4 (test-key deploy, checks, test-mode webhook). After I3. Cancel `sub_TnMqF1Gs3HK6Q7` by 16 Oct.
 - [ ] I5 M: brand and domain (D7, Q41). Gates I6, I7, I9.
 - [ ] I6 M: Resend domain and Supabase Auth SMTP. After I5.

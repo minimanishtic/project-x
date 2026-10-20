@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-10-20T14:30:00Z",
+  "updated_at": "2026-10-20T15:00:00Z",
   "updated_by_session": "2026-10-19 to 2026-10-20: PMM only; C1, C5, C2; PMM engine founder review (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "f153d25 (this session adds the journal commit on top)",
-  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.5: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42). Emails: code checks for subject and plain text (D157); the brief goes as a link /b/<token> in the first email, not an attachment (D158).",
+  "last_commit": "see git log (journal commit on top of fc06ff4); build/v1 pushed to GitHub at fc06ff4",
+  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.5: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42). Emails: code checks for subject and plain text (D157); the brief goes as a link /b/<token> in the first email, not an attachment (D158). First live run path agreed (D159): C3, fictional CV, free local demo run, then the paid live run on the Vercel domain.",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.5: engines/pmm; every checklist item and open value reviewed by Manish (D149 to D156); placeholder values accepted as uncalibrated starting points; demo evals 290/290; not selectable in the app yet (C3); not released (V8, V9)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; opt-out rule removed (D154); deferred with BD (D143)",
@@ -11,21 +11,24 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "C9 then V8: live-run --engine pmm and a fictional senior PMM CV and preferences for Manish to review; then his yes on about $6 to $8 (cap $10). Manish asked for the live run next (2026-10-20). C3 after or alongside.",
-    "Then C4 (landing page /pmm), C6 to C10 in BUILD_PLAN order",
-    "Manish in parallel: I2 hosted Supabase staging; I5 brand and domain; I8 accounts and Apollo plan check",
-    "First live PMM run (V8): needs C9 and Manish's yes on about $6 to $8 (cap $10); then V9 release of 0.5.4 or later on /admin/engines"
+    "C3: PMM selectable (DB function constraint, /api/profile, onboarding from the source page, PMM lanes; order sign in, pay, CV, D139; hide product, B2C BD and India). Not started.",
+    "C9: fictional senior PMM CV and preferences in fixtures/cv/ for Manish's review; live-run --engine pmm",
+    "Free local demo run of the whole app with the PMM CV (offline demo model), then fix what it shows",
+    "Infra (D159): create Supabase project-x-staging (Free, us-east-1) and apply migrations once invoices are settled; create the Vercel project (root apps/web, APP_ENV=staging for the live run, FIXTURE_MODE=off, NEXT_PUBLIC_APP_URL=https://<project>.vercel.app), copy keys from .env.local into Vercel and Trigger.dev; deploy Trigger.dev tasks after Manish logs in",
+    "V8: the paid live run on the deployed app, on Manish's yes (about $6 to $8, cap $10)"
   ],
   "blockers": [
+    "Supabase: overdue invoices on the minimanishtic organization block creating project-x-staging (Manish)",
+    "Trigger.dev CLI not logged in; no Trigger.dev project (Manish)",
     "PMM not selectable in onboarding, API or DB constraint (C3)",
-    "No hosted Supabase, Vercel or Trigger.dev deploy yet (I2, I3); Trigger.dev CLI not logged in",
     "Brand and domain (D7, Q41) gate live payments, Resend domain and the live webhook",
     "Razorpay ticket 21372582 (Q42)"
   ],
   "waiting_on_manish": [
+    "Settle the overdue Supabase invoices (or name another organization) so the staging project can be created (D159)",
+    "Run `npx trigger.dev@latest login` in the Claude Code prompt (with !) and create a Trigger.dev project; share the project ref (proj_...)",
+    "Review the fictional PMM CV once drafted (C9), then yes on the live run cost (V8), then yes to release PMM (V9)",
     "Brand and domain decision (D7, Q41)",
-    "Yes on the first live PMM run cost (V8), then yes to release PMM (V9)",
-    "Hosted Supabase staging project, Vercel and Trigger.dev projects, test-key deploy (I2 to I4)",
     "Legal copy; Resend domain; Sentry and Langfuse accounts; Apollo plan check",
     "Q48 later features from the Courageous Careers guide",
     "Q21 consented test CV (not a v1 gate)",
@@ -57,7 +60,8 @@
     "Bundled engines in a deployed Trigger.dev worker: built and unit-tested, not run on a real deploy",
     "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured; signal search was 75% of Test 1 cost ($3.91 of $5.19)",
     "Whether a profile row is created on signup by a database trigger was not checked",
-    "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested"
+    "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested",
+    "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
     "Brand and domain decision (D7, Q41)",
@@ -66,6 +70,7 @@
     "Test-mode webhook: off or failing until the deploy (D130 step 4)",
     "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update local .env",
     "Local only: test admin founder-admin@project-x.test (sign in via http://127.0.0.1:54324); migrations 20261020000000 to 20261020000300 not applied anywhere but local",
-    "Untracked 'Project X.code-workspace': left alone"
+    "Untracked 'Project X.code-workspace': left alone",
+    "Pro plan for the production Supabase project before the first paying user (D160)"
   ]
 }

@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-20 (late) · Live-run path and hosting setup started (D159, D160)
+- Did: agreed the path to the first live PMM run (D159): C3, fictional PMM CV, a free local demo run, then the paid live run on the Vercel domain. Pushed build/v1 to the private GitHub repo (fc06ff4) after a secret scan. Tried to create the Supabase staging project: refused because of overdue invoices on the minimanishtic organization; nothing created. Checked Vercel: no project yet. Answered the Supabase plan question: Free for staging and tests, Pro before paying users (D160).
+- Changed: docs only: DECISIONS D159, D160; BUILD_PLAN I2, I3 notes; STATE.
+- Learned: Supabase Free pauses after 1 week of inactivity and has no daily backups; C3 is a prerequisite for any PMM run through the app.
+- Next: C3, then C9 (fictional CV for review), then the local demo run; infra once Manish settles the invoices and logs in to Trigger.dev.
+- Spend: none
+
 ## 2026-10-19 to 2026-10-20 · PMM only; C1, C5, C2 built; PMM engine fully founder-reviewed (D143 to D154)
 - Did: PMM only, BD deferred (D143). C1 deployed env check (D137). C5 concierge hold, then no concierge review by default (D144), gates never time out (D145), approvals need an active subscription, manual 30-day activation for any user (D146). Courageous Careers guide items added, engine 0.4.0 (D147). C2: engines bundled into the code, admin release page (D148). Review checklist /admin/engines/review (D149); Manish reviewed every release-checklist item and all 12 open values; his notes went into the playbook as Part 3 with subagent research on layoffs and cold-email hooks (D150); Q50 to Q53 decided (D151, D154); engine 0.5.4: every checklist item and all 12 open values reviewed (D152, D153, D155, D156). Opt-out line removed everywhere (D154). After an offline round: code checks on email subject and plain text (D157); brief shared as a link /b/<token> instead of an attachment, which had never worked (D158). pnpm verify: 262 unit, 181 integration; PMM evals 290/290, product 250/250 (demo model); final verify 266 unit, 184 integration.
 - Changed: core env, notify, gates, billing, admin, edits, engines package and bundle script, engine_reviews table, PMM engine and templates, outreach writer and critic, send, SPEC 15, playbook Part 3, DECISIONS D143 to D154, QUESTIONS Q46 to Q53. Migrations 20261020000000, ...0100, ...0200 applied locally only.
