@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EnvError, parseServerEnv } from "../src/env";
+import { DEPLOYED_REQUIRED, EnvError, parseServerEnv } from "../src/env";
 
 describe("parseServerEnv", () => {
   it("accepts an empty local env with defaults", () => {
@@ -34,8 +34,51 @@ describe("parseServerEnv", () => {
       "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "SENTRY_DSN", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "TRIGGER_PROJECT_REF", "NOTIFY_FROM_EMAIL", "LANGFUSE_BASE_URL",
     ]) full[k] = "x";
+    full.NEXT_PUBLIC_SUPABASE_URL = "https://abc.supabase.co";
+    full.NEXT_PUBLIC_APP_URL = "https://app.example.com";
     expect(() => parseServerEnv(full)).toThrow(/FIXTURE_MODE/);
     expect(() => parseServerEnv({ ...full, FIXTURE_MODE: "off" })).not.toThrow();
+  });
+
+  // C1 (D137): every deployed env (preview, staging, production) needs real URLs and FIXTURE_MODE=off.
+  const urls = { NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co", NEXT_PUBLIC_APP_URL: "https://app.example.com" };
+
+  it("refuses a deployed preview unless FIXTURE_MODE is off", () => {
+    expect(() => parseServerEnv({ APP_ENV: "preview", ...urls })).toThrow(/FIXTURE_MODE must be "off" in preview/);
+    expect(() => parseServerEnv({ APP_ENV: "preview", ...urls, FIXTURE_MODE: "replay" })).toThrow(/FIXTURE_MODE/);
+    expect(() => parseServerEnv({ APP_ENV: "preview", ...urls, FIXTURE_MODE: "record" })).toThrow(/FIXTURE_MODE/);
+    expect(parseServerEnv({ APP_ENV: "preview", ...urls, FIXTURE_MODE: "off" }).APP_ENV).toBe("preview");
+  });
+
+  it("refuses a deployed env whose app or Supabase URL is unset, so it never falls back to localhost", () => {
+    expect(() => parseServerEnv({ APP_ENV: "preview", FIXTURE_MODE: "off" })).toThrow(
+      /NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SUPABASE_URL/,
+    );
+    expect(() =>
+      parseServerEnv({ APP_ENV: "preview", FIXTURE_MODE: "off", NEXT_PUBLIC_APP_URL: urls.NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SUPABASE_URL: " " }),
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL/);
+  });
+
+  it("refuses a deployed env whose URL points at localhost", () => {
+    expect(() =>
+      parseServerEnv({ APP_ENV: "preview", FIXTURE_MODE: "off", ...urls, NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }),
+    ).toThrow(/NEXT_PUBLIC_SUPABASE_URL points at localhost/);
+    expect(() =>
+      parseServerEnv({ APP_ENV: "preview", FIXTURE_MODE: "off", ...urls, NEXT_PUBLIC_APP_URL: "http://localhost:3000" }),
+    ).toThrow(/NEXT_PUBLIC_APP_URL points at localhost/);
+  });
+
+  it("requires the URLs in staging and production too", () => {
+    const full: Record<string, string> = { APP_ENV: "staging", FIXTURE_MODE: "off" };
+    for (const k of DEPLOYED_REQUIRED) full[k] = "x";
+    expect(() => parseServerEnv(full)).toThrow(/NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_SUPABASE_URL/);
+    expect(() => parseServerEnv({ ...full, ...urls })).not.toThrow();
+  });
+
+  it("keeps local defaults for the URLs", () => {
+    const env = parseServerEnv({});
+    expect(env.NEXT_PUBLIC_APP_URL).toBe("http://localhost:3000");
+    expect(env.NEXT_PUBLIC_SUPABASE_URL).toBe("http://127.0.0.1:54321");
   });
 
   it("rejects a non-numeric budget", () => {
@@ -54,6 +97,9 @@ describe("envStatus (pnpm env:check)", () => {
     expect(by.RESEND_API_KEY).toMatchObject({ set: false });
     // D122: Razorpay replaces Stripe; Stripe stays in the schema, unused and not required.
     expect(by.STRIPE_SECRET_KEY).toMatchObject({ set: false, requiredDeployed: false });
+    // C1: the two URLs have local defaults but are required when deployed.
+    expect(by.NEXT_PUBLIC_SUPABASE_URL).toMatchObject({ requiredDeployed: true, hasDefault: true });
+    expect(by.NEXT_PUBLIC_APP_URL).toMatchObject({ requiredDeployed: true });
     expect(JSON.stringify(rows)).not.toContain(secret);
   });
 

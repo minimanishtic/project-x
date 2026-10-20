@@ -3,6 +3,7 @@ import { z } from "zod";
 // Validated environment for web and workers (BUILD_PLAN 0.3).
 // Local and preview: vendor keys are optional; adapters fall back to fixtures and report NEEDS-KEY.
 // Staging and production: every key is required, so a misconfigured deploy fails at boot, not mid-campaign.
+// Every deployed env (preview, staging, production) needs FIXTURE_MODE=off and real app and Supabase URLs (D137).
 
 const appEnv = z.enum(["local", "preview", "staging", "production"]);
 const optional = z
@@ -113,6 +114,11 @@ export const DEPLOYED_REQUIRED = [
   "LANGFUSE_BASE_URL",
 ] as const;
 
+/** Have localhost defaults for local dev, so they must be set explicitly on any deploy. */
+export const DEPLOYED_URLS = ["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_SUPABASE_URL"] as const;
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
+
 export class EnvError extends Error {}
 
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
@@ -122,14 +128,20 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
     throw new EnvError(`Invalid environment: ${issues}`);
   }
   const env = result.data;
+  if (env.APP_ENV === "local") return env;
+  // Checked against the raw source: the schema default would hide an unset URL.
+  const missing: string[] = DEPLOYED_URLS.filter((k) => (source[k] ?? "").trim() === "");
   if (env.APP_ENV === "staging" || env.APP_ENV === "production") {
-    const missing = DEPLOYED_REQUIRED.filter((k) => !env[k]);
-    if (missing.length > 0) {
-      throw new EnvError(`Missing required variables for ${env.APP_ENV}: ${missing.join(", ")}`);
-    }
-    if (env.FIXTURE_MODE !== "off") {
-      throw new EnvError(`FIXTURE_MODE must be "off" in ${env.APP_ENV}`);
-    }
+    missing.push(...DEPLOYED_REQUIRED.filter((k) => !env[k]));
+  }
+  if (missing.length > 0) {
+    throw new EnvError(`Missing required variables for ${env.APP_ENV}: ${missing.join(", ")}`);
+  }
+  for (const k of DEPLOYED_URLS) {
+    if (LOCAL_HOSTS.has(new URL(env[k]).hostname)) throw new EnvError(`${k} points at localhost in ${env.APP_ENV}`);
+  }
+  if (env.FIXTURE_MODE !== "off") {
+    throw new EnvError(`FIXTURE_MODE must be "off" in ${env.APP_ENV}`);
   }
   return env;
 }
@@ -156,7 +168,7 @@ export class NeedsKeyError extends Error {
 export interface EnvVarStatus {
   name: string;
   set: boolean;
-  /** Required when APP_ENV is staging or production. */
+  /** Required when APP_ENV is staging or production (the URLs also in preview). */
   requiredDeployed: boolean;
   /** Present but rejected by the schema (wrong format). */
   invalid: boolean;
@@ -171,7 +183,7 @@ export interface EnvVarStatus {
 export function envStatus(source: Record<string, string | undefined>): EnvVarStatus[] {
   const parsed = serverEnvSchema.safeParse(source);
   const invalid = new Set(parsed.success ? [] : parsed.error.issues.map((i) => String(i.path[0])));
-  const required = new Set<string>(DEPLOYED_REQUIRED);
+  const required = new Set<string>([...DEPLOYED_REQUIRED, ...DEPLOYED_URLS]);
   return Object.keys(serverEnvSchema.shape).map((name) => ({
     name,
     set: (source[name] ?? "").trim() !== "",

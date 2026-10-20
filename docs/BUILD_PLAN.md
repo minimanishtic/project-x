@@ -258,7 +258,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] I10 M: successful renewal verified (Q42, D130 step 5) before the first customer's first renewal date.
 
 **Code (C; each with tests and pnpm verify). Order (D136): C1, C5, then C2 onward.**
-- [ ] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137).
+- [x] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137). Done 2026-10-20: any APP_ENV other than local needs FIXTURE_MODE=off and both URLs set and not localhost (packages/core/src/env.ts).
 - [ ] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only).
 - [ ] C3 PMM function: migration for `pmm`, `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
 - [ ] C4 Landing page `/pmm` (level line, "Start for $99/month" to checkout), built as a template so a later function page reuses it; source page on the subscription (Razorpay notes plus `subscriptions.source_page`) and a first-party click counter, kept so a second page can be compared later (D131). No `/bd` page (D143).
