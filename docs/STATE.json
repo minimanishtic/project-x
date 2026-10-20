@@ -1,17 +1,17 @@
 {
-  "updated_at": "2026-10-20T13:40:00Z",
+  "updated_at": "2026-10-20T14:30:00Z",
   "updated_by_session": "2026-10-19 to 2026-10-20: PMM only; C1, C5, C2; PMM engine founder review (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "f14fa95 (this session adds the journal commit on top)",
-  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.4: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42).",
+  "last_commit": "f153d25 (this session adds the journal commit on top)",
+  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C1, C5 and C2 done. PMM engine 0.5.5: every item on the release checklist reviewed by Manish (D149 to D154), so it can be released; release waits for V8 then V9. No concierge review by default (D144); gates never time out (D145). Opt-out line removed from outreach (D154). S.3 Razorpay billing verified in test mode except a successful renewal (Q42). Emails: code checks for subject and plain text (D157); the brief goes as a link /b/<token> in the first email, not an attachment (D158).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.4: engines/pmm; every checklist item and open value reviewed by Manish (D149 to D156); placeholder values accepted as uncalibrated starting points; demo evals 270/270; not selectable in the app yet (C3); not released (V8, V9)",
+    "pmm_b2b_saas": "draft 0.5.5: engines/pmm; every checklist item and open value reviewed by Manish (D149 to D156); placeholder values accepted as uncalibrated starting points; demo evals 290/290; not selectable in the app yet (C3); not released (V8, V9)",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; opt-out rule removed (D154); deferred with BD (D143)",
     "product_pm": "draft: engines/product v0.1.0; opt-out rule removed (D154); still in the onboarding picker until C3 hides it",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "C3: PMM selectable (migration for pmm, /api/profile, onboarding from the source page, PMM lanes); onboarding order sign in, pay, CV (D139); hide product, B2C BD and India",
+    "C9 then V8: live-run --engine pmm and a fictional senior PMM CV and preferences for Manish to review; then his yes on about $6 to $8 (cap $10). Manish asked for the live run next (2026-10-20). C3 after or alongside.",
     "Then C4 (landing page /pmm), C6 to C10 in BUILD_PLAN order",
     "Manish in parallel: I2 hosted Supabase staging; I5 brand and domain; I8 accounts and Apollo plan check",
     "First live PMM run (V8): needs C9 and Manish's yes on about $6 to $8 (cap $10); then V9 release of 0.5.4 or later on /admin/engines"
@@ -56,7 +56,8 @@
     "Webhook reply time on Vercel is unmeasured (no deploy yet)",
     "Bundled engines in a deployed Trigger.dev worker: built and unit-tested, not run on a real deploy",
     "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured; signal search was 75% of Test 1 cost ($3.91 of $5.19)",
-    "Whether a profile row is created on signup by a database trigger was not checked"
+    "Whether a profile row is created on signup by a database trigger was not checked",
+    "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested"
   ],
   "open_items": [
     "Brand and domain decision (D7, Q41)",
@@ -64,7 +65,7 @@
     "sub_TnMqF1Gs3HK6Q7: kept open while Razorpay replicates the renewal issue; cancel after they reply",
     "Test-mode webhook: off or failing until the deploy (D130 step 4)",
     "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update local .env",
-    "Local only: test admin founder-admin@project-x.test (sign in via http://127.0.0.1:54324); migrations 20261020000000 to 20261020000200 not applied anywhere but local",
+    "Local only: test admin founder-admin@project-x.test (sign in via http://127.0.0.1:54324); migrations 20261020000000 to 20261020000300 not applied anywhere but local",
     "Untracked 'Project X.code-workspace': left alone"
   ]
 }
