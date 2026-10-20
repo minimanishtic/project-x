@@ -9,10 +9,10 @@ Evidence tags used below: `[R#]` primary source, `[3P-#]` third-party source, `[
 
 ## 1. Product summary
 
-A human-in-the-loop job search agent for mid-senior professionals. Low volume, high intent. Launch segments (D93): product marketing / demand gen and partnerships / BD, both in US B2B SaaS, tested side by side; direction lives in docs/BRIEF.md.
+A human-in-the-loop job search agent for mid-senior professionals. Low volume, high intent. Launch segment (D93, narrowed by D143): product marketing / demand gen in US B2B SaaS; business development / partnerships follows after early product-market fit. Direction lives in docs/BRIEF.md.
 
 For each user, every billing cycle:
-1. A **function engine** (launch: product marketing / demand gen and partnerships / BD in US B2B SaaS, built from expert answers and cited research (D93, D96); product management and B2C BD/category engines stay draft and hidden; Sales, Project Management, HR later) shortlists 15 best-fit companies using hiring signals and practitioner-defined fit rules.
+1. A **function engine** (launch: product marketing / demand gen in US B2B SaaS (D143; business development / partnerships later), built from expert answers and cited research (D93, D96); product management and B2C BD/category engines stay draft and hidden; Sales, Project Management, HR later) shortlists 15 best-fit companies using hiring signals and practitioner-defined fit rules.
 2. The system researches each approved company, finds 3 problem statements where the user's experience fits, and writes an **assignment** (proof of work) whose length is set per engine: PMM, an 800 to 1,000 word brief plus a note of 100 words or less; product and BD, one page (D113, D118).
 3. It matches open roles, tailors the CV per selected role (fact-locked), finds up to 2 stakeholders per company (D119), and drafts personalised outreach plus 2 follow-ups.
 4. The user approves at 5 gates. Nothing is sent without approval. 80 to 85% of the work is automated; approvals and preferences stay manual [founder input].
@@ -121,7 +121,7 @@ repo/
   packages/docs/             CV parse, CV render (PDF/DOCX), assignment render
   packages/core/             scoring math, caps, fact-lock, idempotency keys, cost ledger
   engines/pmm/               launch engine: research-only draft 0.1.0 (D93, D96, D103); expert answers pending
-  engines/partnerships_b2b_saas/  launch engine, not started: after PMM, same method (D93, D96)
+  engines/partnerships_b2b_saas/  not started: deferred until PMM shows early product-market fit (D143)
   engines/product/           product management engine package (rubric, signals, playbook, templates, evals); draft, hidden (D93)
   engines/bd/                B2C BD/category engine; draft, hidden (D93)
   supabase/migrations/       SQL migrations, RLS policies, seed

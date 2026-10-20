@@ -231,7 +231,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] 5.5 Reconcile usage_ledger against vendor dashboards for the load test window.
 - [ ] 5.6 Security pass: RLS review, secret scan of repo history, dependency audit, admin route checks.
 - [ ] 5.7 Backup and restore drill on staging.
-- [ ] 5.8 BD engine release: superseded. The B2C BD/category engine stays draft and hidden (D93); launch engines are PMM and partnerships in US B2B SaaS (see Segment test).
+- [ ] 5.8 BD engine release: superseded. The B2C BD/category engine stays draft and hidden (D93); launch engine is PMM in US B2B SaaS, BD later (D143) (see Launch segment).
 
 **Exit checks**
 - Load test meets every SLO in SPEC 2: zero lost runs, zero duplicate sends, no cross-user access, cost per live user within budget.
@@ -241,7 +241,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 ---
 
-## v1 critical path (2026-10-14 audit; D131 to D134)
+## v1 critical path (2026-10-14 audit; D131 to D134; PMM only per D143)
 
 **Goal:** one paying PMM user from landing page to delivered briefs in production. Evidence and effort per item: `docs/audits/2026-10-14-v1-audit.md`. **M** = only Manish can do it (production deploys, migrations, keys, brand, content, paid runs). **C** = Claude Code. "after X" means blocked by X. Gmail send is post-v1 (D133).
 
@@ -260,8 +260,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Code (C; each with tests and pnpm verify). Order (D136): C1, C5, then C2 onward.**
 - [ ] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137).
 - [ ] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only).
-- [ ] C3 PMM function: migration for `pmm` (and the BD id after Q43), `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
-- [ ] C4 Landing pages `/pmm` and `/bd` (one template, level line, "Start for $99/month" to checkout), source page on the subscription (Razorpay notes plus `subscriptions.source_page`), first-party click counter per page (D131). BD page wording per D142. The BD page stays unpublished until B4.
+- [ ] C3 PMM function: migration for `pmm`, `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
+- [ ] C4 Landing page `/pmm` (level line, "Start for $99/month" to checkout), built as a template so a later function page reuses it; source page on the subscription (Razorpay notes plus `subscriptions.source_page`) and a first-party click counter, kept so a second page can be compared later (D131). No `/bd` page (D143).
 - [ ] C5 Concierge hold: no user emails while drafts are held; "ready" email on release; hold status label; admin brief edit.
 - [ ] C6 Copy-and-send: follow-up copy buttons and "I sent it"; follow-up due dates from the sent date; "tracking" only after sending; hide Gmail statuses and the send cron (D133).
 - [ ] C7 Status visibility: retrying and queued states; auto-refresh while any run is active.
@@ -277,19 +277,19 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 
-**BD track (gates the BD page only)**
-- [ ] B1 M: BD playbook research saved in `docs/research/bd-playbook-research.md` (2026-10-14); Manish adds his review notes in its last section.
-- [ ] B2 C: `git mv engines/bd engines/bd_b2c`, archived and never selectable in production (D138).
-- [ ] B3 C: build `engines/bd/` with the PMM engine's structure; proof of work one page of about 450 words, longer brief only after a reply (D141). After B1 (review notes in), B2.
-- [ ] B4 C: BD fixture run (evals plus a workflow fixture run). After B3. Then the BD page goes live (C4).
+**BD track: deferred until PMM shows early product-market fit (D143). Not on the v1 critical path.**
+- [ ] B1 (deferred, D143) M: BD playbook research saved in `docs/research/bd-playbook-research.md` (2026-10-14); Manish adds his review notes in its last section.
+- [ ] B2 (deferred, D143) C: `git mv engines/bd engines/bd_b2c`, archived and never selectable in production (D138).
+- [ ] B3 (deferred, D143) C: build `engines/bd/` with the PMM engine's structure; proof of work one page of about 450 words, longer brief only after a reply (D141). After B1 (review notes in), B2.
+- [ ] B4 (deferred, D143) C: BD fixture run (evals plus a workflow fixture run). After B3. Then the BD page goes live (C4).
 
-## Segment test: PMM vs business development, US B2B SaaS (D93, D99, D131; each task needs Manish's go)
+## Launch segment: PMM, US B2B SaaS (D93, D99, D143; each task needs Manish's go)
 
-**Goal:** sell both segments side by side and keep the one with more paid seats (decision rule proposed in BRIEF, Q22).
+**Goal:** sell the PMM offer to US B2B SaaS job seekers (manager to director) until it shows early product-market fit. The PMM vs BD side-by-side test was dropped (D143, Q22 closed).
 
 **Tasks (not yet specced or approved; order to be confirmed)**
 - [ ] S.1 PMM engine (`engines/pmm`, draft 0.3.0) runs v1 on the research playbook (D134). Expert answers tune it after launch; they do not gate it. Gate: Manish's yes on the cost of the first live run, then his yes to release (v1 critical path V8, V9).
-- [ ] S.2 Business development engine (`engines/bd/`, same structure as `engines/pmm/`; D131, D132) from BD playbook research by Claude.ai, reviewed by Manish. Gates the BD page (v1 critical path, BD track).
+- [ ] S.2 (deferred, D143) Business development engine (`engines/bd/`, same structure as `engines/pmm/`; D131, D132) from BD playbook research by Claude.ai, reviewed by Manish. Gates the BD page (v1 critical path, BD track).
 - [x] S.3 Razorpay subscription billing replacing Stripe (D98, D122 to D127). Verified in test mode on 2026-10-13 except a successful renewal (Q42, Razorpay ticket 21372582). Summary: docs/billing/razorpay-s3.md.
   **S.3 launch critical path (D130, supersedes the order in D128).** Each step is blocked until the ones before it are done:
   1. [x] **a) Webhook built for the 5-second limit (D129):** the route only verifies the signature and starts the `razorpay-event` Trigger.dev run (idempotency key `razorpay:{event_id}`, global scope); processing, with a time limit on every Razorpay call and Trigger.dev retries, runs in the task. Built 2026-10-14; local check 5/5.
@@ -300,7 +300,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
   6. [ ] **e) Brand decision (Q41, D7):** gates only the custom domain and any live payment.
   7. [ ] **b) Live-mode webhook** on the custom production domain (never a preview URL), separate from the test-mode one, with its own secret; live keys. After step 6.
 - [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.
-- [ ] S.5 Function picker: offer only the launch segment engines; product management and B2C BD/category hidden (D93).
+- [ ] S.5 Function picker: offer only the PMM engine; product management and B2C BD/category hidden (D93, D143).
 - [ ] S.6 Planned features from BRIEF (rolling replacement, status and next action, weekly scoreboard, connection-note and post-idea drafts): spec first (Q24).
 
 ---
@@ -323,4 +323,4 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 | 3 | Feedback on UX from first users |
 | 4 | Google OAuth client (`gmail.send`), verification status, test mailboxes |
 | 5 | Approval for live-call spend in load test |
-| Segment test | BD playbook research (D132), consented practitioner CV (Q21, not a v1 gate), Razorpay account and billing spec (D98); expert answers tune engines after launch (D134) |
+| Launch segment (PMM) | consented practitioner CV (Q21, not a v1 gate), Razorpay account and billing spec (D98); expert answers tune engines after launch (D134) |
