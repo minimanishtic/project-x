@@ -103,6 +103,7 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
       ...e.config.problem_playbook.guidance, ...e.config.assignment_templates, ...e.config.stakeholder_map, ...e.config.outreach_angles,
       ...e.config.critic_rules.rules, ...e.config.research_rules, ...e.config.assignment_critic_rules,
       ...e.config.cv_rules.allowed_edits, ...e.config.cv_rules.forbidden_edits, ...e.config.cv_rules.selection,
+      ...e.config.core_competencies,
     ];
     expect(items.length).toBeGreaterThan(50);
     expect(items.filter((x) => !x.source)).toEqual([]);
@@ -121,6 +122,10 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
     }
     expect(e.config.assignment_critic_rules.length).toBeGreaterThan(0);
     expect(e.config.critic_rules.max_words_email).toBe(100);
+    // D147: four core skills, each marked as needing expert input for its CV terms.
+    expect(e.config.core_competencies.map((c) => c.id)).toEqual(["research_insights", "positioning_messaging", "launch_gtm", "enablement"]);
+    for (const c of e.config.core_competencies) expect(c.source).toMatch(/DRAFT: needs expert input/);
+    expect(loadEngine("product").config.core_competencies).toEqual([]);
   });
 
   it("leaves the product and BD engines without an engine-level assignment rubric or assignment setting", () => {

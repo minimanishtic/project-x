@@ -56,6 +56,19 @@ export const Signal = z.object({
 
 export const GuidanceItem = z.object({ text: z.string(), ...Provenance });
 
+/**
+ * A core skill of the function (D147). cv_terms: words in a CV bullet that count as evidence of it; asset_examples: sample
+ * assets that show it. The brief writer prefers those assets when this is the candidate's clearest strength.
+ */
+export const CoreCompetency = z.object({
+  id: z.string().regex(/^[a-z0-9_]+$/),
+  label: z.string(),
+  cv_terms: z.array(z.string()).min(1),
+  asset_examples: z.array(z.string()).min(1),
+  ...Provenance,
+});
+export type CoreCompetency = z.infer<typeof CoreCompetency>;
+
 export const AssignmentTemplateRef = z.object({
   id: z.string().regex(/^[a-z0-9_]+$/),
   file: z.string(),
@@ -172,6 +185,8 @@ export const EngineConfig = z
     research_rules: z.array(GuidanceItem),
     /** Engine-specific assignment critic rubric (A13). Empty: the critic uses ASSIGNMENT_CRITIC_RULES (D90). */
     assignment_critic_rules: z.array(GuidanceItem).default([]),
+    /** Core skills used to steer the sample asset toward the candidate's clearest strength (D147). Empty: no steer. */
+    core_competencies: z.array(CoreCompetency).default([]),
   })
   .superRefine((e, ctx) => {
     const sum = (xs: { weight: number }[]) => Math.round(xs.reduce((s, x) => s + x.weight, 0) * 1000) / 1000;

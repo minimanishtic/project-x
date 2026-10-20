@@ -1,5 +1,11 @@
 # PMM engine changelog
 
+## 0.4.0 (2026-10-20) DRAFT, research-only
+- From the Courageous Careers PMM guide (Yi Lin Pei, 2026; one practitioner, coach marketing material), D147:
+  - Assignment critic: the brief states the customer's need in the customer's own words when the claims include customer voices.
+  - core_competencies (research and insights, positioning and messaging, launch and GTM, enablement): the candidate's clearest
+    skill from CV evidence steers the sample asset type, among assets that close the gap. cv_terms are inferred and need expert input.
+
 ## 0.3.0 (2026-10-08) DRAFT, research-only
 - Contacts: at most the hiring manager (top lead for the stage) plus the recruiter per company (contact_mix one_lead_plus_recruiter; D119).
 - Brief headings: each visible heading is written per company as a point-first line; section types stay fixed (D120). Templates use {{<section>_heading}}.

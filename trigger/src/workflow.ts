@@ -15,6 +15,7 @@ import {
   finaliseEmails,
   isBriefFresh,
   pickTemplate,
+  strongestCompetency,
   profileSummary,
   runAgent,
   runWithCritic,
@@ -502,7 +503,10 @@ async function writeAssignment(
 ): Promise<true> {
   const win = a.profile.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === a.chosen.problem.matching_win_id);
   const tpl = pickTemplate(a.engine.config, a.round - 1, { seniority: a.profile.cv.seniority, lanes: a.profile.preferences.target_lanes });
-  const input = { company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
+  const input = {
+    company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" },
+    strength: strongestCompetency(a.engine.config, a.profile.cv), // D147
+  };
   const critic = assignmentCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, a.runs);
   const writer = assignmentWriterFor(a.engine.config);
   const r = await runWithCritic(writer.def, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);

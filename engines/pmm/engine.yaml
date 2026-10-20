@@ -11,7 +11,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.3.0
+version: 0.4.0
 status: draft
 
 selection_rubric:
@@ -392,3 +392,32 @@ assignment_critic_rules:
     source: "PR §9 Actionability / measurement (PMA sample task; metadata.io); KB §Q8 section 4 (30-day test)"
   - text: "Clear over clever: no wordplay, slogans or jargon."
     source: "PR §9 Clarity of writing (Pierri; Lacayo 2026)"
+  # D147, from Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md). Single practitioner, coach marketing material [C]. DRAFT: needs Manish's review.
+  - text: "Where the claims include customer voices (reviews, case studies, community posts), it states the customer's need in the customer's own words, cited, not only in the company's language."
+    source: "Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.04 (product marketing 'tells the story of your product/brand through the voice of the customer') and p.16 (assignments judged on 'the voice of the customer') [C]"
+
+# D147: the four PMM core skills, used to steer the sample asset toward the candidate's clearest strength (code:
+# strongestCompetency in packages/agents/src/a8-assignment-writer.ts). Skills from Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.07.
+# asset_examples follow KB §Q8 section 5. cv_terms are inferred by Claude Code from the skill definitions:
+# DRAFT: needs expert input.
+core_competencies:
+  - id: research_insights
+    label: "Research and insights"
+    cv_terms: ["customer research", "market research", "competitive intelligence", "competitive analysis", "win/loss", "win-loss", "customer interviews", "voice of the customer", "persona", "personas", "segmentation", "survey", "insights"]
+    asset_examples: ["a competitive comparison table built from public reviews", "a buyer persona or segment profile from public evidence"]
+    source: "Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.07 Research/data analysis; assets KB §Q8 section 5 [C/B]; cv_terms inferred, DRAFT: needs expert input"
+  - id: positioning_messaging
+    label: "Positioning and messaging"
+    cv_terms: ["positioning", "messaging", "narrative", "value proposition", "storytelling", "messaging framework", "rebrand", "homepage", "website copy"]
+    asset_examples: ["a rewritten value proposition or homepage hero", "a messaging framework for one segment", "a rewritten proof block"]
+    source: "Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.07 Positioning/Messaging; assets KB §Q8 section 5 [C/B]; cv_terms inferred, DRAFT: needs expert input"
+  - id: launch_gtm
+    label: "Product launch and go-to-market"
+    cv_terms: ["launch", "launched", "launches", "go-to-market", "gtm", "release", "rollout", "beta program"]
+    asset_examples: ["a launch one-pager for one upcoming release", "a launch tiering and sequencing outline"]
+    source: "Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.07 Product launch; assets KB §Q8 section 5 [C/B]; cv_terms inferred, DRAFT: needs expert input"
+  - id: enablement
+    label: "Sales and field enablement"
+    cv_terms: ["enablement", "sales training", "battlecard", "battlecards", "playbook", "talk track", "pitch deck", "sales collateral", "objection handling"]
+    asset_examples: ["a battlecard outline", "a talk track with discovery questions for sales"]
+    source: "Courageous Careers PMM guide (Yi Lin Pei, 2026; docs/research/pmm-courageous-careers-guide.md) p.07 Enablement; assets KB §Q8 section 5 [C/B]; cv_terms inferred, DRAFT: needs expert input"

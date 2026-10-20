@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prefilterRole } from "@app/core";
 import { loadEngine } from "@app/engines";
 import type { Brief, CompanyStage, CompiledFilters } from "@app/schemas";
-import { assignmentSettings, buildBrief, checkBrief, pickTemplate, stakeholdersFor, type A8BriefOutput, type A8Input } from "../src";
+import { A8BriefWriter, assignmentSettings, buildBrief, checkBrief, pickTemplate, stakeholdersFor, strongestCompetency, type A8BriefOutput, type A8Input } from "../src";
 
 const pmm = loadEngine("pmm");
 const product = loadEngine("product");
@@ -138,5 +138,34 @@ describe("KB brief checks and build (D113)", () => {
     expect(body.slots.hypotheses).toContain("Company page and customer stories / two types");
     expect(body.markdown).toContain("https://acme.test/nis2");
     expect(body.word_count).toBeGreaterThanOrEqual(800);
+  });
+});
+
+describe("clearest core skill steers the sample asset (D147)", () => {
+  const cv = (...texts: string[]) => ({ roles: [{ bullets: texts.map((text, i) => ({ id: `b${i}`, text })) }] }) as never;
+
+  it("picks the skill with the most CV bullets that show it", () => {
+    const s = strongestCompetency(pmm.config, cv("Rebuilt the messaging framework for 3 segments", "New positioning lifted demo requests 22%", "Launched 2 products"));
+    expect(s).toMatchObject({ id: "positioning_messaging", label: "Positioning and messaging" });
+    expect(s!.asset_examples.length).toBeGreaterThan(0);
+  });
+
+  it("matches whole words only, so 'gtm' does not match inside another word", () => {
+    expect(strongestCompetency(pmm.config, cv("Owned the GTM plan for the EU release"))?.id).toBe("launch_gtm");
+    expect(strongestCompetency(pmm.config, cv("Worked on algtmx tooling"))).toBeNull();
+  });
+
+  it("gives no steer without evidence, on a tie, or for an engine without core skills", () => {
+    expect(strongestCompetency(pmm.config, cv("Managed a team of 6"))).toBeNull();
+    expect(strongestCompetency(pmm.config, cv("Built battlecards for sales", "Ran 30 customer interviews"))).toBeNull();
+    expect(strongestCompetency(product.config, cv("Rebuilt the messaging framework"))).toBeNull();
+  });
+
+  it("tells the brief writer the skill and asset types, and asks for the customer's own words", () => {
+    const base = { company_name: "Acme", template_id: "pmm_brief", template: "t", problem: { statement: "s", evidence_claim_ids: ["c1"], matching_win_id: "b0", why_credible: "w" }, brief: { claims: [] }, matching_win: { id: "b0", text: "x" } } as unknown as A8Input;
+    const strength = { id: "enablement", label: "Sales and field enablement", asset_examples: ["a battlecard outline"] };
+    expect(A8BriefWriter.user({ ...base, strength }, pmm.config)).toContain("Candidate's clearest core skill (from CV evidence): Sales and field enablement. For the sample asset, among assets that close the gap, prefer one of: a battlecard outline.");
+    expect(A8BriefWriter.user({ ...base, strength: null }, pmm.config)).not.toContain("clearest core skill");
+    expect(A8BriefWriter.system(base, pmm.config)).toContain("customer's own words");
   });
 });

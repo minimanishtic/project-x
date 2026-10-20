@@ -5,7 +5,7 @@ import { z } from "zod";
 import { extractNumbers } from "@app/core";
 import {
   ASSIGNMENT_LAYOUTS, AssignmentBody, AssignmentSlots, BRIEF_HEADED_SECTIONS, Brief, BriefHeadings, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
-  type AssignmentSettings, type EngineConfig, type Seniority,
+  type AssignmentSettings, type CanonicalCv, type EngineConfig, type Seniority,
 } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
 
@@ -23,8 +23,29 @@ export const A8Input = z.object({
   problem: ProblemCandidate,
   brief: Brief,
   matching_win: z.object({ id: z.string(), text: z.string() }),
+  /** The candidate's clearest core skill from CV evidence (D147); null or absent: no steer. */
+  strength: z.object({ id: z.string(), label: z.string(), asset_examples: z.array(z.string()) }).nullable().optional(),
 });
 export type A8Input = z.infer<typeof A8Input>;
+
+/**
+ * The candidate's clearest core skill (D147): for each engine competency, count the CV bullets that contain one of its
+ * cv_terms (whole words, any case). The top count wins; no evidence or a tie at the top gives null, so the writer is never
+ * steered on a guess.
+ */
+export function strongestCompetency(engine: EngineConfig, cv: Pick<CanonicalCv, "roles">): NonNullable<A8Input["strength"]> | null {
+  const bullets = cv.roles.flatMap((r) => r.bullets.map((b) => b.text.toLowerCase()));
+  const escape = (t: string) => t.toLowerCase().replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const scored = engine.core_competencies.map((c) => {
+    const re = new RegExp(`(^|[^a-z0-9])(${c.cv_terms.map(escape).join("|")})($|[^a-z0-9])`);
+    return { c, n: bullets.filter((b) => re.test(b)).length };
+  });
+  const top = Math.max(0, ...scored.map((s) => s.n));
+  const leaders = scored.filter((s) => s.n === top);
+  if (top === 0 || leaders.length !== 1) return null;
+  const { id, label, asset_examples } = leaders[0]!.c;
+  return { id, label, asset_examples };
+}
 export const A8Output = z.object({ slots: AssignmentSlots, citation_claim_ids: z.array(z.string()).min(1) });
 export type A8Output = z.infer<typeof A8Output>;
 
@@ -42,6 +63,7 @@ const userPrompt = (i: A8Input) =>
     `Company: ${i.company_name}. Template (${i.template_id}):\n${i.template}`,
     `Problem: ${JSON.stringify(i.problem)}`,
     `Candidate win (${i.matching_win.id}): ${i.matching_win.text}`,
+    ...(i.strength ? [`Candidate's clearest core skill (from CV evidence): ${i.strength.label}. For the sample asset, among assets that close the gap, prefer one of: ${i.strength.asset_examples.join("; ")}.`] : []),
     quoted("brief_claims", JSON.stringify(i.brief.claims)),
   ].join("\n\n");
 
@@ -72,7 +94,7 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v2",
+  promptVersion: "a8-brief-v3",
   tier: "top",
   effort: "high",
   input: A8Input,
@@ -103,6 +125,9 @@ Sections:
 Rules:
 - All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
 - Company facts come only from the cited claims. Keep what you observed apart from what you infer.
+- Where the claims include customer voices (reviews, case studies, community posts), state the customer's need in the
+  customer's own words and cite it (D147).
+- If a clearest core skill is given, the sample asset still has to close the gap; among assets that do, prefer the listed types.
 - Raise pricing only as a question, never as a finding. Never claim internal metrics, intent, loss reasons, prices paid, org or budget.
 - No 30-60-90 plan, SWOT or full go-to-market plan.
 - List the claim ids you relied on in citation_claim_ids.`;
