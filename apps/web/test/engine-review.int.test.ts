@@ -9,15 +9,26 @@ import { loadReviews, reviewItems, setReview } from "../lib/engine-review";
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
 let admin: string;
+// The test writes one real item key. Any verdict already saved on it (the founder's local review) is put back afterwards.
+const KEY = "signal:funding_round";
+let saved: Record<string, unknown> | undefined;
 
 beforeAll(async () => {
   pgc = await connect();
   const k = localKeys();
   db = createClient<Database>(k.apiUrl, k.secretKey, { auth: { persistSession: false } });
   admin = await createUser(pgc, "eng-review");
+  saved = (await pgc.query(`select * from engine_reviews where function='pmm' and item_key=$1`, [KEY])).rows[0];
 });
 afterAll(async () => {
   await pgc.query(`delete from engine_reviews where reviewed_by=$1`, [admin]);
+  if (saved) {
+    const cols = Object.keys(saved);
+    await pgc.query(
+      `insert into engine_reviews (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")}) on conflict (function, item_key) do update set ${cols.filter((c) => c !== "id").map((c) => `${c} = excluded.${c}`).join(", ")}`,
+      cols.map((c) => saved![c]),
+    );
+  }
   await pgc.query(`delete from audit_log where actor_id=$1`, [admin]);
   await pgc.query(`delete from auth.users where id=$1`, [admin]);
   await pgc.end();
@@ -38,7 +49,7 @@ describe("engine review checklist (D149)", () => {
 
   it("saves a verdict, needs a note for a change, and refuses unknown items and engines", async () => {
     const e = loadBundledEngine("pmm");
-    const key = "signal:funding_round";
+    const key = KEY;
     expect(await setReview(db, admin, "product", key, "approved", "")).toEqual({ error: "The product engine is not under review (D143)." });
     expect(await setReview(db, admin, "pmm", "signal:nope", "approved", "", e)).toEqual({ error: "That item is no longer in the engine. Reload the page." });
     expect(await setReview(db, admin, "pmm", key, "needs_change", "  ", e)).toEqual({ error: "Add a note saying what should change." });
