@@ -1574,7 +1574,7 @@ Manish reviewed the PMM engine's DRAFT items on 2026-10-20 (checklist at /admin/
 
 How this fits Part 1:
 - **Reviews:** Q5 already rates 1–3 star review text and tag counts as underrated (B), and star averages and volume as overrated (A/B). The ruling adds review text as a place to spot symptoms: for example, reviewers describing the product differently from the homepage, or praising a use case the site does not lead with. Star averages and review counts still never count as evidence (Q5, Q7).
-- **Social media:** new. The company's own posts (LinkedIn, X) and executives' public posts can show the same symptoms as the website: a different ICP or value story per channel (the "inconsistent story across touchpoints" problem in Q6), positioning churn, or a launch that the website does not reflect. The source-filtering rule on social media (posts count only from a shown practitioner) applies to claims *about* the market, not to reading a company's own posts as an artifact.
+- **Social media:** new. The company's own posts (company LinkedIn page, X, YouTube) can show the same symptoms as the website: a different ICP or value story per channel (the "inconsistent story across touchpoints" problem in Q6), positioning churn, or a launch that the website does not reflect. The source-filtering rule on social media (posts count only from a shown practitioner) applies to claims *about* the market, not to reading a company's own posts as an artifact. Executives' personal LinkedIn profiles are left out: the repo rules forbid LinkedIn profile scraping.
 - Q6's rule still holds: report symptoms, never causes.
 
 ### R2. Funding round: a strong hiring signal, even with no PMM posting (amends Q4)

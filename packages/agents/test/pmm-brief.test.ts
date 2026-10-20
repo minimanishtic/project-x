@@ -10,10 +10,15 @@ const product = loadEngine("product");
 describe("PMM stakeholders by stage and lane (D116)", () => {
   const titles = (stage: CompanyStage | null, lanes: string[]) => stakeholdersFor(pmm.config, { stage, lanes }).map((s) => s.title);
   it("picks titles for the company's stage and the user's lane", () => {
-    expect(titles("seed", ["product_marketing"])).toEqual(["Founder", "CEO", "Head of Sales", "Recruiter"]);
+    expect(titles("seed", ["product_marketing"])).toEqual(["Founder", "CEO", "Head of Sales", "Marketing Recruiter", "GTM Recruiter", "Recruiter"]);
     expect(titles("series_b", ["product_marketing"]).slice(0, 2)).toEqual(["Head of Product Marketing", "Director of Product Marketing"]);
     expect(titles("series_b", ["demand_generation"]).slice(0, 2)).toEqual(["Head of Demand Generation", "Head of Growth"]);
     expect(titles("public", ["product_marketing"])[0]).toBe("Director of Product Marketing");
+  });
+  it("ranks specialist recruiters above a general recruiter (D150 R4)", () => {
+    const t = titles("series_c", ["product_marketing"]);
+    expect(t.indexOf("Marketing Recruiter")).toBeLessThan(t.indexOf("Recruiter"));
+    expect(t.indexOf("GTM Recruiter")).toBeLessThan(t.indexOf("Recruiter"));
   });
   it("keeps the recruiter at every stage (KB wins over PR, D107)", () => {
     for (const stage of ["seed", "series_c", "public"] as const) expect(titles(stage, ["product_marketing"])).toContain("Recruiter");

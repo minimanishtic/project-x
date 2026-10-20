@@ -24,9 +24,13 @@ afterAll(async () => {
 });
 
 describe("engine review checklist (D149)", () => {
-  it("lists every item the release check refuses, with unique keys", () => {
-    const items = reviewItems(loadBundledEngine("pmm"));
-    expect(items.filter((x) => x.blocking)).toHaveLength(38);
+  it("lists every item the release check covers, reviewed or not, with unique keys", () => {
+    const e = loadBundledEngine("pmm");
+    const items = reviewItems(e);
+    const c = e.config;
+    const covered = [...c.selection_rubric.criteria, ...c.signals, ...c.stakeholder_map, ...c.outreach_angles, ...c.critic_rules.rules];
+    expect(items.filter((x) => x.blocking)).toHaveLength(covered.length);
+    expect(items.filter((x) => x.blocking && x.draft)).toHaveLength(covered.filter((x) => x.draft).length);
     expect(new Set(items.map((x) => x.key)).size).toBe(items.length);
     expect(items.some((x) => x.key === "open:follow_up_spacing")).toBe(true);
     expect(items.some((x) => x.key === "competency:enablement")).toBe(true);

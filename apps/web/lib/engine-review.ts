@@ -16,7 +16,7 @@ export interface ReviewItem {
   title: string;
   lines: string[];
   source?: string;
-  /** True when the release check counts it (released engines may not keep it as DRAFT). */
+  /** True for the parts the release check covers (a released engine may not keep any of them as DRAFT). */
   blocking: boolean;
   draft: boolean;
   hash: string;
@@ -38,7 +38,10 @@ function item(group: string, key: string, title: string, lines: string[], conten
   return { key, group, title, lines, source: o.source, blocking: o.blocking, draft: o.draft ?? true, hash: hash(content) };
 }
 
-/** Every item the founder still has to review, in checklist order. Keys stay stable when wording changes. */
+/**
+ * Every item on the founder's checklist, in order, including ones already marked reviewed in engine.yaml (they stay
+ * visible with their verdict). Keys stay stable when wording changes; the hash changes with the content.
+ */
 export function reviewItems(e: LoadedEngine): ReviewItem[] {
   const c = e.config;
   const out: ReviewItem[] = [];
@@ -47,21 +50,21 @@ export function reviewItems(e: LoadedEngine): ReviewItem[] {
     return rest;
   };
 
-  for (const x of c.selection_rubric.criteria.filter((x) => x.draft)) {
-    out.push(item("Company scoring criteria", `criterion:${x.id}`, x.id, [x.description, `Weight ${x.weight}, judged by ${x.judge === "llm" ? "the model" : "code"}.`, ...x.guidance.map((g) => `Guidance: ${g}`)], strip(x), { source: x.source, blocking: true }));
+  for (const x of c.selection_rubric.criteria) {
+    out.push(item("Company scoring criteria", `criterion:${x.id}`, x.id, [x.description, `Weight ${x.weight}, judged by ${x.judge === "llm" ? "the model" : "code"}.`, ...x.guidance.map((g) => `Guidance: ${g}`)], strip(x), { source: x.source, blocking: true, draft: x.draft }));
   }
-  for (const x of c.signals.filter((x) => x.draft)) {
-    out.push(item("Hiring signals", `signal:${x.type}`, x.type, [x.description, `Window ${x.window_days} days, weight ${x.weight}, counts ${x.polarity === "negative" ? "against" : "for"} the company.`], strip(x), { source: x.source, blocking: true }));
+  for (const x of c.signals) {
+    out.push(item("Hiring signals", `signal:${x.type}`, x.type, [x.description, `Window ${x.window_days} days, weight ${x.weight}, counts ${x.polarity === "negative" ? "against" : "for"} the company.`], strip(x), { source: x.source, blocking: true, draft: x.draft }));
   }
-  for (const x of c.stakeholder_map.filter((x) => x.draft)) {
+  for (const x of c.stakeholder_map) {
     const stages = x.stages.length ? x.stages.join(", ") : "every stage";
-    out.push(item("Who to contact", `stakeholder:${x.title}|${x.stages.join(",")}`, x.title, [`Stages: ${stages}. Priority ${x.priority}. Lanes: ${x.lanes.length ? x.lanes.join(", ") : "any"}. Role: ${x.role}.`], strip(x), { source: x.source, blocking: true }));
+    out.push(item("Who to contact", `stakeholder:${x.title}|${x.stages.join(",")}`, x.title, [`Stages: ${stages}. Priority ${x.priority}. Lanes: ${x.lanes.length ? x.lanes.join(", ") : "any"}. Role: ${x.role}.`], strip(x), { source: x.source, blocking: true, draft: x.draft }));
   }
-  for (const x of c.outreach_angles.filter((x) => x.draft)) {
-    out.push(item("Outreach approaches", `angle:${x.id}`, x.id, [x.description, `Template (${x.file}):`, e.templates[x.id] ?? ""], { ...strip(x), template: e.templates[x.id] }, { source: x.source, blocking: true }));
+  for (const x of c.outreach_angles) {
+    out.push(item("Outreach approaches", `angle:${x.id}`, x.id, [x.description, `Template (${x.file}):`, e.templates[x.id] ?? ""], { ...strip(x), template: e.templates[x.id] }, { source: x.source, blocking: true, draft: x.draft }));
   }
-  for (const x of c.critic_rules.rules.filter((x) => x.draft)) {
-    out.push(item("Email checks", `critic:${short(x.text)}`, x.text, [], x.text, { source: x.source, blocking: true }));
+  for (const x of c.critic_rules.rules) {
+    out.push(item("Email checks", `critic:${short(x.text)}`, x.text, [], x.text, { source: x.source, blocking: true, draft: x.draft }));
   }
 
   // Not counted by the release check: values no source gives (GAPS.md) and the D147 additions.

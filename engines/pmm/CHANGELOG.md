@@ -1,5 +1,20 @@
 # PMM engine changelog
 
+## 0.5.0 (2026-10-20) DRAFT, founder-reviewed in part
+- Manish's review (checklist /admin/engines/review, D149): 26 items approved and unchanged now carry draft: false. The 5
+  approved signals stay draft because their weights were rescaled when funding moved to +3; they need a re-tick.
+- Founder rulings (playbook Part 3, D150) and decisions (D151):
+  - visible_pmm_gaps and research rules: also read the company's own social posts and review text (never personal LinkedIn profiles).
+  - funding_round: +3 (weight 0.214), window from the round to 9 months, strong on its own. Positive weights rescaled to a total of 14 points.
+  - Layoffs scored by type instead of a flat -3: layoff_cost_cut (-3), layoff_distress (-4), layoff_consolidation (-1),
+    layoff_reason_unknown (-1), hiring_freeze_all_roles (-2). A layoff limited to one non-marketing function, a pivot or a
+    partial freeze is not a negative signal. Weights are PLACEHOLDERS.
+  - Stakeholders: Marketing Recruiter and GTM Recruiter (priority 5) rank above a general recruiter (6).
+  - Email checks from the cold-email research (sales-email proxy): subject of 2 to 6 words with no numbers; open on the dated
+    observation; plain text only; concrete ask after applying, interest question when delivering the brief.
+  - One trusted link may be the brief, a portfolio or a one-pager.
+- Not changed: the opt-out line (SPEC 15), pending Q53.
+
 ## 0.4.0 (2026-10-20) DRAFT, research-only
 - From the Courageous Careers PMM guide (Yi Lin Pei, 2026; one practitioner, coach marketing material), D147:
   - Assignment critic: the brief states the customer's need in the customer's own words when the claims include customer voices.
