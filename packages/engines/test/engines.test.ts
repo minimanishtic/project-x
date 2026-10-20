@@ -112,9 +112,9 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
       ...e.config.selection_rubric.criteria, ...e.config.signals, ...e.config.stakeholder_map, ...e.config.outreach_angles, ...e.config.critic_rules.rules,
     ]);
     expect(items.filter((x) => !x.draft && !reviewable.has(x))).toEqual([]);
-    expect(items.filter((x) => !x.draft).length).toBe(26);
-    // A PLACEHOLDER weight is never marked reviewed.
-    expect(e.config.signals.filter((x) => !x.draft && x.source?.includes("PLACEHOLDER"))).toEqual([]);
+    expect(items.filter((x) => !x.draft).length).toBe(45);
+    // A PLACEHOLDER weight is marked reviewed only when the founder accepted it as a starting value.
+    expect(e.config.signals.filter((x) => !x.draft && x.source?.includes("PLACEHOLDER") && !x.source.includes("accepted by Manish"))).toEqual([]);
   });
 
   it("has a template per level and carries its own assignment critic rubric", () => {

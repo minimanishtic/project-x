@@ -1,5 +1,13 @@
 # PMM engine changelog
 
+## 0.5.1 (2026-10-20) DRAFT, founder-reviewed except 3 items
+- Manish re-checked the 20 items changed or added in 0.5.0 and approved them all: they now carry draft: false (45 in all).
+- Fix: 0.5.0 marked the first email check ("Under 100 words by email...") as reviewed by mistake; his verdict on it is
+  "needs change", so it is back to draft (0.5.0 had 25 reviewed items, not 26).
+  Placeholder weights he approved (signals, role criteria, company score cut-offs) are marked "accepted as a starting value".
+- Still draft on the release checklist: Recruiter and the first email check (his notes are applied through new items; they
+  need a re-tick) and the opt-out line (Q53).
+
 ## 0.5.0 (2026-10-20) DRAFT, founder-reviewed in part
 - Manish's review (checklist /admin/engines/review, D149): 26 items approved and unchanged now carry draft: false. The 5
   approved signals stay draft because their weights were rescaled when funding moved to +3; they need a re-tick.

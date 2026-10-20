@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.0.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.1.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.0
+version: 0.5.1
 status: draft
 
 selection_rubric:
@@ -85,11 +85,12 @@ selection_rubric:
         - "Weight symptoms that touch buying behaviour higher: inconsistent story, missing from shortlist channels, confusing pricing, claims without proof. (KB §Q6 Agent rules 3)"
         - "Copy aesthetics count lower. (KB §Q6 Agent rules 3)"
       source: "KB §Q6 Problems you can spot reliably from outside [B]; social posts and review text: founder ruling, playbook Part 3 R1 (D150); weight PLACEHOLDER"
+      draft: false
   thresholds:
     approve: 70
     review: 52
     calibrated: false
-    method: "PLACEHOLDER copied from engines/product (uncalibrated). No source gives PMM thresholds; shadow mode (everything to admin review) until calibrated on expert-rated data (D25)."
+    method: "PLACEHOLDER copied from engines/product (uncalibrated). No source gives PMM thresholds; shadow mode (everything to admin review) until calibrated on expert-rated data (D25). Accepted by Manish as starting values on 2026-10-20 (checklist)."
   escalation_band: 8
 
 role_rubric:
@@ -109,7 +110,7 @@ role_rubric:
         - "Feeder lists like SE, DevRel, engineering, Kubernetes or SQL mean technical (3) or developer (4) marketing. A named vertical buyer means 5. Win/loss plus research methods means 6. A required AE track record means sales enablement, not PMM. Program-management or product-ops wording means 8. (KB §Q1 Agent rules 1)"
         - "Pricing-only and growth-PMM roles are not main targets unless the candidate has a consulting or monetization background. (KB §Q1 Agent rules 5)"
         - "Launch targets are core PMM (families 1 and 2) and demand gen; the nine families stay the classifier. Content and execution marketing are not targets; growth/PLG is not a main target. (D108, D109)"
-      source: "KB §Q1 The nine job families; Agent rules 1, 3a, 5 [A/B]; weight PLACEHOLDER"
+      source: "KB §Q1 The nine job families; Agent rules 1, 3a, 5 [A/B]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist)"
     - id: level_match
       weight: 0.20
       judge: llm
@@ -117,19 +118,19 @@ role_rubric:
       guidance:
         - "Years overlap heavily between PMM and Senior; scope and ownership separate the levels. (KB §Q3 Short answer)"
         - "Under about 5 years of B2B PMM is below most posting floors. (KB §Q1 Agent rules 6)"
-      source: "KB §Q3 Level by level; Agent rules 2 [A + B]; weight PLACEHOLDER"
+      source: "KB §Q3 Level by level; Agent rules 2 [A + B]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist)"
     - id: domain_category_match
       weight: 0.20
       judge: llm
       description: "Same-category domain experience that the posting names explicitly (e.g. APM, logs or infra monitoring)."
       guidance: []
-      source: "KB §Q1 Agent rules 3b; §Q2 Agent rules 2 [A]; weight PLACEHOLDER"
+      source: "KB §Q1 Agent rules 3b; §Q2 Agent rules 2 [A]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist)"
     - id: mandate_fit
       weight: 0.20
       judge: llm
       description: "Upstream (positioning, category, roadmap influence) vs downstream (launches, sales assets, enablement): does the candidate's mandate match the role's?"
       guidance: []
-      source: "KB §Q1 The mandate axis; Agent rules 3c [B]; weight PLACEHOLDER"
+      source: "KB §Q1 The mandate axis; Agent rules 3c [B]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist)"
     - id: move_risk
       weight: 0.20
       judge: llm
@@ -137,7 +138,7 @@ role_rubric:
       guidance:
         - "PMM to PM externally rarely works without a technical background or internal path. (KB §Q2 Agent rules 7)"
         - "When a PMM targets a demand gen or head-of-marketing role, require pipeline-ownership evidence; if none, score low. (KB §Q10 Agent rules 6)"
-      source: "KB §Q2 Agent rules 1 [B]; weight PLACEHOLDER"
+      source: "KB §Q2 Agent rules 1 [B]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist)"
   thresholds:
     approve: 70
     review: 52
@@ -167,61 +168,72 @@ signals:
     weight: 0.214
     description: "Company-wide hiring burst: 3 or more new go-to-market roles posted in the last 90 days. Read as 'scaling fast', not 'adding sales'."
     source: "KB §Q4 Signal ranking 1 (75% vs 27%, p=0.02) and Agent rules 1 (+3) [A sample]"
+    draft: false
   - type: new_marketing_or_product_leader
     window_days: 180
     weight: 0.214
     description: "New CMO, VP Marketing or CPO, most relevant in their first 6 months."
     source: "KB §Q4 Signal ranking 2; How recent signals must be; Agent rules 1 (+3) [C+ directional]"
+    draft: false
   - type: acquisition
     window_days: 270
     weight: 0.143
     description: "The company bought another company 3-9 months ago. Match the candidate to the acquired product; PMM roles are often titled after it."
     source: "KB §Q4 Signal ranking 3; Agent rules 1 (+2) [C+ directional]. The 3-month delayed start cannot be expressed (window starts at day 0): gap"
+    draft: false
   - type: upmarket_or_new_segment_move
     window_days: 60
     weight: 0.143
     description: "Stated move upmarket or into a new segment, or a first-ever launch or pricing product, seen in a hiring post or announcement."
     source: "KB §Q4 Signal ranking 4 and Agent rules 1 (+2) [B hirer-stated]. KB gives the window only as 'weeks'; 60 days is the KB §Q7 recency window for job postings, applied here because the evidence is usually a hiring post [C]"
+    draft: false
   - type: major_launch
     window_days: 180
     weight: 0.072
     description: "Major product launch in the last 3-6 months. Background context, not a trigger on its own."
     source: "KB §Q4 Signal ranking 5; Agent rules 1 (+1) [A sample: weak]"
+    draft: false
   - type: funding_round
     window_days: 270
     weight: 0.214
     description: "Funding round in the last 9 months. A strong signal on its own, even with no PMM role posted: new money usually goes into growth, including marketing the product."
     source: "Founder ruling, playbook Part 3 R2 (D150, D151): +3, window from the round to 9 months. Overrides KB §Q4 Signal ranking 6 ('weak alone', +1, 3-9 months; backtest 40% vs 31%, lift 1.3 [A sample])"
+    draft: false
   - type: layoff_cost_cut
     window_days: 180
     weight: 0.214
     polarity: negative
     description: "Broad cost-cutting layoff in the last 6 months: across the board or 10%+ of staff, framed as efficiency or cost, or with cut guidance. The source must state the reason (CEO memo, 8-K item 2.05, earnings call, press). Not for a layoff limited to support, ops or recruiting, or one that moves headcount into a new product or segment."
-    source: "Playbook Part 3 R3 classification (D151) [B for the categories (Challenger 2026), C for the link to PMM need]; weight PLACEHOLDER (kept at Q4's -3)"
+    source: "Playbook Part 3 R3 classification (D151) [B for the categories (Challenger 2026), C for the link to PMM need]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist) (kept at Q4's -3)"
+    draft: false
   - type: layoff_distress
     window_days: 365
     weight: 0.286
     polarity: negative
     description: "Signs of distress: 2 or more layoff rounds in 12 months, a closure of the business or a product line, bankruptcy, or a down round."
-    source: "Playbook Part 3 R3 classification (D151) [B categories, C threshold]; weight PLACEHOLDER (-4: 'strongly negative')"
+    source: "Playbook Part 3 R3 classification (D151) [B categories, C threshold]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist) (-4: 'strongly negative')"
+    draft: false
   - type: layoff_consolidation
     window_days: 180
     weight: 0.071
     polarity: negative
     description: "Layoff that cuts duplicate teams after an acquisition closed in the last 12 months."
-    source: "Playbook Part 3 R3 classification (D151) [C]; weight PLACEHOLDER (-1)"
+    source: "Playbook Part 3 R3 classification (D151) [C]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist) (-1)"
+    draft: false
   - type: layoff_reason_unknown
     window_days: 180
     weight: 0.071
     polarity: negative
     description: "Layoff in the last 6 months where no memo, filing or press names the reason or the teams cut."
-    source: "Playbook Part 3 R3 classification (D151) [C]; weight PLACEHOLDER (-1, not -3)"
+    source: "Playbook Part 3 R3 classification (D151) [C]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist) (-1, not -3)"
+    draft: false
   - type: hiring_freeze_all_roles
     window_days: 180
     weight: 0.143
     polarity: negative
     description: "Hiring freeze in the last 6 months that covers all roles, with no marketing or GTM roles still posted. A partial freeze with marketing or GTM roles still posted is not a signal."
-    source: "Playbook Part 3 R3 classification (D151) [B- Careerminds 2025: most freezes are partial]; weight PLACEHOLDER (-2)"
+    source: "Playbook Part 3 R3 classification (D151) [B- Careerminds 2025: most freezes are partial]; weight PLACEHOLDER, accepted by Manish as a starting value on 2026-10-20 (checklist) (-2)"
+    draft: false
 
 company_tiers:
   # Ids must stay within the research brief's fixed tier list (fortune_500, gcc, ai_native, startup, mid_stage, unclear).
@@ -330,8 +342,8 @@ stakeholder_map:
   - { title: "VP Marketing", priority: 3, stages: [growth, public], source: "KB §Q4 Agent rules 5 (route through a new marketing leader) [C+]", draft: false }
   # Founder ruling (playbook Part 3 R4, D150): recruiters who specialise in marketing or GTM hiring are picked out and
   # rank above general recruiters. D119 still allows one recruiter per company: the specialist wins when one is found.
-  - { title: "Marketing Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research" }
-  - { title: "GTM Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research" }
+  - { title: "Marketing Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research", draft: false }
+  - { title: "GTM Recruiter", priority: 5, role: recruiter, source: "Founder ruling, playbook Part 3 R4 (D150); titles are a starting list, not from research", draft: false }
   - { title: "Recruiter", priority: 6, role: recruiter, source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen), every stage; PR §6 says late stage only, KB wins (D107)" }
 
 # D119 (Manish): up to 2 contacts per company at a time: the hiring manager (the top lead for the stage) plus one other per
@@ -348,6 +360,7 @@ outreach_angles:
     description: "Deliver the company-specific brief: a note of 100 words or less, subject of 2-4 words with the company name and no numbers, one link (the brief), to a named person, alongside a formal application; referral path first. Close with a low-friction interest question about the brief (for example 'Is this the right problem to be looking at?'), not a meeting request."
     file: templates/outreach_brief_with_note.md
     source: "KB §Q8 How to deliver it; Agent rules 5 [A- referral data, B note rules]; interest ask and subject without numbers: playbook Part 3 R5 (sales-email proxy, Gong Labs 2020, Belkins 2024), D151"
+    draft: false
 
 outreach_timing:
   # Two follow-ups (D112: Manish chose the middle of KB §Q8's 3 and §Q12's 1). Spacing is still a PLACEHOLDER
@@ -364,12 +377,12 @@ critic_rules:
   rules:
     - text: "Under 100 words by email (under 400 characters on LinkedIn). Name the role or job ID, one proof point with a number, and one specific question or concrete near-term ask."
       source: "KB §Q12 Agent rules 3; §Q8 How to deliver it [B]"
-      draft: false
     - text: "Aim for 25 to 50 words in the first message; the 100-word cap stays the hard limit."
       source: "PR §7 Length (Lavender 2023, sales cold email used as a proxy; older than 2024, flagged by PR). KB sets only the cap"
       draft: false
     - text: "No links, or one trusted link: the brief, a portfolio or a one-pager."
       source: "KB §Q12 Rules that follow; Agent rules 3 [B]; examples of a trusted link from Manish's review (2026-10-20)"
+      draft: false
     - text: "Never 'pick your brain', 'just chat', 'I'm available', or a cold referral ask to a stranger."
       source: "KB §Q12 What to say (Gets ignored); Agent rules 3 [B]"
       draft: false
@@ -385,12 +398,16 @@ critic_rules:
     # emailing buyers and sells email tooling; replace with reply data from our own users when it exists.
     - text: "Subject line: 2 to 6 words, no numbers, no hype; a short question is fine."
       source: "Playbook Part 3 R5 (Belkins 2024, 5.5M emails; Hunter 2025; Gong Labs) [B, sales-email proxy]"
+      draft: false
     - text: "Open with the dated observation about the company, then the likely problem in the company's own words; nothing about the candidate before the proof point."
       source: "Playbook Part 3 R5 (Hunter 2025, 31M emails; Belkins 2024; Gong Labs 2025, 28M+ emails) [B, sales-email proxy]"
+      draft: false
     - text: "Plain text only: no images, GIFs, memes or emojis."
       source: "Playbook Part 3 R5 (Hunter 2025: no reply gain from images; AiSDR 2026 meme test: no reply gain, fewer meetings) [B/C, sales-email proxy]"
+      draft: false
     - text: "After applying, close with a concrete near-term ask or one specific question; when delivering the brief, close with an interest question about the brief, not a meeting request."
       source: "KB §Q12 What to say (Milkman field experiment) [A] for asks after applying; playbook Part 3 R5 (Gong Labs 2020, 304,174 emails; older than 24 months) [B, sales-email proxy] for the brief; D151"
+      draft: false
 
 cv_rules:
   allowed_edits:
