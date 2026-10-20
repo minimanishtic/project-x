@@ -46,8 +46,12 @@ describe("admin console service", () => {
     const a = await pgc.query(`select before_json, after_json from audit_log where entity_id=$1 and action='outreach.admin_edit'`, [msgId]);
     expect(a.rows[0].before_json.body).toBe("Body");
     expect(a.rows[0].after_json.body).toBe("Better body");
+    const held = (await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id) values ($1,$2,'g5',$3) returning id`, [campaignId, ucId, `tok-held-${tag}`])).rows[0].id;
     const counts = await adminRelease(db, admin, ucId);
-    expect(counts).toMatchObject({ assignments: 1, messages: 1 });
+    expect(counts).toMatchObject({ assignments: 1, messages: 1, readyGateIds: [held] });
+    expect((await pgc.query(`select ready_at from gates where id=$1`, [held])).rows[0].ready_at).not.toBeNull();
+    // A second release finds nothing newly ready, so no second "ready" email is started.
+    expect((await adminRelease(db, admin, ucId)).readyGateIds).toEqual([]);
     const m = await pgc.query(`select released_to_user, status from outreach_messages where id=$1`, [msgId]);
     expect(m.rows[0]).toEqual({ released_to_user: true, status: "draft" });
   });

@@ -26,6 +26,14 @@ export function llmFor(env: ServerEnv, db: Db, rt: ConstructorParameters<typeof 
   return new ClaudeAdapter(rt, env.ANTHROPIC_API_KEY, budget); // NEEDS-KEY: ANTHROPIC_API_KEY for live calls
 }
 
+/** Database, Resend and app URL for the notification tasks (scheduled and drafts-ready). */
+export function notifyDeps(): { db: Db; resend: ResendAdapter; appUrl: string } {
+  const env = serverEnv();
+  const db = createServiceClient(env);
+  const resend = new ResendAdapter({ mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) }, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST });
+  return { db, resend, appUrl: env.NEXT_PUBLIC_APP_URL };
+}
+
 export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeline"], tokens: WorkflowDeps["tokens"] = triggerTokens): WorkflowDeps {
   const env = serverEnv();
   const db = createServiceClient(env);

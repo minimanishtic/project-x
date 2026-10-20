@@ -45,6 +45,15 @@ export async function triggerParseCv(secretKey: string | undefined, userId: stri
   return h.id;
 }
 
+/** One "ready" email per released gate (C5). Key drafts-ready:{gate_id}, global scope (see triggerRazorpayEvent). */
+export async function triggerDraftsReady(secretKey: string | undefined, gateId: string): Promise<string> {
+  ensureConfigured(secretKey);
+  const { idempotencyKeys, tasks } = await import("@trigger.dev/sdk");
+  const key = await idempotencyKeys.create(idempotencyKeyFor.draftsReady(gateId), { scope: "global" });
+  const h = await tasks.trigger("drafts-ready", { gateId }, { idempotencyKey: key });
+  return h.id;
+}
+
 export async function triggerRenderAssignment(secretKey: string | undefined, assignmentId: string): Promise<string> {
   ensureConfigured(secretKey);
   const { tasks } = await import("@trigger.dev/sdk");

@@ -5,7 +5,8 @@ import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
 import { parseCv } from "./cv";
 import { renderAssignment } from "./render";
-import { buildDeps, llmFor } from "./deps";
+import { buildDeps, llmFor, notifyDeps } from "./deps";
+import { sendDraftsReady } from "./notify";
 import type { TokenRuntime } from "./gate";
 import { recordRunFailure, runCampaign, runCompanyPipeline, type WorkflowDeps } from "./workflow";
 import { FixtureStore } from "@app/integrations/base";
@@ -108,6 +109,11 @@ export const localRunner = {
     assertLocal();
     const d = deps();
     background(`render:${assignmentId}`, () => renderAssignment(d.db, d.storage.upload, assignmentId));
+  },
+  draftsReady(gateId: string): void {
+    assertLocal();
+    const n = notifyDeps();
+    background(`drafts-ready:${gateId}`, () => sendDraftsReady(n.db, n.resend, n.appUrl, gateId));
   },
   async completeToken(id: string, output: unknown): Promise<void> {
     assertLocal();

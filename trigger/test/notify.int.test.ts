@@ -5,11 +5,12 @@ import { FixtureStore, MemoryLedger } from "@app/integrations/base";
 import { ResendAdapter } from "@app/integrations/resend";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
-import { gateNotifier, sendDailyDigests, sendGateReminders } from "../src/notify";
+import { gateNotifier, sendDailyDigests, sendDraftsReady, sendGateReminders } from "../src/notify";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
-let userId: string, campaignId: string, email: string;
+let userId: string, campaignId: string, email: string, ucId: string;
+const tag = Date.now().toString(36);
 const now = new Date("2026-10-05T12:00:00Z");
 const rt = () => ({ mode: "off" as const, fixtures: new FixtureStore("/tmp/claude-501/fx-notify"), ledger: new MemoryLedger() });
 const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
@@ -21,9 +22,12 @@ beforeAll(async () => {
   userId = await createUser(pgc, "notify");
   email = (await pgc.query(`select email from profiles where user_id=$1`, [userId])).rows[0].email;
   campaignId = (await pgc.query(`insert into campaigns (user_id, state) values ($1,'await_g2') returning id`, [userId])).rows[0].id;
+  const company = (await pgc.query(`insert into companies (domain, name) values ($1,'Acme') returning id`, [`notify-${tag}.test`])).rows[0].id;
+  ucId = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g3') returning id`, [campaignId, company])).rows[0].id;
 });
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id=$1`, [userId]);
+  await pgc.query(`delete from companies where domain=$1`, [`notify-${tag}.test`]);
   await pgc.end();
 });
 
@@ -66,7 +70,8 @@ describe("gate notifications", () => {
     // The scan is global (other suites and e2e runs leave pending gates), so assert only on this user's mail.
     const a = adapter();
     const mine = () => a.sent.filter((s) => s.to === email).map((s) => s.subject);
-    await pgc.query(`insert into gates (campaign_id, kind, token_id, created_at) values ($1,'g2',$2, $3)`, [campaignId, `tok-rem-${userId}`, new Date(now.getTime() - 30 * 3_600_000).toISOString()]);
+    const at = new Date(now.getTime() - 30 * 3_600_000).toISOString();
+    await pgc.query(`insert into gates (campaign_id, kind, token_id, created_at, ready_at) values ($1,'g2',$2,$3,$3)`, [campaignId, `tok-rem-${userId}`, at]);
     await sendGateReminders(db, a.resend, "http://x", now);
     expect(mine()).toEqual(["Project X: a step needs you"]);
     await sendGateReminders(db, a.resend, "http://x", now);
@@ -79,5 +84,65 @@ describe("gate notifications", () => {
     const a = adapter();
     expect(await sendDailyDigests(db, a.resend, "http://x", now)).toBeGreaterThanOrEqual(1);
     expect(a.sent.some((s) => s.key === `digest:${campaignId}:2026-10-05`)).toBe(true);
+  });
+});
+
+describe("concierge hold (C5)", () => {
+  function adapter() {
+    const sent: { to: string; subject: string; key: string; text: string }[] = [];
+    const fetchImpl = vi.fn(async (_u: string, init: { body: string; headers: Record<string, string> }) => {
+      const b = JSON.parse(init.body);
+      sent.push({ to: b.to[0], subject: b.subject, text: b.text, key: init.headers["Idempotency-Key"]! });
+      return json({ id: `em_${sent.length}` });
+    });
+    const resend = new ResendAdapter(rt(), { apiKey: "re_test", from: "x <x@example.test>", appEnv: "local", allowlist: [email.toLowerCase()] }, () => {}, fetchImpl as never);
+    return { sent, resend, mine: () => sent.filter((m) => m.to === email) };
+  }
+  const readyAt = async (gateId: string) => (await pgc.query(`select ready_at from gates where id=$1`, [gateId])).rows[0].ready_at;
+
+  it("does not email a concierge user when a company gate opens, and leaves the gate not ready", async () => {
+    const a = adapter();
+    const gateId = (await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id) values ($1,$2,'g3',$3) returning id`, [campaignId, ucId, `tok-hold-${tag}`])).rows[0].id;
+    await gateNotifier(db, a.resend, "http://x").gateReady({ campaignId, kind: "g3", userCompanyId: ucId });
+    expect(a.mine()).toEqual([]);
+    expect(await readyAt(gateId)).toBeNull();
+  });
+
+  it("sends no reminder and no digest line for a held gate, however old", async () => {
+    const a = adapter();
+    const later = new Date(now.getTime() + 100 * 3_600_000);
+    await pgc.query(`update gates set created_at=$2 where token_id=$1`, [`tok-hold-${tag}`, new Date(now.getTime() - 80 * 3_600_000).toISOString()]);
+    await pgc.query(`update gates set status='decided' where campaign_id=$1 and kind='g2'`, [campaignId]);
+    await sendGateReminders(db, a.resend, "http://x", later);
+    await sendDailyDigests(db, a.resend, "http://x", later);
+    expect(a.mine()).toEqual([]);
+  });
+
+  it("emails once with the company name when the drafts are released, then reminders count from release", async () => {
+    const a = adapter();
+    const gateId = (await pgc.query(`select id from gates where token_id=$1`, [`tok-hold-${tag}`])).rows[0].id;
+    expect(await sendDraftsReady(db, a.resend, "http://x", gateId)).toBe(false); // still held
+    const released = new Date(now.getTime() + 100 * 3_600_000);
+    await pgc.query(`update gates set ready_at=$2 where id=$1`, [gateId, released.toISOString()]);
+    expect(await sendDraftsReady(db, a.resend, "http://x", gateId)).toBe(true);
+    expect(a.mine()).toEqual([expect.objectContaining({ subject: "Project X: An assignment is ready to review for Acme", key: `drafts-ready:${gateId}` })]);
+    expect(a.mine()[0]!.text).toContain("Nothing is sent without your approval.");
+    await sendGateReminders(db, a.resend, "http://x", new Date(released.getTime() + 2 * 3_600_000));
+    expect(a.mine()).toHaveLength(1);
+    await sendGateReminders(db, a.resend, "http://x", new Date(released.getTime() + 25 * 3_600_000));
+    expect(a.mine().map((m) => m.subject)).toContain("Project X: a step needs you");
+  });
+
+  it("emails a non-concierge user at once and marks the gate ready", async () => {
+    const a = adapter();
+    await pgc.query(`update profiles set concierge=false where user_id=$1`, [userId]);
+    try {
+      const gateId = (await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id) values ($1,$2,'g5',$3) returning id`, [campaignId, ucId, `tok-direct-${tag}`])).rows[0].id;
+      await gateNotifier(db, a.resend, "http://x").gateReady({ campaignId, kind: "g5", userCompanyId: ucId });
+      expect(a.mine()).toEqual([expect.objectContaining({ subject: "Project X: Emails are ready for your approval", key: `gate-ready:${campaignId}:g5:${ucId}` })]);
+      expect(await readyAt(gateId)).not.toBeNull();
+    } finally {
+      await pgc.query(`update profiles set concierge=true where user_id=$1`, [userId]);
+    }
   });
 });

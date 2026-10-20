@@ -41,7 +41,13 @@ export async function releaseAction(_prev: ActionResult, form: FormData): Promis
   const admin = await requireAdmin();
   const c = await adminRelease(adminDb(), admin.id, String(form.get("userCompanyId")));
   revalidatePath("/admin", "layout");
-  return { ok: true, message: `Released ${c.assignments} assignment(s), ${c.cvs} CV(s), ${c.messages} email(s).` };
+  const released = `Released ${c.assignments} assignment(s), ${c.cvs} CV(s), ${c.messages} email(s).`;
+  try {
+    for (const gateId of c.readyGateIds) await runner.draftsReady(gateId);
+  } catch (e) {
+    return { ok: false, message: `${released} The "ready" email to the user could not be started: ${(e as Error).message}` };
+  }
+  return { ok: true, message: `${released}${c.readyGateIds.length ? " The user has been emailed." : ""}` };
 }
 
 export async function startCampaignAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {

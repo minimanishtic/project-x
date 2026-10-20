@@ -3,7 +3,7 @@
 import "server-only";
 import { serverEnv } from "@app/core/env";
 import type { VerifiedWebhookEvent } from "@app/integrations/billing";
-import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerParseCv, triggerRazorpayEvent, triggerRenderAssignment } from "@app/integrations/trigger";
+import { triggerCampaignRun, triggerCompanyPipeline, triggerCompleteToken, triggerDraftsReady, triggerParseCv, triggerRazorpayEvent, triggerRenderAssignment } from "@app/integrations/trigger";
 
 function isLocal(): boolean {
   const env = serverEnv();
@@ -51,6 +51,14 @@ export const runner = {
       return;
     }
     await triggerRenderAssignment(serverEnv().TRIGGER_SECRET_KEY, assignmentId);
+  },
+  /** C5: the "ready" email after an admin releases held drafts. */
+  async draftsReady(gateId: string): Promise<void> {
+    if (isLocal()) {
+      await worker("/drafts-ready", { gateId });
+      return;
+    }
+    await triggerDraftsReady(serverEnv().TRIGGER_SECRET_KEY, gateId);
   },
   completeToken(): (tokenId: string, output: unknown) => Promise<void> {
     if (isLocal()) return async (tokenId, output) => void (await worker("/complete-token", { tokenId, output: JSON.stringify(output) }));

@@ -1,20 +1,17 @@
-// Scheduled notifications. Docs: https://trigger.dev/docs/tasks/scheduled
-import { schedules } from "@trigger.dev/sdk";
+// Scheduled notifications, plus the drafts-ready email (C5). Docs: https://trigger.dev/docs/tasks/scheduled
+import { schedules, task } from "@trigger.dev/sdk";
 import { serverEnv } from "@app/core/env";
-import { FixtureStore } from "@app/integrations/base";
-import { DbLedger, createServiceClient } from "@app/integrations/db";
-import { ResendAdapter } from "@app/integrations/resend";
-import { sendDailyDigests, sendGateReminders } from "../notify";
+import { createServiceClient } from "@app/integrations/db";
+import { notifyDeps } from "../deps";
+import { sendDailyDigests, sendDraftsReady, sendGateReminders } from "../notify";
 
-function setup() {
-  const env = serverEnv();
-  const db = createServiceClient(env);
-  const resend = new ResendAdapter({ mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) }, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST });
-  return { db, resend, appUrl: env.NEXT_PUBLIC_APP_URL };
-}
+const setup = notifyDeps;
 
 export const gateReminders = schedules.task({ id: "gate-reminders", cron: "15 * * * *", run: async () => { const s = setup(); return sendGateReminders(s.db, s.resend, s.appUrl); } });
 export const dailyDigest = schedules.task({ id: "daily-digest", cron: "0 13 * * *", run: async () => { const s = setup(); return { sent: await sendDailyDigests(s.db, s.resend, s.appUrl) }; } });
+
+/** C5: one "ready" email after an admin releases held drafts (started by the admin release action). */
+export const draftsReady = task({ id: "drafts-ready", run: async (payload: { gateId: string }) => { const s = setup(); return { sent: await sendDraftsReady(s.db, s.resend, s.appUrl, payload.gateId) }; } });
 
 export const accountDeletion = schedules.task({
   id: "account-deletion",

@@ -8,6 +8,7 @@ export const idempotencyKey = {
   render: (docId: string, version: number) => `render:${req(docId, "docId")}:${version}`,
   stripe: (eventId: string) => `stripe:${req(eventId, "eventId")}`,
   razorpay: (eventId: string) => `razorpay:${req(eventId, "eventId")}`,
+  draftsReady: (gateId: string) => `drafts-ready:${req(gateId, "gateId")}`,
 } as const;
 
 function req(value: string, name: string): string {

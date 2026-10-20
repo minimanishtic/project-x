@@ -46,6 +46,9 @@ createServer(async (req, res) => {
       case "/render-assignment":
         localRunner.renderAssignment(b.assignmentId!);
         return send(202, { ok: true });
+      case "/drafts-ready":
+        localRunner.draftsReady(b.gateId!);
+        return send(202, { ok: true });
       case "/complete-token":
         await localRunner.completeToken(b.tokenId!, JSON.parse(b.output ?? "null"));
         return send(200, { ok: true });

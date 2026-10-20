@@ -260,13 +260,13 @@ isOneToOne: false
                   ]
                 },"gates": {
                   Row: {
-                    "campaign_id": string,"created_at": string,"data_json": Json | null,"decided_at": string | null,"decision_json": Json | null,"id": string,"kind": string,"reminded_24h_at": string | null,"reminded_72h_at": string | null,"resumed_at": string | null,"status": string,"token_id": string,"updated_at": string,"user_company_id": string | null
+                    "campaign_id": string,"created_at": string,"data_json": Json | null,"decided_at": string | null,"decision_json": Json | null,"id": string,"kind": string,"ready_at": string | null,"reminded_24h_at": string | null,"reminded_72h_at": string | null,"resumed_at": string | null,"status": string,"token_id": string,"updated_at": string,"user_company_id": string | null
                   }
                   Insert: {
-                    "campaign_id": string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind": string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id": string,"updated_at"?: string,"user_company_id"?: string | null
+                    "campaign_id": string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind": string,"ready_at"?: string | null,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id": string,"updated_at"?: string,"user_company_id"?: string | null
                   }
                   Update: {
-                    "campaign_id"?: string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind"?: string,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id"?: string,"updated_at"?: string,"user_company_id"?: string | null
+                    "campaign_id"?: string,"created_at"?: string,"data_json"?: Json | null,"decided_at"?: string | null,"decision_json"?: Json | null,"id"?: string,"kind"?: string,"ready_at"?: string | null,"reminded_24h_at"?: string | null,"reminded_72h_at"?: string | null,"resumed_at"?: string | null,"status"?: string,"token_id"?: string,"updated_at"?: string,"user_company_id"?: string | null
                   }
                   Relationships: [
                     {

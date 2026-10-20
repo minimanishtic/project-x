@@ -36,8 +36,11 @@ export async function adminEditMessage(db: Db, adminId: string, messageId: strin
   await audit(db, adminId, owner, "outreach.admin_edit", "outreach_messages", messageId, { subject: before.subject, body: before.body }, patch);
 }
 
-/** Release concierge-held drafts for one company to the user (SPEC 4.3). */
-export async function adminRelease(db: Db, adminId: string, userCompanyId: string): Promise<{ assignments: number; messages: number; cvs: number }> {
+/**
+ * Release concierge-held drafts for one company to the user (SPEC 4.3). Marks the company's waiting gate ready (C5), so
+ * reminders start now; the caller starts the "drafts-ready" email for each returned gate id.
+ */
+export async function adminRelease(db: Db, adminId: string, userCompanyId: string): Promise<{ assignments: number; messages: number; cvs: number; readyGateIds: string[] }> {
   const { data: uc } = await db.from("user_companies").select("company_id, campaigns!inner(user_id)").eq("id", userCompanyId).single();
   if (!uc) throw new Error("company not found");
   const owner = (uc.campaigns as unknown as { user_id: string }).user_id;
@@ -49,8 +52,10 @@ export async function adminRelease(db: Db, adminId: string, userCompanyId: strin
     ? await db.from("tailored_cvs").update({ released_to_user: true, status: "ready" }).eq("user_id", owner).in("role_id", roleIds).eq("status", "admin_review").select("id")
     : { data: [] };
   const counts = { assignments: a.data?.length ?? 0, messages: m.data?.length ?? 0, cvs: c.data?.length ?? 0 };
+  const g = await db.from("gates").update({ ready_at: new Date().toISOString() }).eq("user_company_id", userCompanyId).eq("status", "waiting").is("ready_at", null).select("id");
+  if (g.error) throw new Error(`gate ready_at: ${g.error.message}`);
   await audit(db, adminId, owner, "drafts.released", "user_companies", userCompanyId, null, counts);
-  return counts;
+  return { ...counts, readyGateIds: (g.data ?? []).map((r) => r.id) };
 }
 
 /** Live spend per vendor for a campaign (usage_ledger; fixtures excluded). */
