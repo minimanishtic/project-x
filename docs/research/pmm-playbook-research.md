@@ -46,6 +46,7 @@ Each question gets a row here once it has an answer, with its overall confidence
 | 11 | Strong public examples; what reads as AI vs own thinking | High that detection by feel and detectors is unreliable (peer-reviewed); medium for hirer tells and own-thinking signals (B); medium for the examples list (12 checked, but no open candidate take-home exists) | Jakesch, Clark, Kobak, Reinhart, Doshi, Liang, Krishna, Weber-Wulff, OpenAI's withdrawn classifier; employer policies (Anthropic, Zapier, GitLab, Klaviyo, Coder); 357-posting AI-policy tally; about 15 hirer accounts; 12 vetted public examples |
 | 12 | Outreach that gets replies vs ignored; public teardowns of target companies | High for who to contact and referral value (field experiments and labour data); medium for message rules (B accounts plus platform data); medium-low for public teardowns (37-post field study, survivorship bias) | Rajkumar (Science), Brown/Setren/Topa, Burks, Philadelphia Fed, Milkman, Mill (QJE), Bohns, LinkedIn InMail data; about 40 job-seeker and hirer accounts; 37 teardown posts with company-response coding |
 | 13 | Where laid-off PMMs waste time; what to delegate vs keep | High for time use, volume vs quality, interventions and duration effects (peer-reviewed); high for platform rules and severance law (primary); medium for PMM-specific time sinks (Reddit accounts, B) | Krueger & Mueller, van Hooft meta-analysis, Liu meta-analysis, Belot RCT, Kroft, BLS A-36, Paul & Moser; LinkedIn, Indeed, Workable and Greenhouse rules; EEOC/OWBPA; Wiles field experiment; about 40 laid-off PMM accounts with 15 funnels |
+| Part 3 | Founder review notes (2026-10-20): social and review symptoms, funding, layoffs, specialist recruiters, cold-email hooks | Rulings: not graded. Layoffs: low (no source measures PMM hiring after layoffs). Cold-email hooks: medium for observation hooks and subject length, as sales-email proxy only | Manish's review (D149, D150); Revelio, Challenger, Visier, Careerminds; Gong Labs, Hunter, Belkins, Lavender, AiSDR |
 
 ## Part 1: Playbook questions for a senior B2B SaaS product marketer
 
@@ -1562,3 +1563,142 @@ Why some items are human-only:
    - After setbacks, prompt a reset, in line with JOBS II-style setback preparation.
 6. **Run the legal and admin calendar.** Flag severance review and revocation deadlines (21 or 45 days, then 7 days for those 40+), unemployment-insurance filing duties and offer deadlines. Always recommend an attorney for releases. Never advise signing.
 7. **Re-target if the funnel stalls.** If interviews per 20 targeted applications fall below about 1 after 6 weeks, broaden adjacent titles or level before adding volume. *This threshold is our inference.*
+
+## Part 3: Founder review notes (added 2026-10-20)
+
+Manish reviewed the PMM engine's DRAFT items on 2026-10-20 (checklist at /admin/engines/review, D149) and asked for his notes to be added to this playbook. This part is not graded research. Each note is either a **founder ruling**, which overrides Part 1 where they conflict (D107: the KB wins conflicts unless Manish decides otherwise), or a **research request**, answered in the subsection below it with graded evidence in the same format as Part 1. Part 1 is left unchanged so the original evidence stays readable; each note names the Part 1 section it amends. The PDF export (pmm-knowledge-base-part-1.pdf) does not contain this part.
+
+### R1. Visible PMM gaps: also read social media and product reviews (amends Q5, Q6)
+
+**Founder ruling:** PMM symptoms should also be looked for on social media and in product reviews, not only in the company's own published assets.
+
+How this fits Part 1:
+- **Reviews:** Q5 already rates 1–3 star review text and tag counts as underrated (B), and star averages and volume as overrated (A/B). The ruling adds review text as a place to spot symptoms: for example, reviewers describing the product differently from the homepage, or praising a use case the site does not lead with. Star averages and review counts still never count as evidence (Q5, Q7).
+- **Social media:** new. The company's own posts (LinkedIn, X) and executives' public posts can show the same symptoms as the website: a different ICP or value story per channel (the "inconsistent story across touchpoints" problem in Q6), positioning churn, or a launch that the website does not reflect. The source-filtering rule on social media (posts count only from a shown practitioner) applies to claims *about* the market, not to reading a company's own posts as an artifact.
+- Q6's rule still holds: report symptoms, never causes.
+
+### R2. Funding round: a strong hiring signal, even with no PMM posting (amends Q4)
+
+**Founder ruling:** a funding round should count as a strong hiring signal even when no PMM job is posted yet. Funding does not always go into product development, but it is likely to go into growing the business, which includes marketing the product well.
+
+How this fits Part 1: this overrides Q4's "funding alone is weak" and its +1 weight. Part 1's evidence is kept on record so the trade-off is visible: in the backtest, 40% of posting companies vs 31% of non-posting companies had a round (lift 1.3, A sample), and only 23% of 474 funded startups showed any visible staffing signal (B−, vendor). Q4's 3–9 month window and the 12-month cut-off are unchanged unless Manish says otherwise. The new weight is set in the engine (signals.funding_round) and logged in DECISIONS.md.
+
+### R3. Layoffs and hiring freezes: read why before scoring (amends Q4; research request)
+
+**Founder note:** layoff news should be read to confirm why the layoff happened. Is the focus shifting from one place to another? Some layoffs remove roles that became redundant (for example support teams replaced by AI). Layoffs and hiring freezes signal slower growth, not that the company no longer needs PMM roles. More research is needed.
+
+How this fits Part 1: Q4 scores any layoff or hiring freeze in the last 6 months at −3. The research below supports this. The proposed classification replaces the flat −3 once Manish approves it.
+
+#### R3 research: what a layoff says about PMM need (2026-10-20)
+
+**Short answer:** the research supports the founder's note. No source measures PMM hiring after a layoff, so Q4's flat −3 is not supported either way. What the evidence does show: many companies that cut staff are moving headcount to new areas rather than shrinking evenly (B); some laid-off staff are rehired (B); most hiring freezes are partial (B−). No 2024–2026 evidence shows marketing is cut first (the only data is from 2022–23, C). So: classify the layoff first, then score it. Default to neutral; negative only for broad cost cuts or distress; positive only for a pivot with confirmed open GTM or PMM roles or a launch.
+
+**Findings:**
+
+| # | Finding | Grade |
+| --- | --- | --- |
+| F1 | Companies that blamed layoffs on AI had grown AI roles about 11% and cut non-AI roles by more than 3% in the two years before, while peers held non-AI roles flat. Nearly half showed no consistent shift toward AI, so the stated reason can be cover ([Revelio Labs](https://www.reveliolabs.com/news/ai-and-work/is-ai-just-a-scapegoat-for-layoffs), Aug 2026; vendor, cohort size not published). | B |
+| F2 | US announced cuts in 2026 through August, by stated reason: AI 116,175; market/economic 105,335; closing 91,373; restructuring 73,649; cost-cutting 35,873; acquisition/merger 16,254. Technology led both cuts (155,126) and announced hiring plans (19,751): the same sector cuts and hires, and the stated reason is public ([Challenger, Aug 2026](https://www.challengergray.com/wp-content/uploads/2026/09/Challenger-Report-August-2026.pdf)). | A (counts) |
+| F3 | About 5.3% of laid-off staff are rehired by the same company, on average just under 6 months later; managers 68% more often than individual contributors ([Visier](https://www.visier.com/blog/true-cost-layoff-boomerangs/), 2.4M employees at 142 enterprises, Feb 2026; vendor with method). | B |
+| F4 | Former employees were 3.4% of US new hires at the end of 2025, up from 3.1% in 2023; not split by function ([Revelio Labs](https://www.reveliolabs.com/blog/boomerang-hiring-business-insider), Sep 2026). | B |
+| F5 | Of 600 US HR staff (Aug 2025), 66.7% had a hiring freeze: 22.1% froze all roles, 44.6% only some departments or roles ([Careerminds](https://careerminds.com/blog/career-frameworks-report)). No data shows revenue or GTM roles are exempt. | B− |
+| F6 | Whatfix cut about 6% of staff (about 4% in GTM) to align GTM with its AI-first products (Dec 2025); Salesforce cut 1,000+ roles while hiring sales staff for Agentforce (Feb 2025). In both, GTM was restructured, not removed ([Outlook Business](https://www.outlookbusiness.com/amp/story/news/warburg-pincus-backed-whatfix-lays-off-6-employees-after-ai-adoption-hits-growth); [SalesforceBen](https://www.salesforceben.com/salesforce-lays-off-over-1000-workers-to-make-room-for-ai-focused-roles/)). | C (single cases) |
+| F7 | In 1,157 LinkedIn profiles laid off Nov 2022–Jan 2023, marketing was 7.1%, HR and recruiting 27.8%, software engineers 22.1% ([365 Data Science](https://365datascience.com/trending/who-was-affected-by-the-2022-2023-tech-layoffs/); convenience sample; older than 24 months, flagged). | C |
+| F8 | California WARN notices list job titles in detail for some companies (Meta) and only business units for others (Salesforce); individual contributors were hit harder than managers ([WARNTracker](https://www.warntracker.com/blog/by-role-and-level); 2022–23, flagged). | C |
+| F9 | 30.7% of PMA survey respondents reported more investment in PMM ([PMA State of PMM 2025](https://www.productmarketingalliance.com/state-of-product-marketing-report-2025/); sample size not disclosed). | C |
+
+**Proposed classification (not yet adopted in the engine):**
+
+| Type | How to detect it from public sources | Effect on PMM-need score | Grade |
+| --- | --- | --- | --- |
+| **Broad cost cut** (across the board, 10%+, "efficiency", guidance cut) | CEO memo, 8-K item 2.05, earnings call, Challenger reason "cost-cutting" or "market/economic", cuts across many functions | Negative | B (F2); the link to PMM need is inferred (C) |
+| **Targeted removal of one non-marketing function** (support, ops or recruiting replaced by AI) | Memo or press names the team; WARN titles; posts from that team | Neutral | C (F1, F6) |
+| **Strategic pivot or reallocation** (new AI line, upmarket move, new segment) | Memo says "refocus" or "invest in X"; a new launch; open roles in the new area | Positive, only with a dated launch, repositioning or open GTM/PMM role | C (F1, F6) |
+| **Post-acquisition consolidation** | A deal closed in the last 12 months; duplicate teams cut | Neutral to slightly negative; positive only with an announced rebrand or combined launch | C |
+| **Distress** (closing, bankruptcy, down round, repeated cuts) | Closing or bankruptcy news; 2+ layoff events in 12 months | Strongly negative | B (F2 categories); the threshold is C |
+| **Partial hiring freeze** | The freeze's stated scope; whether job postings continue | Neutral if marketing or GTM postings stay open; negative if all postings stop | B− (F5) |
+| **Reason unknown** | No memo, filing or press names the reason or the teams | Slightly negative, not −3 | C |
+
+**Claims rejected:**
+
+| Claim seen | Why it was dropped |
+| --- | --- |
+| "Revenue and GTM roles are usually exempt from freezes" | Only in uncited HR glossaries. |
+| Salesforce "support cut from 9,000 to 5,000, hiring 3,000 to 5,000 salespeople" | The source page could not be opened. |
+| Gartner CMO Spend Survey labour-cut figures; Axios "almost half of HR in tech laid off" | The pages could not be opened. |
+| "27% of marketing departments hit" (Chief Marketer) | 2023, no sample published. |
+
+**Proposed agent rules (not yet adopted in the engine):**
+1. Never score a layoff before naming its type, and cite where the reason came from (memo, 8-K, earnings call, press, WARN), with source_url and observed_at.
+2. If neither the reason nor the teams cut can be found, mark it "unclassified" and score it slightly negative, not −3.
+3. A layoff limited to support, ops or recruiting is neutral for PMM need.
+4. A pivot scores positive only with a dated launch, repositioning or open GTM/PMM role.
+5. Two or more layoff events in 12 months, a closing or a guidance cut is strongly negative, whatever the stated reason.
+6. Score a hiring freeze by checking live postings: marketing or GTM roles still posted means neutral.
+7. Show the user the layoff type and its evidence, never only the number.
+
+**Gap:** no source measures PMM hiring after a layoff, by function. Closing it would need function-level data (Revelio, LinkedIn) or our own backtest of companies with layoffs against their later PMM postings.
+
+**Sources opened (accessed 2026-10-20):** Revelio Labs, AI layoffs (2026-08-25) and boomerang hiring (2026-09-29); Challenger Report, August 2026; Visier, layoff boomerangs (2026-02-11); Careerminds, career frameworks report (survey Aug 2025); Outlook Business, Whatfix (2025-12-09); SalesforceBen (2025-02-04); 365 Data Science (data 2023); WARNTracker (data 2022–23); PMA State of PMM 2025; SaaStr on ICONIQ 2025 GTM (nothing usable); Chief Marketer (2023-03-31). Gartner, Axios and TechRepublic pages could not be opened. Research run by a Claude Code subagent; URLs as reported by it, not re-opened by the main session.
+
+### R4. Recruiters: find specialist recruiters and rank them separately (amends Q12)
+
+**Founder ruling:** some recruiters specialise in tech, marketing or product hiring. Identify them separately from general recruiters and rank them higher, or highlight them.
+
+How this fits Part 1: Q12 places "the recruiter" fourth, for logistics and a fast screen (C), with one recruiter row at every stage. The ruling splits that row: a recruiter whose title or profile shows a marketing, product or GTM focus (for example "Technical Recruiter, Marketing" or "GTM Talent Partner") ranks above a general recruiter. Q12's order (referral, weak ties, hiring manager after applying) is unchanged. Agency recruiters are not covered by this ruling.
+
+### R5. Cold-email hooks: learn from outreach agencies (amends Q12; research request)
+
+**Founder note:** include the cold-email hooks that work best, from guides and tutorials published by outreach agencies. They are written for sales, not job applications, but many lessons transfer. For example, a "meme hook" is said to work well when writing to marketing firms.
+
+How this fits Part 1: Q12's message rules come from job-seeker and hirer accounts and platform data. Sales cold email is a proxy for job-seeker outreach, and it is marked as such below.
+
+#### R5 research: cold-email hooks (2026-10-20)
+
+**Short answer:** the hook with the best support is the one the engine already uses: open on one specific, dated observation about the company. Personalised openers roughly doubled reply rates in two large vendor datasets. Short subject lines (2–6 words, no numbers) and a low-friction "interest" ask also have data behind them. The meme hook has no supporting data: one matched test found no reply gain and fewer meetings, and no source measured memes sent to marketers or senior hiring managers. **Every source below studies sellers emailing buyers and sells email tooling. All of it is proxy evidence for job-seeker outreach, graded B at most.** Open rates are weak evidence because of Apple Mail privacy.
+
+**Hooks:**
+
+| Hook | What it is | Example (PMM to a VP Marketing) | Evidence | Grade |
+| --- | --- | --- | --- | --- |
+| **Observation / trigger** | Opens on one specific, dated, public event at the company | "Saw the Oct 9 move to usage-based pricing. Re: Sr PMM (JR-4412): I repackaged pricing at Acme and lifted expansion 18%. Who owns the migration story for existing customers?" | Two personalised elements: 5.6% vs 3.6% replies ([Hunter](https://hunter.io/the-state-of-cold-email), 31M emails, 2025). Personalised 7% vs 3% ([Belkins](https://belkins.io/blog/b2b-cold-email-subject-line-statistics), 5.5M emails, 2024). Marketers reply to specific campaign observations ([Lavender](https://www.lavender.ai/blog/benchmark-learnings-emailing-marketing), 2026). | B (proxy) |
+| **Problem in their words** | Names one likely problem, without a pitch | "Three new ICP pages in a quarter usually means sales is asking which one to lead with." | Pitching early cut replies by up to 57%; use the prospect's language ([Gong Labs](https://www.gong.io/resources/labs/does-cold-email-even-work-any-more-heres-what-the-data-says/), 28M+ emails, Jul 2025). No clean data on problem-only openers. | C (proxy) |
+| **Poke the bear** | A neutral question that surfaces a gap they may not have noticed | "How are you deciding which of the three segments gets the Q1 launch budget?" | Josh Braun's method ([11x summary](https://www.11x.ai/guides/josh-braun-cold-outreach-method), Aug 2026). No data. | C (proxy) |
+| **Credential (social proof)** | One result with a number, early | "Built the battlecards that moved win rate against a top rival from 31% to 44%." | Recommended by Gong, which also warns against pitching early. No isolated test. | C (proxy) |
+| **Interest ask** | Asks whether they are interested, not for a meeting | "Want the one-page version of the migration plan?" | The interest ask led for cold emails, measured by meetings booked within 10 days ([Gong Labs](https://www.gong.io/resources/labs/this-surprising-cold-email-cta-will-help-you-book-a-lot-more-meetings/), 304,174 emails). Published May 2020: older than 24 months, flagged. | B (proxy, old) |
+| **Short subject line** | 2–6 words that read like an internal email | "pricing migration story" | 2–4 words best (Belkins, 5.5M); 5–6 words best (Hunter). Question subject lines had the most opens (Belkins). Numbers or salesy words in the subject lowered opens (Gong; method not shown). | B (proxy) |
+| **Permission opener** | "Mind if I ask…" | "Mind if I share one idea on the launch?" | Cold calls only: no difference from other openers ([Gong Labs](https://www.gong.io/resources/labs/the-best-and-worst-cold-call-openers-backed-by-data-from-300m-calls/), 300M+ calls, Jul 2024). No email data. | C (proxy) |
+
+**The meme / GIF / image hook:**
+- In one matched test, the meme version got 5.39% replies vs 5.32% without, and booked fewer meetings (0.625% vs 0.718%). No sample size was given ([AiSDR](https://aisdr.com/blog/ai-memes-cold-email-test/), Jul 2026). **C**
+- Images, attachments and emojis had no meaningful effect on replies (Hunter, 31M emails, 2025). **B**
+- No source measured memes sent to marketers or to senior hiring managers. The "meme hook works with marketing firms" example stays an anecdote.
+- Risks: rich media is said to lower inbox placement ([Smartlead](https://www.smartlead.ai/blog/do-images-send-your-emails-to-spam), no sample: not verified). Two vendors advise against humour or memes with senior buyers (opinion).
+- **Verdict:** not in the first email. At most, an optional touch the user turns on, late in a sequence, for companies with a clearly playful brand voice. Default off.
+
+**Where this agrees or conflicts with Part 1 and the engine:**
+- **Agrees:** the opening on a dated, observed signal (Q7, Q12, engine email check 5); the 25–50 word target under the 100-word cap (20–39 words did best in Hunter's 34M emails, 2022–24, but the gap to 60–99 words was small); no tracking (tracked emails got 4.4% vs 7.4% replies, Hunter); few contacts per company (1–2 contacts did better than 3+, 5.1% vs 3.5%, Hunter; D119 already sets the number).
+- **Conflicts with Q12:** Q12 recommends "a concrete, near-term ask" such as "15 minutes Thursday or Friday?", backed by the Milkman field experiment (A). The sales data favours an interest ask over a meeting ask. These are different audiences: Q12 measures people asking strangers for help, the sales data measures buyers. Not decided; listed for Manish.
+- **Banned phrases:** Braun's "Would it be worth a quick look?" is close to the banned "worth 15 minutes?". Keep the ban; the interest-ask idea is adapted as an offer of the brief ("Want the one-pager?").
+- **Numbers:** keep the proof point with a number in the body; never put numbers in the subject.
+- **Attachments:** the engine's note carries one link to the brief, not an attachment. Whether an attachment hurts deliverability on a first cold email is not verified.
+
+**Claims rejected:**
+
+| Claim seen | Why it was dropped |
+| --- | --- |
+| "Timeline hooks 10.01% vs problem hooks 4.39%" (Instantly, Digital Bloom) | No sample or method, and the sources cite each other. |
+| "Company-news openers tripled exec replies" (credited to Gong) | The original could not be found. |
+| "One image lifts replies almost 20%" and "no deliverability difference" (lemlist) | No sample or method disclosed. |
+| "GIFs cut opens 16%" (Reply.io) | The page could not be opened. |
+| "Rich media cuts inbox placement 18%" (Smartlead) | No sample. Kept only as a risk to check. |
+
+**Proposed agent rules (proxy evidence; not yet adopted in the engine):**
+1. Open with one dated, sourced observation about the company. Never open with a generic pain point.
+2. Name one likely problem in the company's own language; give the proof point before anything about yourself.
+3. Subject line: 2–6 words, no numbers, no hype; a short question is fine.
+4. Plain text only in the first email: no images, GIFs, memes or emojis. Humour only if the user turns it on, and never in the first message.
+5. Keep the 25–50 word target and the 100-word cap.
+6. Label these rules "proxy evidence (sales email)" until reply data from our own users replaces them.
+
+**Sources opened (accessed 2026-10-20):** Lavender, [cold email benchmark report](https://www.lavender.ai/blog/the-cold-email-benchmark-report) (2026-03-30) and [emailing marketing](https://www.lavender.ai/blog/benchmark-learnings-emailing-marketing) (2026-03-10); Gong Labs, [interest CTA](https://www.gong.io/resources/labs/this-surprising-cold-email-cta-will-help-you-book-a-lot-more-meetings/) (2020-05-27), [does cold email work](https://www.gong.io/resources/labs/does-cold-email-even-work-any-more-heres-what-the-data-says/) (2025-07-24), [cold call openers](https://www.gong.io/resources/labs/the-best-and-worst-cold-call-openers-backed-by-data-from-300m-calls/) (2024-07-24); Hunter, [state of cold email](https://hunter.io/the-state-of-cold-email) (2026) and [word count](https://hunter.io/blog/cold-email-word-count) (data 2022–24); [Belkins subject lines](https://belkins.io/blog/b2b-cold-email-subject-line-statistics) (2025-08-06); [Instantly greeting benchmarks](https://instantly.ai/blog/email-greeting-benchmarks-2026-industry-standards-for-reply-rates-open-rates/) (2026-03-30); [Digital Bloom](https://thedigitalbloom.com/learn/cold-outbound-reply-rate-benchmarks/); [AiSDR meme test](https://aisdr.com/blog/ai-memes-cold-email-test/) (2026-07-28); [lemlist images](https://www.lemlist.com/blog/images-cold-email-deliverability) (2025-11-27); [Smartlead images](https://www.smartlead.ai/blog/do-images-send-your-emails-to-spam) (2026-09-30); [Zeliq](https://www.zeliq.com/blog/funny-follow-up-email) (2026-05-06); [11x on Josh Braun](https://www.11x.ai/guides/josh-braun-cold-outreach-method) (2026-08-12). Gong's 85M-email guide is gated and was not read. Research run by a Claude Code subagent; URLs as reported by it, not re-opened by the main session.
