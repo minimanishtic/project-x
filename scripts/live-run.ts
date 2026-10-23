@@ -1,5 +1,5 @@
 // Phase 1 exit check (task 1.17): one live run on a real CV. Live everywhere except contacts (fixtures).
-//   DEV_MAX_LLM_USD=20 FIXTURE_MODE=record pnpm live-run --cv "~/Downloads/Product Manager.pdf" --prefs ./my-preferences.json
+//   DEV_MAX_LLM_USD=10 FIXTURE_MODE=record pnpm live-run --engine pmm --cv fixtures/cv/pmm-senior.pdf --prefs fixtures/cv/pmm-preferences.json
 //     [--deep-dives 3] [--signals-top-n 40] [--max-searches 8] [--search-cache off|on]
 // Needs ANTHROPIC_API_KEY (stops at DEV_MAX_LLM_USD) and APIFY_TOKEN (job listings fallback; ATS feeds are keyless).
 // Output goes to evals/reports/live-<timestamp>/ (git-ignored): CV, shortlist, briefs, PDFs, costs, rating sheet.
@@ -8,7 +8,7 @@ import { extname, join } from "node:path";
 import { serverEnv } from "@app/core/env";
 import { FixtureStore, MemoryLedger } from "@app/integrations/base";
 import { AtsFeeds, ApifyJobs, CareersPage, type ApifySource } from "@app/integrations/jobs";
-import { Preferences } from "@app/schemas";
+import { EngineFunction, LAUNCH_FUNCTION, Preferences } from "@app/schemas";
 import { evalLlm } from "../evals/src/llm";
 import { LIVE_DEFAULTS, MeteredLlm, runLive } from "../evals/src/live";
 
@@ -32,8 +32,9 @@ async function main() {
   }
   const cvPath = arg("cv");
   const prefsPath = arg("prefs");
-  if (!cvPath || !prefsPath) throw new Error('usage: pnpm live-run --cv "<pdf|docx>" --prefs <preferences.json> [--deep-dives 3]');
+  if (!cvPath || !prefsPath) throw new Error('usage: pnpm live-run [--engine pmm] --cv "<pdf|docx>" --prefs <preferences.json> [--deep-dives 3]');
   const preferences = Preferences.parse(JSON.parse(readFileSync(prefsPath, "utf8")));
+  const engine = EngineFunction.parse(arg("engine") ?? LAUNCH_FUNCTION);
 
   const ledger = new MemoryLedger();
   const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger };
@@ -54,6 +55,7 @@ async function main() {
     outDir,
     now,
     deepDives: Number(arg("deep-dives") ?? 3),
+    engine,
     settings: {
       signals_top_n: Number(arg("signals-top-n") ?? LIVE_DEFAULTS.signals_top_n),
       max_searches_per_company: Number(arg("max-searches") ?? LIVE_DEFAULTS.max_searches_per_company),

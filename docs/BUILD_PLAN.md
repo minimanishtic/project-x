@@ -266,7 +266,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] C6 Copy-and-send: follow-up copy buttons and "I sent it"; follow-up due dates from the sent date; "tracking" only after sending; hide Gmail statuses and the send cron (D133).
 - [ ] C7 Status visibility: retrying and queued states; auto-refresh while any run is active.
 - [ ] C8 A1 CV-parse false positives (glued PDF text, curly quotes).
-- [ ] C9 `live-run --engine pmm`; fictional senior PMM CV and preferences in `fixtures/cv/` (Manish reviews the CV first).
+- [ ] C9 `live-run --engine pmm`; fictional senior PMM CV and preferences in `fixtures/cv/` (Manish reviews the CV first). Built 2026-10-23: `--engine` (default pmm); fixtures/cv/pmm-senior.txt (reviewed source), .pdf (`pnpm cv:pdf`, no hyphenation), pmm-preferences.json; demo dry run test. Waiting on Manish's review of the CV and preferences.
 - [ ] C10 Refund and cancellation page draft; refresh `docs/SETUP_CHECKLIST.md` (still says Stripe).
 
 **Validation (M decides)**

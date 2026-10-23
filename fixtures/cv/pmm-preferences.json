@@ -1,0 +1,15 @@
+{
+  "_note": "FICTIONAL test user for the first live PMM run (C9, D159). Keys starting with _ are review notes; the Preferences schema strips them.",
+  "target_markets": ["US"],
+  "locations": { "preferred": ["Remote", "Austin, TX"], "relocation_ok": [], "excluded_onsite": [] },
+  "remote": "remote_or_hybrid",
+  "seniority_levels": ["senior_manager", "director"],
+  "min_years_required": 7,
+  "company_stages": ["series_b", "series_c", "growth"],
+  "industries_in": ["B2B SaaS", "Data and analytics", "Developer tools"],
+  "industries_out": ["Gambling", "Crypto"],
+  "role_families_out": ["Sales", "Recruiter", "Intern"],
+  "target_lanes": ["product_marketing"],
+  "salary_floor": { "amount": 170000, "currency": "USD" },
+  "notes": "Prefers companies with a product-led or hybrid sales motion."
+}

@@ -1,6 +1,6 @@
 // Synthetic CV fixtures for tests. Fictional person; never real user data.
 import { Document as DocxDocument, Packer, Paragraph } from "docx";
-import { Document, Page, Text, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Font, Page, Text, renderToBuffer } from "@react-pdf/renderer";
 import { createElement as h } from "react";
 
 export const SYNTHETIC_CV_LINES = [
@@ -22,6 +22,11 @@ export const SYNTHETIC_CV_LINES = [
 export async function syntheticPdf(lines: string[] = SYNTHETIC_CV_LINES): Promise<Uint8Array> {
   const doc = h(Document, null, h(Page, { size: "A4" }, ...lines.map((l, i) => h(Text, { key: i }, l))));
   return new Uint8Array(await renderToBuffer(doc as never));
+}
+
+/** Turns off react-pdf's word hyphenation ("inter- views"), which a Word or Google Docs export would not add. */
+export function noHyphenation(): void {
+  Font.registerHyphenationCallback((word) => [word]);
 }
 
 export async function blankPdf(): Promise<Uint8Array> {

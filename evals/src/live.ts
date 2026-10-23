@@ -17,7 +17,7 @@ import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/do
 import { loadEngine } from "@app/engines";
 import type { MemoryLedger } from "@app/integrations/base";
 import type { SearchTrace, StructuredRequest, StructuredResult } from "@app/integrations/claude";
-import { ASSIGNMENT_LAYOUTS, assignmentLimits, type Brief, type CanonicalCv, type CompanyCandidate, type Preferences, type ProblemCandidate } from "@app/schemas";
+import { ASSIGNMENT_LAYOUTS, assignmentLimits, LAUNCH_FUNCTION, type Brief, type CanonicalCv, type CompanyCandidate, type EngineFunction, type Preferences, type ProblemCandidate } from "@app/schemas";
 import type { z } from "zod";
 import { findRoles, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
 import { collectHiringLeads, type HiringLead, type LeadQuery } from "../../trigger/src/stages/discovery";
@@ -114,6 +114,8 @@ export interface LiveRunInput {
   now: Date;
   deepDives: number;
   settings: LiveSettings;
+  /** Engine to run (C9). Default: the launch function, PMM (D143). */
+  engine?: EngineFunction;
   /** Where the search cache lives when settings.search_cache is on. */
   cachePath?: string;
   log?: (line: string) => void;
@@ -132,7 +134,8 @@ const csv = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd: number; vendorUsd: number; errors: string[] }> {
   const log = i.log ?? (() => {});
-  const loaded = loadEngine("product");
+  const fn = i.engine ?? LAUNCH_FUNCTION;
+  const loaded = loadEngine(fn);
   const engine = loaded.config;
   const out = (name: string, content: string | Uint8Array) => writeFileSync(join(i.outDir, name), content);
   mkdirSync(join(i.outDir, "companies"), { recursive: true });
@@ -189,7 +192,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
     mkdirSync(join(i.outDir, dir), { recursive: true });
     try {
       log(`3/6 research ${c.name}`);
-      const a6 = await runAgent(A6ResearchAnalyst, { company: c, as_of: i.now.toISOString().slice(0, 10), function: "product" }, actx(`3-research:${c.domain}`));
+      const a6 = await runAgent(A6ResearchAnalyst, { company: c, as_of: i.now.toISOString().slice(0, 10), function: fn }, actx(`3-research:${c.domain}`));
       const brief = finaliseBrief(a6.output, c.domain, i.now);
       checks.push(`${c.name}: brief claims all cited: ${brief.claims.every((x) => x.source_url.startsWith("http") && x.observed_at) ? "yes" : "NO"} (${brief.claims.length} kept, ${brief.dropped_claims} dropped)`);
 
@@ -330,7 +333,7 @@ function rolesMarkdown(c: CompanyCandidate, via: string, total: number, matched:
 function readme(i: LiveRunInput, steps: StepCost[], vendorUsd: number, checks: string[], errors: string[], items: number): string {
   const llm = i.llm.total();
   return [
-    `# Live run ${i.now.toISOString()}`, "",
+    `# Live run ${i.now.toISOString()}`, "", `Engine: ${i.engine ?? LAUNCH_FUNCTION}.`, "",
     "Live: CV parsing, discovery leads from job boards (Apify), company discovery (web search, required), hiring signals, fit scoring, research (Claude with web search), problems, assignments, critic, job listings (ATS feeds, careers pages, Apify), role matching, email text.",
     "Fixtures: contacts only (Apollo Free plan).", "",
     `Settings: signals_top_n ${i.settings.signals_top_n}, max_searches_per_company ${i.settings.max_searches_per_company}, search_cache ${i.settings.search_cache ? "on" : "off"}, Claude web search, no replay of recordings.`, "",

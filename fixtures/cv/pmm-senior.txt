@@ -1,0 +1,20 @@
+Jordan Ellis
+Senior Product Marketing Manager, B2B SaaS. Austin, TX. jordan.ellis@example.com
+Experience
+Fieldnote Software, Senior Product Marketing Manager, 2022-04 to 2026-08
+Owned positioning and messaging for the analytics product line (mid-market and enterprise segments, $38M ARR).
+Led the go-to-market for the AI forecasting add-on: launch plan, pricing page, sales enablement and a 6-week beta program; 140 customers bought it in the first two quarters.
+Rebuilt the messaging framework and homepage after 32 customer interviews; demo-request conversion on the homepage rose from 1.9% to 2.7%.
+Ran a win/loss program (60 interviews a year) and turned it into battlecards for 4 competitors; competitive win rate rose from 31% to 39% in 3 quarters.
+Built and managed a team of 3 product marketers; partnered with the CRO and VP Product on the annual company narrative.
+Built an internal tool with the Claude API that drafts first-pass battlecard updates from win/loss notes, cutting update time from 2 days to half a day.
+Corvid Data, Product Marketing Manager, 2019-01 to 2022-03
+Launched 3 major releases of the data integration platform, each with a launch brief, talk track and pitch deck for 45 account executives.
+Created the persona and segmentation work used by demand generation; pipeline from targeted campaigns grew from $4.1M to $6.8M in one year.
+Ran the pricing and packaging survey (1,200 responses) behind the move from 2 to 3 plan tiers.
+Tallyhand, Marketing Manager, 2015-06 to 2018-12
+Ran email and webinar programs for an SMB accounting SaaS; marketing-sourced pipeline rose 45% year over year.
+Wrote website copy and sales collateral for 2 product launches.
+Education
+University of Texas at Austin, BBA Marketing, 2015
+Skills: Positioning, messaging, product launches, sales enablement, competitive intelligence, win/loss analysis, pricing research, customer research
