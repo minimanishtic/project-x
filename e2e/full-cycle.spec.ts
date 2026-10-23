@@ -81,7 +81,8 @@ test("full cycle in the browser", async ({ page }) => {
   // Gate 3: approve the assignment.
   await reloadUntil(page, "/app", "Review an assignment");
   await page.getByRole("link", { name: "Review an assignment" }).click();
-  await expect(page.getByText("Three moves, in order")).toBeVisible();
+  // PMM brief layout (kb_brief): the brief plus a short note (D143).
+  await expect(page.getByText("Note to send with the brief")).toBeVisible();
   await clickAndWait(page, "Approve this assignment", /\/decision$/);
 
   // Gate 4: roles and CV.
