@@ -2,11 +2,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { withUser } from "@/lib/api";
+import { hasActiveSubscription } from "@/lib/billing";
 
 const Body = z.object({ kind: z.enum(["pdf", "docx"]) });
 
 export async function POST(request: NextRequest) {
   return withUser(async (user, db) => {
+    // Onboarding order is sign in, pay, CV (D139): no upload or parse spend before a subscription.
+    if (!(await hasActiveSubscription(db, user.id))) return NextResponse.json({ error: "Start your subscription first." }, { status: 402 });
     const parsed = Body.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return NextResponse.json({ error: "Upload a PDF or a Word (.docx) file." }, { status: 400 });
     const path = `${user.id}/cv-${Date.now()}.${parsed.data.kind}`;

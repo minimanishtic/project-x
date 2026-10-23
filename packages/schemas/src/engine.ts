@@ -7,7 +7,7 @@ import { CompanyStage } from "./preferences";
 // Every content item may carry `source` (e.g. "gods-i:agents/prefilter.py:9-14") and `draft: true`
 // until the founder approves it (CLAUDE.md: never invent practitioner knowledge).
 
-// "pmm": product marketing / demand gen, US B2B SaaS (D93). Not offered in the app until its engine is approved.
+// "pmm": product marketing / demand gen, US B2B SaaS (D93). The only function offered in the app (OfferedFunction, D143).
 export const EngineFunction = z.enum(["product", "bd", "sales", "marketing", "project_management", "hr", "pmm"]);
 export type EngineFunction = z.infer<typeof EngineFunction>;
 

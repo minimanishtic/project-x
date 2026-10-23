@@ -36,6 +36,7 @@ import {
   Brief,
   CanonicalCv,
   EngineConfig,
+  LAUNCH_FUNCTION,
   Preferences,
   type CompanyStage,
   type EngineFunction,
@@ -143,7 +144,7 @@ async function loadCampaign(db: Db, campaignId: string): Promise<Loaded> {
       cv: CanonicalCv.parse(p.cv_json),
       preferences: Preferences.parse(p.preferences_json),
       concierge: p.concierge,
-      function: (p.function ?? "product") as EngineFunction,
+      function: (p.function ?? LAUNCH_FUNCTION) as EngineFunction,
       email: p.email,
     },
   };

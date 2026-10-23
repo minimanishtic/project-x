@@ -3,6 +3,7 @@ export * from "./gates";
 export * from "./engine";
 export * from "./cv";
 export * from "./preferences";
+export * from "./profile";
 export * from "./company";
 export * from "./brief";
 export * from "./assignment";

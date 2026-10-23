@@ -260,7 +260,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Code (C; each with tests and pnpm verify). Order (D136): C1, C5, then C2 onward.**
 - [x] C1 Deployed env check: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_APP_URL; refuse a deployed preview unless FIXTURE_MODE=off (D137). Done 2026-10-20: any APP_ENV other than local needs FIXTURE_MODE=off and both URLs set and not localhost (packages/core/src/env.ts).
 - [x] C2 Engines in deployed workers (D140): try Trigger.dev's additionalFiles extension for ../engines and prove it with a local trigger build; if it cannot reach ../engines, bundle the engine YAML into the worker code. Plus an engine release step (register plus release a version; production pins released only). Built 2026-10-20 (D148): engines bundled into the code (`pnpm engines:bundle`, drift test), admin release page /admin/engines. Q49 resolved by option (a): Manish reviewed every checklist item at /admin/engines/review (D149 to D154); PMM 0.5.4 has no DRAFT items on the release checklist, so the release button now works.
-- [ ] C3 PMM function: migration for `pmm`, `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139).
+- [x] C3 PMM function: migration for `pmm`, `/api/profile`, onboarding function from the source page, PMM lanes; hide product, B2C BD and India (S.4, S.5). Onboarding order: sign in, pay, CV (D139). Done 2026-10-23 (D162): function fixed to pmm, lanes from the engine, US only, pay before CV with a 402 guard on CV upload and parse; migration applied locally only.
 - [ ] C4 Landing page `/pmm` (level line, "Start for $99/month" to checkout), built as a template so a later function page reuses it; source page on the subscription (Razorpay notes plus `subscriptions.source_page`) and a first-party click counter, kept so a second page can be compared later (D131). No `/bd` page (D143).
 - [x] C5 Concierge hold: no user emails while drafts are held; "ready" email on release; hold status label; admin brief edit. Done 2026-10-20: gates.ready_at (null while held) gates the gate-ready email, reminders and digest; release starts the drafts-ready email; "With our team" status; admin edits a held brief as a new held version. Open: Q47 (7-day gate timeout during the hold).
 - [ ] C6 Copy-and-send: follow-up copy buttons and "I sent it"; follow-up due dates from the sent date; "tracking" only after sending; hide Gmail statuses and the send cron (D133).
@@ -299,8 +299,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
   5. [ ] **d) Successful renewal verified (Q42)** against the deployed test-mode webhook, once Razorpay answers ticket 21372582. Deadline: before the first live customer's first renewal date.
   6. [ ] **e) Brand decision (Q41, D7):** gates only the custom domain and any live payment.
   7. [ ] **b) Live-mode webhook** on the custom production domain (never a preview URL), separate from the test-mode one, with its own secret; live keys. After step 6.
-- [ ] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code.
-- [ ] S.5 Function picker: offer only the PMM engine; product management and B2C BD/category hidden (D93, D143).
+- [x] S.4 US only (D99): hide India paths in the product (markets, Naukri, India send windows) without deleting the code. Done 2026-10-23 (D162): no market choice or INR in onboarding; the API refuses IN.
+- [x] S.5 Function picker: offer only the PMM engine; product management and B2C BD/category hidden (D93, D143). Done 2026-10-23 (D162): OfferedFunction is pmm only.
 - [ ] S.6 Planned features from BRIEF (rolling replacement, status and next action, weekly scoreboard, connection-note and post-idea drafts): spec first (Q24).
 
 ---

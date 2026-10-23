@@ -3,7 +3,7 @@ import { A1ProfileParser, runAgent, toCanonicalCv, type LlmClient } from "@app/a
 import { CvIngestError, DOCX_MIME, PDF_MIME, extractCvText } from "@app/docs";
 import { loadEngine } from "@app/engines";
 import type { Db } from "@app/integrations/db";
-import type { EngineFunction } from "@app/schemas";
+import { LAUNCH_FUNCTION, type EngineFunction } from "@app/schemas";
 
 export type ParseCvResult = { ok: true; roles: number } | { ok: false; error: string };
 
@@ -18,7 +18,7 @@ export async function parseCv(deps: { db: Db; llm: LlmClient }, userId: string, 
     return fail(deps.db, userId, e instanceof CvIngestError ? e.message : "We could not read this file.");
   }
   const { data: p } = await deps.db.from("profiles").select("function").eq("user_id", userId).single();
-  const engine = loadEngine((p?.function ?? "product") as EngineFunction).config;
+  const engine = loadEngine((p?.function ?? LAUNCH_FUNCTION) as EngineFunction).config;
   try {
     const r = await runAgent(A1ProfileParser, { cvText: text }, { llm: deps.llm, engine, call: { userId, campaignId: null, step: "cv_parse" } });
     const cv = toCanonicalCv(r.output);

@@ -16,6 +16,9 @@ const env = {
   SUPABASE_DB_URL: status.DB_URL!,
   LOCAL_WORKER_PORT: "3901",
   MAILPIT_URL: status.MAILPIT_URL ?? "http://127.0.0.1:54324",
+  // Empty, not unset: next dev loads apps/web/.env.local only for unset keys, and a Razorpay key there would hide the
+  // local test subscription this test pays with.
+  RAZORPAY_KEY_ID: "",
 };
 Object.assign(process.env, env);
 

@@ -54,7 +54,9 @@ test("full cycle in the browser", async ({ page }) => {
   await db.connect();
   await db.query(`update profiles set concierge=false where email=$1`, [email]);
 
-  // Gate 1 inputs: CV, preferences, payment, start.
+  // Gate 1 inputs in the onboarding order (D139): payment, CV, preferences, start.
+  await clickAndWait(page, "Activate local test subscription", /^\/api\/dev\/test-subscription$/);
+  await expect(page.getByText("Active. Cancel anytime from settings.")).toBeVisible();
   // Wait for the browser to finish uploading and request parsing before reloading (a reload would cancel it).
   const parseRequested = page.waitForResponse((r) => r.url().endsWith("/api/cv/parse") && r.status() === 202, { timeout: 180_000 });
   await page.locator("input#cv").setInputFiles({ name: "cv.pdf", mimeType: "application/pdf", buffer: Buffer.from(await syntheticPdf()) });
@@ -62,8 +64,6 @@ test("full cycle in the browser", async ({ page }) => {
   await reloadUntil(page, "/onboarding", "Example Payments Pvt Ltd");
   await page.getByLabel("Industries you want").fill("fintech");
   await clickAndWait(page, "Save preferences", /^\/api\/profile$/);
-  await clickAndWait(page, "Activate local test subscription", /^\/api\/dev\/test-subscription$/);
-  await expect(page.getByText("Active. Cancel anytime from settings.")).toBeVisible();
   await clickAndWait(page, "Start my search", /^\/api\/campaigns$/);
   await expect(page).toHaveURL(/\/app$/);
 

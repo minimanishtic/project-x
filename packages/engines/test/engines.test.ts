@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse, stringify } from "yaml";
 import { ASSIGNMENT_LAYOUTS, BRIEF_HEADED_SECTIONS, EngineConfig } from "@app/schemas";
-import { compareSemver, draftCount, EngineValidationError, enginesRoot, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "../src";
+import { compareSemver, draftCount, engineLanes, EngineValidationError, enginesRoot, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "../src";
 
 function mutated(mutate: (y: any) => void): string {
   const root = mkdtempSync(join(tmpdir(), "eng-"));
@@ -116,6 +116,10 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
     expect(items.filter((x) => !x.draft).length).toBe(52);
     // A PLACEHOLDER weight is marked reviewed only when the founder accepted it as a starting value.
     expect(e.config.signals.filter((x) => !x.draft && x.source?.includes("PLACEHOLDER") && !x.source.includes("accepted by Manish"))).toEqual([]);
+  });
+
+  it("offers two lanes, product marketing and demand generation (C3)", () => {
+    expect(engineLanes(loadEngine("pmm").config)).toEqual(["product_marketing", "demand_generation"]);
   });
 
   it("has a template per level and carries its own assignment critic rubric", () => {

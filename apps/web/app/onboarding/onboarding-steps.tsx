@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Preferences } from "@app/schemas";
+import type { OfferedFunction, Preferences } from "@app/schemas";
 import { ErrorText, usePost } from "@/components/client";
 
 export function CvUpload() {
@@ -45,10 +45,14 @@ const LEVELS = [
 ] as const;
 
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+// Engine lane ids read as words: "product_marketing" -> "Product marketing".
+const laneLabel = (l: string) => l.charAt(0).toUpperCase() + l.slice(1).replace(/_/g, " ");
 
-export function PreferencesForm({ initial }: { initial: Partial<Preferences> | null }) {
+// US only at launch (S.4, D99): no market choice and no INR. Lanes are the engine's own (C3).
+export function PreferencesForm({ initial, fn, lanes }: { initial: Partial<Preferences> | null; fn: OfferedFunction; lanes: string[] }) {
   const { post, busy, error } = usePost();
-  const [markets, setMarkets] = useState<string[]>(initial?.target_markets ?? ["US"]);
+  const known = (initial?.target_lanes ?? []).filter((l) => lanes.includes(l));
+  const [chosenLanes, setChosenLanes] = useState<string[]>(known.length ? known : lanes.slice(0, 1));
   const [stages, setStages] = useState<string[]>(initial?.company_stages ?? ["series_a", "series_b", "series_c"]);
   const [levels, setLevels] = useState<string[]>(initial?.seniority_levels ?? ["senior_ic", "manager"]);
   const toggle = (xs: string[], set: (v: string[]) => void, v: string) => set(xs.includes(v) ? xs.filter((x) => x !== v) : [...xs, v]);
@@ -60,9 +64,9 @@ export function PreferencesForm({ initial }: { initial: Partial<Preferences> | n
         const f = new FormData(e.currentTarget);
         const floor = Number(f.get("salary") || 0);
         void post("/api/profile", {
-          function: "product",
+          function: fn,
           preferences: {
-            target_markets: markets,
+            target_markets: ["US"],
             locations: { preferred: list(String(f.get("preferred") ?? "")), relocation_ok: list(String(f.get("relocation") ?? "")), excluded_onsite: list(String(f.get("excludedOnsite") ?? "")) },
             remote: f.get("remote"),
             seniority_levels: levels,
@@ -71,20 +75,21 @@ export function PreferencesForm({ initial }: { initial: Partial<Preferences> | n
             industries_in: list(String(f.get("industriesIn") ?? "")),
             industries_out: list(String(f.get("industriesOut") ?? "")),
             role_families_out: list(String(f.get("rolesOut") ?? "")),
-            target_lanes: ["product"],
-            salary_floor: floor > 0 ? { amount: floor, currency: String(f.get("currency")) } : null,
+            target_lanes: chosenLanes,
+            salary_floor: floor > 0 ? { amount: floor, currency: "USD" } : null,
             notes: String(f.get("notes") ?? ""),
           },
         });
       }}
     >
       <fieldset>
-        <legend className="text-sm font-medium">Where do you want to work?</legend>
-        {(["US", "IN"] as const).map((m) => (
-          <label key={m} className="mr-4 text-sm">
-            <input type="checkbox" checked={markets.includes(m)} onChange={() => toggle(markets, setMarkets, m)} /> {m === "US" ? "United States" : "India"}
+        <legend className="text-sm font-medium">Your focus (pick one or both)</legend>
+        {lanes.map((l) => (
+          <label key={l} className="mr-4 text-sm">
+            <input type="checkbox" checked={chosenLanes.includes(l)} onChange={() => toggle(chosenLanes, setChosenLanes, l)} /> {laneLabel(l)}
           </label>
         ))}
+        <p className="mt-1 text-xs text-neutral-500">Companies in the United States.</p>
       </fieldset>
       <fieldset>
         <legend className="text-sm font-medium">Company stage</legend>
@@ -131,10 +136,7 @@ export function PreferencesForm({ initial }: { initial: Partial<Preferences> | n
         <label className="text-sm">
           <span className="font-medium">Salary floor (optional)</span>
           <input name="salary" type="number" min={0} defaultValue={initial?.salary_floor?.amount ?? ""} className="ml-2 w-28 rounded border border-neutral-300 px-2 py-1" />
-          <select name="currency" defaultValue={initial?.salary_floor?.currency ?? "USD"} className="ml-1 rounded border border-neutral-300 px-1 py-1">
-            <option>USD</option>
-            <option>INR</option>
-          </select>
+          <span className="ml-1">USD</span>
         </label>
       </div>
       <label className="block text-sm">
@@ -142,7 +144,8 @@ export function PreferencesForm({ initial }: { initial: Partial<Preferences> | n
         <textarea name="notes" defaultValue={initial?.notes ?? ""} rows={3} className="mt-1 block w-full rounded border border-neutral-300 px-2 py-1.5" />
       </label>
       <ErrorText error={error} />
-      <button disabled={busy} className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50">
+      {!chosenLanes.length && <p className="text-sm text-neutral-600">Pick at least one focus to save.</p>}
+      <button disabled={busy || !chosenLanes.length} className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50">
         {busy ? "Saving..." : "Save preferences"}
       </button>
     </form>

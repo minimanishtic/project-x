@@ -79,6 +79,14 @@ function parseEngine(fn: EngineFunction, dir: string, read: (rel: string) => str
   return { config, dir, templates };
 }
 
+/**
+ * The target lanes an engine knows (C3): every lane named by its stakeholder map or assignment templates, in first-seen
+ * order. Onboarding offers these, and /api/profile accepts only these.
+ */
+export function engineLanes(e: EngineConfig): string[] {
+  return [...new Set([...e.stakeholder_map, ...e.assignment_templates].flatMap((x) => x.lanes))];
+}
+
 /** Counts DRAFT items so reports can show how much founder input is still missing. */
 export function draftCount(e: EngineConfig): number {
   const items: { draft?: boolean }[] = [
