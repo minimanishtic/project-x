@@ -7,18 +7,11 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, ownedCompanies, waitingGates } from "@/lib/data";
 import { heldCompanyIds, isHeld, shownStatus } from "@/lib/hold";
+import { reviewQueue } from "@/lib/queue";
 import { effortStats } from "@/lib/scoreboard";
 import { ConfirmProfile } from "./gate-actions";
 
 export const dynamic = "force-dynamic";
-
-const GATE_LINK: Record<string, (uc: string | null) => string> = {
-  g2: () => "/app/shortlist",
-  g3: (uc) => `/app/company/${uc}`,
-  g4: (uc) => `/app/company/${uc}/roles`,
-  g5: (uc) => `/app/company/${uc}/outreach`,
-};
-const GATE_LABEL: Record<string, string> = { g2: "Review your shortlist", g3: "Review an assignment", g4: "Approve roles and CV", g5: "Approve emails" };
 
 export default async function Dashboard() {
   const user = await requireUser("/app");
@@ -35,7 +28,7 @@ export default async function Dashboard() {
   const running = companies.some((c) => ["researching", "enriching", "drafting"].includes(c.status)) || ["shortlisting", "draft"].includes(campaign.state);
   const g1 = gates.find((g) => g.kind === "g1");
   const held = heldCompanyIds(gates);
-  const needsYou = gates.filter((g) => g.kind !== "g1" && !isHeld(g));
+  const queue = reviewQueue(gates.filter((g) => !isHeld(g)), names, new Date());
 
   return (
     <main className="space-y-6">
@@ -49,14 +42,18 @@ export default async function Dashboard() {
         </Card>
       )}
       {["draft", "shortlisting"].includes(campaign.state) && !g1 && <Card><p className="text-sm text-blue-800">Running: finding and scoring companies. Your shortlist is usually ready within two hours.</p></Card>}
-      {needsYou.length > 0 && (
+      {queue.length > 0 && (
         <Card>
-          <h2 className="font-semibold">Needs you</h2>
+          <h2 className="font-semibold">Review queue ({queue.length})</h2>
+          <p className="mt-1 text-xs text-neutral-600">Everything waiting for you, oldest first. Nothing moves on until you decide, and there is no time limit.</p>
           <ul className="mt-2 space-y-1 text-sm">
-            {needsYou.map((g) => (
-              <li key={g.id}>
-                <Link className="underline" href={GATE_LINK[g.kind]!(g.user_company_id)}>{GATE_LABEL[g.kind]}</Link>
-                {g.user_company_id && <span className="text-neutral-600"> for {names.get(g.user_company_id)}</span>}
+            {queue.map((q) => (
+              <li key={q.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>
+                  <Link className="underline" href={q.href}>{q.label}</Link>
+                  {q.company && <span className="text-neutral-600"> for {q.company}</span>}
+                </span>
+                <span className={q.overdue ? "text-xs text-amber-800" : "text-xs text-neutral-500"}>waiting {q.waited}</span>
               </li>
             ))}
           </ul>

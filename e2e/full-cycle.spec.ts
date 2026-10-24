@@ -79,15 +79,15 @@ test("full cycle in the browser", async ({ page }) => {
   await clickAndWait(page, /Approve 1 and skip/, /\/decision$/);
 
   // Gate 3: approve the assignment.
-  await reloadUntil(page, "/app", "Review an assignment");
-  await page.getByRole("link", { name: "Review an assignment" }).click();
+  await reloadUntil(page, "/app", "Review a brief");
+  await page.getByRole("link", { name: "Review a brief" }).click();
   // PMM brief layout (kb_brief): the brief plus a short note (D143).
   await expect(page.getByText("Note to send with the brief")).toBeVisible();
   await clickAndWait(page, "Approve this assignment", /\/decision$/);
 
   // Gate 4: roles and CV.
-  await reloadUntil(page, "/app", "Approve roles and CV");
-  await page.getByRole("link", { name: "Approve roles and CV" }).click();
+  await reloadUntil(page, "/app", "Approve roles and a CV");
+  await page.getByRole("link", { name: "Approve roles and a CV" }).click();
   await expect(page.getByText("CV (PDF)")).toBeVisible();
   await clickAndWait(page, "Approve CVs and continue", /\/decision$/);
 
@@ -105,9 +105,10 @@ test("full cycle in the browser", async ({ page }) => {
   await clickAndWait(page, "interested", /^\/api\/replies\//);
   await expect(page.getByText("Reply: interested")).toBeVisible();
 
-  // Dashboard reflects the reply rate.
+  // Dashboard counts effort, and replies as a plain count (D166).
   await page.goto("/app");
-  await expect(page.getByText(/100% \(100% of outcomes known\)/)).toBeVisible();
+  await expect(page.locator("p", { hasText: /^Replies$/ }).locator("xpath=following-sibling::p[1]")).toHaveText("1");
+  await expect(page.getByText(/reply rate/i)).toHaveCount(0);
 
   await db.query(`delete from auth.users where email=$1`, [email]);
   await db.end();

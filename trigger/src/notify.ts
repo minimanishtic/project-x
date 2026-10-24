@@ -1,14 +1,26 @@
-// User notifications (SPEC 4.2, BUILD_PLAN 2.6): gate-ready emails, 24 h and 72 h reminders, daily digest.
-// One daily digest, no push spam (SPEC 19). Plain copy, no em dashes.
+// User notifications (SPEC 4.2, D165): Gate 1 and 2 ready emails, one 24 h reminder per user, daily digest.
+// Gates 3 to 5 send no email of their own: they wait in the review queue on /app (D165), so 15 companies with
+// three company gates each never turn into dozens of emails (SPEC 19: one daily digest, no push spam). Plain copy, no em dashes.
 // Concierge hold (C5, D136): a company gate (Gates 3 to 5) of a concierge user is held until an admin releases its
-// drafts. A held gate has no ready_at, so it gets no gate-ready email, no reminder and no digest line; release sets
-// ready_at and sends one "ready" email (sendDraftsReady). Reminders count from ready_at, not from when the gate opened.
+// drafts. A held gate has no ready_at, so it gets no reminder and no digest line; release sets ready_at and sends one
+// "ready" email (sendDraftsReady). Reminders count from ready_at, not from when the gate opened.
 import { idempotencyKey } from "@app/core";
 import { PRODUCT_NAME } from "@app/core/config";
 import type { Db } from "@app/integrations/db";
 import type { ResendAdapter } from "@app/integrations/resend";
 import { COMPANY_GATES, type GateKind } from "@app/schemas";
 import type { GateNotifier } from "./gate";
+
+/** D167: v1 never sends outreach for the user. */
+export const NEVER_SENDS = `${PRODUCT_NAME} never sends outreach. Only you do.`;
+
+const QUEUE_LABEL: Record<GateKind, string> = {
+  g1: "Confirm your profile",
+  g2: "Review your shortlist",
+  g3: "Review a brief",
+  g4: "Approve roles and a CV",
+  g5: "Approve emails",
+};
 
 const WHAT: Record<GateKind, string> = {
   g1: "Confirm your profile so we can start",
@@ -36,43 +48,65 @@ export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string): Gat
       ready = userCompanyId ? ready.eq("user_company_id", userCompanyId) : ready.is("user_company_id", null);
       const { error } = await ready;
       if (error) throw new Error(`gate ready_at: ${error.message}`);
+      if (COMPANY_GATES.includes(kind)) return; // D165: company gates wait in the review queue, no email of their own
       const to = await emailOf(db, c.user_id);
       if (!to) return;
       await resend.send(
-        { to, subject: `${PRODUCT_NAME}: ${WHAT[kind]}`, text: `${WHAT[kind]}.\n\nOpen ${appUrl}/app to review.\n\nNothing is sent without your approval.`, idempotencyKey: `gate-ready:${campaignId}:${kind}:${userCompanyId ?? "campaign"}` },
+        { to, subject: `${PRODUCT_NAME}: ${WHAT[kind]}`, text: `${WHAT[kind]}.\n\nOpen ${appUrl}/app to review.\n\n${NEVER_SENDS}`, idempotencyKey: `gate-ready:${campaignId}:${kind}:${userCompanyId ?? "campaign"}` },
         { userId: c.user_id, campaignId, step: "notify" },
       );
     },
   };
 }
 
-/** Hourly: reminder at 24 h, second reminder at 72 h with the number of drafts going stale (SPEC 4.2). */
-export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: string, now = new Date()): Promise<{ first: number; second: number }> {
+const waited = (readyAt: string, now: Date) => {
+  const days = Math.max(1, Math.floor((now.getTime() - Date.parse(readyAt)) / 86_400_000));
+  return days === 1 ? "1 day" : `${days} days`;
+};
+
+/**
+ * Hourly scan, at most one email per user per day (D165): one reminder listing every step that has waited more than
+ * 24 hours and was not reminded yet. Each step is reminded once; there is no second (72 h) reminder.
+ */
+export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: string, now = new Date()): Promise<{ users: number; steps: number }> {
   const h = (n: number) => new Date(now.getTime() - n * 3_600_000).toISOString();
   const { data: gates } = await db
     .from("gates")
-    .select("id, kind, campaign_id, ready_at, reminded_24h_at, reminded_72h_at, campaigns!inner(user_id)")
+    .select("id, kind, campaign_id, ready_at, campaigns!inner(user_id), user_companies(companies(name))")
     .eq("status", "waiting")
     .not("ready_at", "is", null)
-    .lte("ready_at", h(24));
-  let first = 0, second = 0;
+    .is("reminded_24h_at", null)
+    .lte("ready_at", h(24))
+    .order("ready_at", { ascending: true });
+  const byUser = new Map<string, NonNullable<typeof gates>>();
   for (const g of gates ?? []) {
     const userId = (g.campaigns as unknown as { user_id: string }).user_id;
+    byUser.set(userId, [...(byUser.get(userId) ?? []), g]);
+  }
+  let users = 0, steps = 0;
+  for (const [userId, mine] of byUser) {
+    const { count: recent } = await db
+      .from("gates")
+      .select("id, campaigns!inner(user_id)", { count: "exact", head: true })
+      .eq("campaigns.user_id", userId)
+      .gt("reminded_24h_at", h(24));
+    if (recent) continue; // already reminded in the last 24 hours; these steps go in the next one
     const to = await emailOf(db, userId);
     if (!to) continue;
-    const ctx = { userId, campaignId: g.campaign_id, step: "reminder" };
-    if (g.ready_at! <= h(72) && !g.reminded_72h_at) {
-      const { count } = await db.from("outreach_messages").select("id, user_companies!inner(campaign_id)", { count: "exact", head: true }).eq("user_companies.campaign_id", g.campaign_id).in("status", ["draft", "approved"]);
-      await resend.send({ to, subject: `${PRODUCT_NAME}: still waiting for you`, text: `${WHAT[g.kind as GateKind]}. ${count ?? 0} draft(s) are waiting for you. Nothing is sent without your approval.\n\n${appUrl}/app`, idempotencyKey: `reminder72:${g.id}` }, ctx);
-      await db.from("gates").update({ reminded_72h_at: now.toISOString() }).eq("id", g.id);
-      second++;
-    } else if (!g.reminded_24h_at) {
-      await resend.send({ to, subject: `${PRODUCT_NAME}: a step needs you`, text: `${WHAT[g.kind as GateKind]}.\n\n${appUrl}/app`, idempotencyKey: `reminder24:${g.id}` }, ctx);
-      await db.from("gates").update({ reminded_24h_at: now.toISOString() }).eq("id", g.id);
-      first++;
-    }
+    const lines = mine.map((g) => {
+      const company = (g.user_companies as unknown as { companies: { name: string } } | null)?.companies.name;
+      return `- ${QUEUE_LABEL[g.kind as GateKind]}${company ? ` for ${company}` : ""} (waiting ${waited(g.ready_at!, now)})`;
+    });
+    const subject = mine.length === 1 ? `${PRODUCT_NAME}: a step needs you` : `${PRODUCT_NAME}: ${mine.length} steps need you`;
+    await resend.send(
+      { to, subject, text: `Waiting for you:\n${lines.join("\n")}\n\nEverything is in your review queue: ${appUrl}/app\n\n${NEVER_SENDS}`, idempotencyKey: `reminder:${userId}:${now.toISOString().slice(0, 10)}` },
+      { userId, campaignId: mine[0]!.campaign_id, step: "reminder" },
+    );
+    await db.from("gates").update({ reminded_24h_at: now.toISOString() }).in("id", mine.map((g) => g.id));
+    users++;
+    steps += mine.length;
   }
-  return { first, second };
+  return { users, steps };
 }
 
 /** Daily digest: steps waiting, sends without a recorded outcome, follow-ups now allowed. */
@@ -91,7 +125,7 @@ export async function sendDailyDigests(db: Db, resend: ResendAdapter, appUrl: st
     if (!to) continue;
     const lines = [
       waiting ? `${waiting} step(s) need you.` : null,
-      awaitingOutcome ? `${awaitingOutcome} sent email(s) have no reply recorded. If someone replied, tap "Got a reply" so your reply rate stays accurate.` : null,
+      awaitingOutcome ? `${awaitingOutcome} sent email(s) have no reply recorded. If someone replied, tap "Got a reply" so your count stays accurate.` : null,
       followUpsDue ? `${followUpsDue} follow-up(s) can go out if there was no reply.` : null,
     ].filter(Boolean);
     await resend.send({ to, subject: `${PRODUCT_NAME}: your daily update`, text: `${lines.join("\n")}\n\n${appUrl}/app`, idempotencyKey: `digest:${c.id}:${now.toISOString().slice(0, 10)}` }, { userId: c.user_id, campaignId: c.id, step: "digest" });
@@ -114,7 +148,7 @@ export async function sendDraftsReady(db: Db, resend: ResendAdapter, appUrl: str
   if (!to) return false;
   const what = WHAT[g.kind as GateKind];
   await resend.send(
-    { to, subject: `${PRODUCT_NAME}: ${what}${company ? ` for ${company}` : ""}`, text: `${what}${company ? ` for ${company}` : ""}. Our team has reviewed it.\n\nOpen ${appUrl}/app to review.\n\nNothing is sent without your approval.`, idempotencyKey: idempotencyKey.draftsReady(g.id) },
+    { to, subject: `${PRODUCT_NAME}: ${what}${company ? ` for ${company}` : ""}`, text: `${what}${company ? ` for ${company}` : ""}. Our team has reviewed it.\n\nOpen ${appUrl}/app to review.\n\n${NEVER_SENDS}`, idempotencyKey: idempotencyKey.draftsReady(g.id) },
     { userId, campaignId: g.campaign_id, step: "notify" },
   );
   return true;

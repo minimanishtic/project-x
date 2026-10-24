@@ -52,10 +52,10 @@ describe("Resend allowlist rail", () => {
 
 describe("gate notifications", () => {
   function adapter() {
-    const sent: { to: string; subject: string; key: string }[] = [];
+    const sent: { to: string; subject: string; key: string; text: string }[] = [];
     const fetchImpl = vi.fn(async (_u: string, init: { body: string; headers: Record<string, string> }) => {
       const b = JSON.parse(init.body);
-      sent.push({ to: b.to[0], subject: b.subject, key: init.headers["Idempotency-Key"]! });
+      sent.push({ to: b.to[0], subject: b.subject, text: b.text, key: init.headers["Idempotency-Key"]! });
       return json({ id: `em_${sent.length}` });
     });
     return { sent, resend: new ResendAdapter(rt(), { apiKey: "re_test", from: "x <x@example.test>", appEnv: "local", allowlist: [email.toLowerCase()] }, () => {}, fetchImpl as never) };
@@ -67,18 +67,31 @@ describe("gate notifications", () => {
     expect(a.sent[0]).toMatchObject({ to: email, subject: "Project X: Your shortlist is ready to review", key: `gate-ready:${campaignId}:g2:campaign` });
   });
 
-  it("reminds at 24 h and again at 72 h, once each", async () => {
+  it("sends one reminder per user after 24 h listing every waiting step, at most one a day, no 72 h reminder (D165)", async () => {
     // The scan is global (other suites and e2e runs leave pending gates), so assert only on this user's mail.
     const a = adapter();
-    const mine = () => a.sent.filter((s) => s.to === email).map((s) => s.subject);
-    const at = new Date(now.getTime() - 30 * 3_600_000).toISOString();
-    await pgc.query(`insert into gates (campaign_id, kind, token_id, created_at, ready_at) values ($1,'g2',$2,$3,$3)`, [campaignId, `tok-rem-${userId}`, at]);
-    await sendGateReminders(db, a.resend, "http://x", now);
-    expect(mine()).toEqual(["Project X: a step needs you"]);
-    await sendGateReminders(db, a.resend, "http://x", now);
-    expect(mine()).toHaveLength(1);
-    await sendGateReminders(db, a.resend, "http://x", new Date(now.getTime() + 50 * 3_600_000));
-    expect(mine()).toEqual(["Project X: a step needs you", "Project X: still waiting for you"]);
+    const mine = () => a.sent.filter((s) => s.to === email);
+    const ago = (h: number, from = now) => new Date(from.getTime() - h * 3_600_000).toISOString();
+    await pgc.query(`insert into gates (campaign_id, kind, token_id, created_at, ready_at) values ($1,'g2',$2,$3,$3)`, [campaignId, `tok-rem-${userId}`, ago(30)]);
+    await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id, created_at, ready_at) values ($1,$2,'g4',$3,$4,$4)`, [campaignId, ucId, `tok-rem4-${tag}`, ago(50)]);
+    await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id, created_at, ready_at) values ($1,$2,'g5',$3,$4,$4)`, [campaignId, ucId, `tok-rem5-${tag}`, ago(23)]);
+    try {
+      await sendGateReminders(db, a.resend, "http://x", now);
+      expect(mine().map((m) => m.subject)).toEqual(["Project X: 2 steps need you"]);
+      expect(mine()[0]!.text).toContain("- Approve roles and a CV for Acme (waiting 2 days)\n- Review your shortlist (waiting 1 day)");
+      expect(mine()[0]!.text).toContain("Project X never sends outreach. Only you do.");
+      await sendGateReminders(db, a.resend, "http://x", now);
+      expect(mine()).toHaveLength(1);
+      // The g5 step passes 24 h two hours later, but the user had a reminder today: it waits for the next one.
+      await sendGateReminders(db, a.resend, "http://x", new Date(now.getTime() + 2 * 3_600_000));
+      expect(mine()).toHaveLength(1);
+      await sendGateReminders(db, a.resend, "http://x", new Date(now.getTime() + 25 * 3_600_000));
+      expect(mine().map((m) => m.subject)).toEqual(["Project X: 2 steps need you", "Project X: a step needs you"]);
+      await sendGateReminders(db, a.resend, "http://x", new Date(now.getTime() + 80 * 3_600_000));
+      expect(mine()).toHaveLength(2);
+    } finally {
+      await pgc.query(`update gates set status='decided' where token_id = any($1)`, [[`tok-rem4-${tag}`, `tok-rem5-${tag}`]]);
+    }
   });
 
   it("sends one daily digest when something needs the user", async () => {
@@ -127,20 +140,20 @@ describe("concierge hold (C5)", () => {
     await pgc.query(`update gates set ready_at=$2 where id=$1`, [gateId, released.toISOString()]);
     expect(await sendDraftsReady(db, a.resend, "http://x", gateId)).toBe(true);
     expect(a.mine()).toEqual([expect.objectContaining({ subject: "Project X: An assignment is ready to review for Acme", key: `drafts-ready:${gateId}` })]);
-    expect(a.mine()[0]!.text).toContain("Nothing is sent without your approval.");
+    expect(a.mine()[0]!.text).toContain("Project X never sends outreach. Only you do.");
     await sendGateReminders(db, a.resend, "http://x", new Date(released.getTime() + 2 * 3_600_000));
     expect(a.mine()).toHaveLength(1);
     await sendGateReminders(db, a.resend, "http://x", new Date(released.getTime() + 25 * 3_600_000));
     expect(a.mine().map((m) => m.subject)).toContain("Project X: a step needs you");
   });
 
-  it("emails a non-concierge user at once and marks the gate ready", async () => {
+  it("marks a non-concierge user's company gate ready without an email of its own (D165)", async () => {
     const a = adapter();
     await pgc.query(`update profiles set concierge=false where user_id=$1`, [userId]);
     try {
       const gateId = (await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id) values ($1,$2,'g5',$3) returning id`, [campaignId, ucId, `tok-direct-${tag}`])).rows[0].id;
       await gateNotifier(db, a.resend, "http://x").gateReady({ campaignId, kind: "g5", userCompanyId: ucId });
-      expect(a.mine()).toEqual([expect.objectContaining({ subject: "Project X: Emails are ready for your approval", key: `gate-ready:${campaignId}:g5:${ucId}` })]);
+      expect(a.mine()).toEqual([]);
       expect(await readyAt(gateId)).not.toBeNull();
     } finally {
       await pgc.query(`update profiles set concierge=true where user_id=$1`, [userId]);
