@@ -149,6 +149,8 @@ export const EngineConfig = z
       default_excluded_role_families: z.array(z.string()),
       /** A title containing one of these is never rejected by a default role-family exclusion (D117). */
       role_family_exclusion_guards: z.array(z.string()).default([]),
+      /** Q16: job-title phrases per target lane, matched as whole words. A lane without an entry matches its own name. */
+      lane_title_words: z.record(z.string(), z.array(z.string())).default({}),
       jd_head_chars: z.number().int().positive(),
       ...Provenance,
     }),

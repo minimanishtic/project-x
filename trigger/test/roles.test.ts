@@ -3,7 +3,7 @@ import { ScriptedLlm } from "@app/agents";
 import { loadEngine } from "@app/engines";
 import type { JobPosting } from "@app/integrations/jobs";
 import type { Preferences } from "@app/schemas";
-import { checkOpenRoles, findRoles, matchRoles, relevantTitle, type RoleSources } from "../src/stages/roles";
+import { checkOpenRoles, findRoles, laneWords, matchRoles, relevantTitle, type RoleSources } from "../src/stages/roles";
 import { FILTERS, SYNTHETIC_CV } from "./synthetic";
 
 const engine = loadEngine("product").config;
@@ -32,7 +32,7 @@ describe("findRoles", () => {
   it("detects the ATS from the careers page and uses its feed", async () => {
     const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Senior Product Manager")] });
     const r = await findRoles(s, company, ["product"], ctx);
-    expect(r).toMatchObject({ via: "ats", detected: { provider: "lever", slug: "acme" } });
+    expect(r).toMatchObject({ via: "ats", detected: { provider: "lever", slug: "acme" }, paidSearches: 0 });
     expect(s.spies.apify).not.toHaveBeenCalled();
   });
 
@@ -47,6 +47,7 @@ describe("findRoles", () => {
     expect(r.via).toBe("apify");
     expect(r.jobs.every((j) => j.company === "Acme")).toBe(true);
     expect(s.spies.apify.mock.calls.map((c) => c[0])).toEqual(["apify_naukri", "apify_google_jobs"]);
+    expect(r.paidSearches).toBe(2);
   });
 });
 
@@ -81,7 +82,15 @@ describe("matchRoles", () => {
   });
 
   it("matches lane words in titles", () => {
-    expect(relevantTitle("Head of Product", ["product"])).toBe(true);
-    expect(relevantTitle("Program Manager", ["program_mgmt"])).toBe(false);
+    expect(relevantTitle("Head of Product", laneWords(["product"], {}))).toBe(true);
+    expect(relevantTitle("Program Manager", laneWords(["program_mgmt"], {}))).toBe(false);
+  });
+
+  it("uses the PMM engine's title words (Q16), whole words only", () => {
+    const pmm = loadEngine("pmm").config;
+    const words = laneWords(["product_marketing", "demand_generation"], pmm.prefilter.lane_title_words);
+    expect(words).toEqual(["product marketing", "pmm", "demand generation", "demand gen", "account-based marketing", "account based marketing", "abm"]);
+    for (const t of ["Senior Product Marketing Manager", "Sr. PMM", "Demand Gen Manager", "Head of Demand Generation", "ABM Lead"]) expect(relevantTitle(t, words)).toBe(true);
+    for (const t of ["Senior Product Manager", "Growth Marketing Manager", "Marketing Manager", "Sabm Analyst"]) expect(relevantTitle(t, words)).toBe(false);
   });
 });

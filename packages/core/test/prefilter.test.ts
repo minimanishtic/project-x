@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EngineConfig, type CompiledFilters } from "@app/schemas";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
-import { prefilterCompany, prefilterRole } from "../src/prefilter";
+import { prefilterCompany, prefilterRole, titlePhrase } from "../src/prefilter";
 
 const engine = EngineConfig.parse(parse(readFileSync(new URL("../../../engines/product/engine.yaml", import.meta.url), "utf8")));
 const f: CompiledFilters = {
@@ -75,5 +75,26 @@ describe("prefilterCompany", () => {
     expect(prefilterCompany(company({ markets: ["US"] }), f)).toMatchObject({ rule: "market_in_preferences" });
     expect(prefilterCompany(company({ stage: "public" }), f)).toMatchObject({ rule: "stage_in_preferences" });
     expect(prefilterCompany(company({ industry: "Online Gambling" }), f)).toMatchObject({ rule: "excluded_industry" });
+  });
+});
+
+describe("whole-phrase title matching (Q16)", () => {
+  it("matches whole words only, case-insensitive, with hyphens and spaces", () => {
+    expect(titlePhrase("Internal Communications Lead", ["intern"])).toBeNull();
+    expect(titlePhrase("Marketing Intern", ["intern"])).toBe("intern");
+    expect(titlePhrase("SDR Manager", ["sdr"])).toBe("sdr");
+    expect(titlePhrase("Sr. PMM, Platform", ["pmm"])).toBe("pmm");
+    expect(titlePhrase("Head of Account-Based Marketing", ["account-based marketing"])).toBe("account-based marketing");
+    expect(titlePhrase("Product Marketing Manager", ["product manager"])).toBeNull();
+  });
+});
+
+describe("PMM engine title exclusions (Q16)", () => {
+  const pmm = EngineConfig.parse(parse(readFileSync(new URL("../../../engines/pmm/engine.yaml", import.meta.url), "utf8")));
+  const pf = { ...f, markets: ["US" as const], excluded_role_families: pmm.prefilter.default_excluded_role_families, excluded_onsite_cities: [], min_years_required: 0 };
+  const role = (title: string) => prefilterRole({ title, company: "Acme", location: "Remote", description: "Own positioning." }, pf, pmm);
+  it("rejects product and non-marketing roles, never a guarded marketing title", () => {
+    for (const t of ["Senior Product Manager", "Product Owner", "Marketing Operations Manager", "Sales Development Representative", "BDR Team Lead"]) expect(role(t)).toMatchObject({ decision: "reject", rule: "excluded_role_family" });
+    for (const t of ["Senior Product Marketing Manager", "Director, Demand Generation", "ABM Manager", "Internal Comms and PMM Lead"]) expect(role(t)).toEqual({ decision: "pass" });
   });
 });

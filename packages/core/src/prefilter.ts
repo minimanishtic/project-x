@@ -6,6 +6,16 @@ import type { CompanyCandidate, CompiledFilters, EngineConfig } from "@app/schem
 export type PrefilterResult = { decision: "pass" } | { decision: "reject"; rule: string; detail: string };
 const PASS: PrefilterResult = { decision: "pass" };
 
+/**
+ * Whole-phrase, case-insensitive match on a job title (Q16): "intern" never matches "Internal", "SDR" never matches
+ * a longer word. Phrases may contain spaces or hyphens. Returns the first phrase found.
+ */
+export function titlePhrase(title: string | null | undefined, phrases: string[]): string | null {
+  if (!title) return null;
+  const t = title.toLowerCase();
+  return phrases.find((p) => p && new RegExp(`(^|[^a-z0-9])${p.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`).test(t)) ?? null;
+}
+
 // gods-i:agents/prefilter.py:63 — whole-word match so "Intern" never matches "International".
 const JUNIOR_TITLE_RE = /\b(intern(?:ship)?|trainee|entry[\s-]?level)\b/i;
 // gods-i:agents/prefilter.py:68-75 — only "X-Y years" ranges; open-ended "5+ years" never triggers a reject.
@@ -55,8 +65,9 @@ export function prefilterRole(r: RolePosting, f: CompiledFilters, engine: Engine
   // D117: engine-default exclusions never reject a title that also names a guarded target (e.g. "product marketing");
   // the user's own exclusions always apply.
   const defaults = new Set(engine.prefilter.default_excluded_role_families.map((d) => d.toLowerCase()));
-  const guarded = !!containsAny(r.title, engine.prefilter.role_family_exclusion_guards);
-  const family = containsAny(r.title, guarded ? f.excluded_role_families.filter((x) => !defaults.has(x.toLowerCase())) : f.excluded_role_families);
+  // Q16: title phrases match whole words only.
+  const guarded = !!titlePhrase(r.title, engine.prefilter.role_family_exclusion_guards);
+  const family = titlePhrase(r.title, guarded ? f.excluded_role_families.filter((x) => !defaults.has(x.toLowerCase())) : f.excluded_role_families);
   if (family) return { decision: "reject", rule: "excluded_role_family", detail: family };
 
   if (JUNIOR_TITLE_RE.test(r.title)) return { decision: "reject", rule: "junior_by_title", detail: r.title };

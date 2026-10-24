@@ -1,6 +1,6 @@
 // Stage 4: roles at an approved company (SPEC 4.1, D14). ATS feed first, then careers page, then Apify.
 import { A9RoleMatcher, profileSummary, runAgent, type AgentContext, type AgentResult } from "@app/agents";
-import { band, isBorderline, prefilterRole, weightedScore } from "@app/core";
+import { band, isBorderline, prefilterRole, titlePhrase, weightedScore } from "@app/core";
 import { detectAts, type ApifyJobs, type AtsFeeds, type AtsProvider, type CareersPage, type JobPosting } from "@app/integrations/jobs";
 import type { CallContext } from "@app/integrations/base";
 import type { CanonicalCv, CompiledFilters, EngineConfig, FitBreakdown, Preferences } from "@app/schemas";
@@ -24,15 +24,22 @@ export interface FoundRoles {
   jobs: JobPosting[];
   via: "ats" | "careers_page" | "apify" | "none";
   detected: { provider: AtsProvider; slug: string } | null;
+  /** Paid job-board searches attempted (Apify runs), for the cost count. */
+  paidSearches: number;
 }
 
-/** Title relevance before any LLM spend: target-lane words or engine stakeholder words in the title. */
-export function relevantTitle(title: string, lanes: string[]): boolean {
-  const t = title.toLowerCase();
-  return lanes.some((l) => t.includes(l.toLowerCase().replace(/_/g, " ")));
+/** Q16: the title phrases for the user's lanes from the engine; a lane without an entry matches its own name. */
+export function laneWords(lanes: string[], words: Record<string, string[]>): string[] {
+  return [...new Set(lanes.flatMap((l) => (words[l]?.length ? words[l]! : [l.replace(/_/g, " ")])))];
 }
 
-export async function findRoles(src: RoleSources, company: CompanyRef, lanes: string[], ctx: CallContext): Promise<FoundRoles> {
+/** Title relevance before any LLM spend: one of the lane phrases in the title, as whole words (Q16). */
+export function relevantTitle(title: string, words: string[]): boolean {
+  return titlePhrase(title, words) !== null;
+}
+
+/** `words`: the lane title phrases (laneWords). The first one is the job-board query. */
+export async function findRoles(src: RoleSources, company: CompanyRef, words: string[], ctx: CallContext): Promise<FoundRoles> {
   let detected: FoundRoles["detected"] =
     company.ats_slug && (company.ats_provider === "greenhouse" || company.ats_provider === "lever" || company.ats_provider === "ashby")
       ? { provider: company.ats_provider, slug: company.ats_slug }
@@ -49,16 +56,18 @@ export async function findRoles(src: RoleSources, company: CompanyRef, lanes: st
   }
   if (detected) {
     const jobs = await src.ats.jobs(detected.provider, detected.slug, company.name, ctx);
-    if (jobs.some((j) => relevantTitle(j.title, lanes))) return { jobs, via: "ats", detected };
-    if (jobs.length) return { jobs, via: "ats", detected };
+    if (jobs.some((j) => relevantTitle(j.title, words))) return { jobs, via: "ats", detected, paidSearches: 0 };
+    if (jobs.length) return { jobs, via: "ats", detected, paidSearches: 0 };
   }
-  if (pageJobs.some((j) => relevantTitle(j.title, lanes))) return { jobs: pageJobs, via: "careers_page", detected };
+  if (pageJobs.some((j) => relevantTitle(j.title, words))) return { jobs: pageJobs, via: "careers_page", detected, paidSearches: 0 };
 
   const fallback: JobPosting[] = [];
-  const query = `"${company.name}" ${lanes[0] ?? ""}`.trim();
+  let paidSearches = 0;
+  const query = `"${company.name}" ${words[0] ?? ""}`.trim();
   for (const country of company.markets.length ? company.markets : (["US"] as const)) {
     const boards = country === "IN" ? (["apify_naukri", "apify_google_jobs"] as const) : (["apify_indeed", "apify_google_jobs"] as const);
     for (const b of boards) {
+      paidSearches++;
       try {
         fallback.push(...(await src.apify.search(b, { query, country, maxItems: 20, company: company.name }, ctx)));
       } catch {
@@ -68,7 +77,7 @@ export async function findRoles(src: RoleSources, company: CompanyRef, lanes: st
   }
   // Aggregator results can belong to other companies; keep this company's postings only.
   const mine = fallback.filter((j) => j.company.toLowerCase().includes(company.name.toLowerCase().split(" ")[0]!));
-  return { jobs: mine, via: mine.length ? "apify" : "none", detected };
+  return { jobs: mine, via: mine.length ? "apify" : "none", detected, paidSearches };
 }
 
 /** D164: Gate 2 role label from the shortlist, before any brief is written. No AI calls. */
@@ -78,14 +87,16 @@ export interface RoleCheck {
   postings: { title: string; url: string }[];
   via: FoundRoles["via"];
   detected: FoundRoles["detected"];
+  paidSearches: number;
 }
 
 export async function checkOpenRoles(src: RoleSources, company: CompanyRef, filters: CompiledFilters, engine: EngineConfig, ctx: CallContext): Promise<RoleCheck> {
-  const found = await findRoles(src, company, filters.target_lanes, ctx);
+  const words = laneWords(filters.target_lanes, engine.prefilter.lane_title_words);
+  const found = await findRoles(src, company, words, ctx);
   const open = found.jobs.filter(
-    (j) => relevantTitle(j.title, filters.target_lanes) && prefilterRole({ title: j.title, company: j.company, location: j.location, description: j.description }, filters, engine).decision === "pass",
+    (j) => relevantTitle(j.title, words) && prefilterRole({ title: j.title, company: j.company, location: j.location, description: j.description }, filters, engine).decision === "pass",
   );
-  return { status: open.length ? "open" : "none", postings: open.slice(0, 3).map((j) => ({ title: j.title, url: j.url })), via: found.via, detected: found.detected };
+  return { status: open.length ? "open" : "none", postings: open.slice(0, 3).map((j) => ({ title: j.title, url: j.url })), via: found.via, detected: found.detected, paidSearches: found.paidSearches };
 }
 
 export interface MatchedRole {
@@ -107,8 +118,9 @@ export async function matchRoles(
     if (r.decision === "reject") rejected.push({ job: j, rule: r.rule });
     return r.decision === "pass";
   });
-  const relevant = passed.filter((j) => relevantTitle(j.title, input.filters.target_lanes));
-  const toScore = (relevant.length ? relevant : passed).slice(0, input.maxScored);
+  // Q54: only postings in the user's focus are scored; no fallback to other roles (it could offer Product Manager roles).
+  const words = laneWords(input.filters.target_lanes, engine.prefilter.lane_title_words);
+  const toScore = passed.filter((j) => relevantTitle(j.title, words)).slice(0, input.maxScored);
 
   const profile = profileSummary(input.cv, input.filters);
   const keywords = [...new Set(input.cv.roles.flatMap((r) => r.bullets.flatMap((b) => b.ats_keywords)).concat(input.cv.skills))];

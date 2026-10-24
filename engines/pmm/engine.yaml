@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.5
+version: 0.5.6
 status: draft
 
 selection_rubric:
@@ -153,9 +153,18 @@ prefilter:
   default_excluded_industries: []
   # D108: content and execution marketing are not target families. Titles below are an inference from NR's
   # 'content and execution marketers' (no source lists titles); matched as substrings of the job TITLE only.
-  default_excluded_role_families: ["content marketing", "content marketer", "content writer", "content strategist", "copywriter", "social media", "marketing coordinator", "event marketing", "events marketing"]
-  # D117 (Manish): never exclude a title that also contains one of these.
-  role_family_exclusion_guards: ["product marketing", "demand gen", "demand generation"]
+  # Q16 (Manish, 2026-10-24): never product or non-marketing roles: product manager, product owner, marketing
+  # operations, sales development (SDR/BDR). All title phrases match whole words, case-insensitive. Interns are caught
+  # by junior_title_tokens.
+  default_excluded_role_families: ["content marketing", "content marketer", "content writer", "content strategist", "copywriter", "social media", "marketing coordinator", "event marketing", "events marketing", "product manager", "product owner", "marketing operations", "sales development", "business development representative", "sdr", "bdr"]
+  # D117 (Manish): never exclude a title that also contains one of these (the lane title words below).
+  role_family_exclusion_guards: ["product marketing", "pmm", "demand gen", "demand generation", "account-based marketing", "account based marketing", "abm"]
+  # Q16 (Manish, 2026-10-24): a posting is in the user's focus when its title has one of these phrases (whole words).
+  # "growth marketing" is left out: growth roles are not a main target (D109). "pmm" added by Claude Code for titles
+  # like "Sr. PMM".
+  lane_title_words:
+    product_marketing: ["product marketing", "pmm"]
+    demand_generation: ["demand generation", "demand gen", "account-based marketing", "account based marketing", "abm"]
   jd_head_chars: 2000
   source: "Structural values copied from engines/product (Gods-i prefilter), not PMM research; role-family exclusions per D108 (titles inferred from NR §One launch niche 'Two scoping choices'); no default industry exclusions (gap)"
 

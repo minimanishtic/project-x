@@ -58,7 +58,7 @@ import {
   touchesForApolloId,
   upsertContact,
 } from "./persist";
-import { checkOpenRoles, findRoles, matchRoles, type RoleSources } from "./stages/roles";
+import { checkOpenRoles, findRoles, laneWords, matchRoles, type RoleSources } from "./stages/roles";
 import { collectHiringLeads } from "./stages/discovery";
 import { runShortlist } from "./stages/shortlist";
 import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
@@ -279,6 +279,7 @@ async function labelShortlistRoles(
   engine: EngineConfig,
   call: CallContext,
 ): Promise<void> {
+  let paidSearches = 0;
   for (let i = 0; i < saved.length; i += 5) {
     await Promise.all(
       saved.slice(i, i + 5).map(async (s) => {
@@ -287,7 +288,8 @@ async function labelShortlistRoles(
           const c = ok(await deps.db.from("companies").select("name, domain, careers_url, ats_provider, ats_slug, markets").eq("id", s.companyId).single(), "load company");
           const r = await checkOpenRoles(deps.sources, { ...c, ats_provider: c.ats_provider as never, markets: c.markets as ("US" | "IN")[] }, filters, engine, call);
           if (r.detected) await saveAtsDetection(deps.db, s.companyId, r.detected.provider, r.detected.slug);
-          patch = { role_check: r.status, role_check_json: { postings: r.postings, via: r.via } };
+          paidSearches += r.paidSearches;
+          patch = { role_check: r.status, role_check_json: { postings: r.postings, via: r.via, paid_searches: r.paidSearches } };
         } catch (e) {
           await audit(deps.db, userId, "shortlist.role_check_failed", "user_companies", s.userCompanyId, { error: e instanceof Error ? e.message : String(e) });
           patch = { role_check: "unknown", role_check_json: null };
@@ -296,6 +298,8 @@ async function labelShortlistRoles(
       }),
     );
   }
+  // Counted once after the batches (bumpCounter is read-modify-write). Each search's cost is in usage_ledger.
+  if (paidSearches) await bumpCounter(deps.db, call.campaignId!, "role_check_paid_searches", paidSearches);
 }
 
 async function hasActiveSubscriptionDb(db: Db, userId: string, now: Date): Promise<boolean> {
@@ -420,7 +424,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
 
     // Roles + tailored CVs + Gate 4.
     const roleIds = await guard(deps, ctx, async () => {
-      const found = await findRoles(deps.sources, { name: company.name, domain: company.domain, careers_url: company.careers_url, ats_provider: company.ats_provider as never, ats_slug: company.ats_slug, markets: company.markets as ("US" | "IN")[] }, filters.target_lanes, actx.call);
+      const found = await findRoles(deps.sources, { name: company.name, domain: company.domain, careers_url: company.careers_url, ats_provider: company.ats_provider as never, ats_slug: company.ats_slug, markets: company.markets as ("US" | "IN")[] }, laneWords(filters.target_lanes, engine.config.prefilter.lane_title_words), actx.call);
       if (found.detected) await saveAtsDetection(deps.db, company.id, found.detected.provider, found.detected.slug);
       const m = await matchRoles({ ...actx, call: { ...actx.call, step: "roles" } }, { jobs: found.jobs, cv: profile.cv, filters, preferences: profile.preferences, maxScored: 10, keep: 3 });
       runs.push(...m.runs);

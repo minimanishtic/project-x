@@ -5,8 +5,8 @@ import type { RoleSources } from "./stages/roles";
 import type { StakeholderDeps } from "./stages/stakeholders";
 
 const job = (company: string): JobPosting => ({
-  source: "greenhouse", source_job_id: `${company}-demo-1`, title: "Senior Product Manager", company, url: `https://jobs.example/${encodeURIComponent(company)}/demo-1`,
-  location: "Remote", country: "US", remote: true, posted_at: new Date().toISOString(), description: "[DEMO] Own onboarding and activation. 8+ years of experience.",
+  source: "greenhouse", source_job_id: `${company}-demo-1`, title: "Senior Product Marketing Manager", company, url: `https://jobs.example/${encodeURIComponent(company)}/demo-1`,
+  location: "Remote", country: "US", remote: true, posted_at: new Date().toISOString(), description: "[DEMO] Own positioning, launches and sales enablement. 8+ years of experience.",
 });
 
 export const demoSources: RoleSources = {

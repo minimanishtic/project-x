@@ -19,7 +19,7 @@ import type { MemoryLedger } from "@app/integrations/base";
 import type { SearchTrace, StructuredRequest, StructuredResult } from "@app/integrations/claude";
 import { ASSIGNMENT_LAYOUTS, assignmentLimits, LAUNCH_FUNCTION, type Brief, type CanonicalCv, type CompanyCandidate, type EngineFunction, type Preferences, type ProblemCandidate } from "@app/schemas";
 import type { z } from "zod";
-import { findRoles, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
+import { findRoles, laneWords, matchRoles, type RoleSources } from "../../trigger/src/stages/roles";
 import { collectHiringLeads, type HiringLead, type LeadQuery } from "../../trigger/src/stages/discovery";
 import { runShortlist, type CandidateLog, type ShortlistItem, type SignalCache } from "../../trigger/src/stages/shortlist";
 
@@ -226,7 +226,7 @@ export async function runLive(i: LiveRunInput): Promise<{ outDir: string; llmUsd
 
       log(`6/6 roles and email ${c.name}`);
       const step6 = actx(`6-roles:${c.domain}`);
-      const found = await findRoles(i.sources, { name: c.name, domain: c.domain, careers_url: c.careers_url, ats_provider: "unknown", ats_slug: null, markets: c.markets }, filters.target_lanes, step6.call);
+      const found = await findRoles(i.sources, { name: c.name, domain: c.domain, careers_url: c.careers_url, ats_provider: "unknown", ats_slug: null, markets: c.markets }, laneWords(filters.target_lanes, engine.prefilter.lane_title_words), step6.call);
       const matched = found.jobs.length ? await matchRoles(step6, { jobs: found.jobs, cv, filters, preferences: i.preferences, maxScored: 5, keep: 3 }) : { matched: [], rejected: [], runs: [] };
       out(`${dir}/roles.md`, rolesMarkdown(c, found.via, found.jobs.length, matched.matched, matched.rejected.length));
       if (matched.matched[0]) addRate("role_match", c.name, `Best role match "${matched.matched[0].job.title}": right role for you?`, `${dir}/roles.md`);

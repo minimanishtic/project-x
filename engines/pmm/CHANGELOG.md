@@ -1,5 +1,13 @@
 # PMM engine changelog
 
+## 0.5.6 (2026-10-24)
+- Q16 role-title matching (Manish, 2026-10-24): new `prefilter.lane_title_words`. Product marketing: "product marketing",
+  "pmm". Demand gen: "demand generation", "demand gen", "account-based marketing", "abm". "growth marketing" left out
+  (D109). Title phrases now match whole words only (code), so "intern" no longer matches "Internal".
+- Never product or non-marketing roles: product manager, product owner, marketing operations, sales development, business
+  development representative, SDR and BDR join the default role-family exclusions. The roles stage no longer falls back
+  to other roles when nothing matches the user's focus (Q54).
+
 ## 0.5.5 (2026-10-20)
 - Email rules from R5 are now also checked in code (D157): subject of 2 to 6 words, no numbers in the subject, and plain
   text only (no links, HTML, Markdown links or images, or emoji in what the writer drafts). A failing draft is rewritten.
