@@ -19,7 +19,7 @@ For each user, every billing cycle:
 
 **Wedge:** function-specific targeting engines built from senior practitioner playbooks [founder input].
 **Promise:** stand out. No placement or interview guarantee (written into Terms) [founder input].
-**Proof metric:** hiring-manager reply rate on every user's dashboard. Benchmark: about 7.5% average reply on headhunting outreach [R14].
+**Proof metric:** effort the user controls on every user's dashboard: companies researched, briefs approved, emails sent; replies as a plain count (D166). Reply rate is an internal metric on the admin page only. Benchmark for us: about 7.5% average reply on headhunting outreach [R14].
 **Price:** $99/month, 15 companies per cycle, cancel anytime (D6).
 
 ---
@@ -61,10 +61,10 @@ For each user, every billing cycle:
 | # | Stage | Automated | Human |
 |---|---|---|---|
 | 0 | Onboarding | Parse CV (PDF/DOCX) into a structured profile (free, no subscription needed) | **Gate 1:** confirm profile, function, preferences (target markets, geography, seniority, company stage, industries in/out, remote, salary floor). Then **pay**: an active subscription is required before shortlisting starts (D18) |
-| 1 | Company selection | Engine shortlists 15 companies with fit score breakdown, top 3 signals, one-line "why you" | **Gate 2:** approve or reject each; rejection reasons update preferences |
+| 1 | Company selection | Engine shortlists 15 companies with fit score breakdown, top 3 signals, one-line "why you", and a role check with no AI calls: "Open role" or "No role yet" per company (D164) | **Gate 2:** approve or reject each; rejection reasons update preferences |
 | 2 | Research | Cited brief; 3 problem statements mapped to the user's past wins | none |
 | 3 | Assignment | Proof of work on the chosen problem; length per engine (PMM brief 800 to 1,000 words plus a note; product and BD one page) | **Gate 3:** pick problem, edit, approve |
-| 4 | Roles | Match open roles at approved companies from public ATS feeds first, then careers page, then Apify fallback (D14) | none |
+| 4 | Roles | Match open roles at approved companies from public ATS feeds first, then careers page, then Apify fallback (D14). Scoring and CV tailoring stay here; the first role check runs at stage 1 (D164) | none |
 | 5 | CV | Tailored CV per selected role | **Gate 4:** select roles, approve CV; user applies on the ATS manually |
 | 6 | Stakeholders | Up to 2 contacts per company at a time, never 3 or more (hard cap 30 per cycle; D119; PMM: the hiring manager plus the recruiter), verified emails only. If none is available after collision control, the company is marked `no_contact_available` and the user is offered a replacement company that does not count toward the 15 (D20) | removable at Gate 5; accept or decline replacement |
 | 7 | Outreach | Email plus 2 follow-ups per contact; the first email links to the assignment (D158) | **Gate 5:** approve, edit or skip each email |
@@ -76,8 +76,9 @@ Gates 1 and 2 belong to the campaign. Gates 3, 4 and 5 belong to one `user_compa
 
 | Event | Behaviour |
 |---|---|
-| Gate waiting 24h | Digest reminder |
-| Gate waiting 72h | Second reminder with count of drafts going stale |
+| Gate ready | Gates 1 and 2: one email each. Gates 3 to 5: no email; listed in the review queue on /app, oldest first (D165) |
+| Gate waiting 24h | One reminder email per user listing every step waiting more than 24 hours; each step reminded once; at most one a day (D165) |
+| Daily | One digest per user (steps waiting, sends without an outcome, follow-ups due) |
 | Gate waiting | No time limit (D145): the step stays open while the subscription is active; nothing moves ahead or is sent without the user's approval, and nothing is assumed approved. Approving Gates 2 to 5 needs an active subscription |
 | Signal older than 30 days at send time | Draft flagged for refresh before approval |
 
@@ -535,7 +536,7 @@ Principles: the approval queue is the product; show the why (fit breakdown, sign
 | / , /pricing, /terms, /privacy | Marketing and legal |
 | /login | Supabase Auth |
 | /onboarding/[step] | CV, confirm profile, function, preferences (Gate 1), pay (before shortlisting), connect Gmail (Phase 4+) |
-| /app | Dashboard: pending approvals, cycle usage, reply rate vs benchmark |
+| /app | Dashboard: review queue (everything waiting, oldest first), effort scoreboard (companies researched, briefs approved, emails sent, replies as a count; D166), companies |
 | /app/shortlist | 15 cards, fit breakdown, signals, reject chips (Gate 2) |
 | /app/company/[id] | Brief with citations, 3 problems, assignment editor, "defend it" checklist (Gate 3) |
 | /app/roles | Roles, tailored CV diff with fact-lock markers (Gate 4) |

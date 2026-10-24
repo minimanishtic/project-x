@@ -250,7 +250,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] I2 M: hosted Supabase staging project (new, never Gods-i): migrations, buckets, auth URLs. After C1. 2026-10-20 (D159, D160): Claude Code creates project-x-staging (Free plan, us-east-1) once the overdue invoices on the minimanishtic organization are settled; creation was refused until then.
 - [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2. 2026-10-20 (D159): Claude Code creates the Vercel project and copies the keys from .env.local; Manish logs in to the Trigger.dev CLI (`npx trigger.dev@latest login`) and creates the project, Claude Code deploys. build/v1 is on GitHub.
 - [ ] I4 M+C: D130 steps 2 to 4 (test-key deploy, checks, test-mode webhook). After I3. Cancel `sub_TnMqF1Gs3HK6Q7` by 16 Oct.
-- [ ] I5 M: brand and domain (D7, Q41). Gates I6, I7, I9.
+- [ ] I5 M: brand and domain (D7, Q41). Gates I6, I7, I9, and Gate 5 for real users: the first email links to the brief page /b/<token>, which needs a live domain (D169). V8 may use the Vercel domain.
 - [ ] I6 M: Resend domain and Supabase Auth SMTP. After I5.
 - [ ] I7 M: final legal copy (terms, privacy, refunds). After C10, I5.
 - [ ] I8 M: Sentry and Langfuse accounts; Apollo plan check (people search and enrichment).
@@ -268,12 +268,13 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] C8 A1 CV-parse false positives (glued PDF text, curly quotes).
 - [x] C9 `live-run --engine pmm`; fictional senior PMM CV and preferences in `fixtures/cv/` (Manish reviews the CV first). Built 2026-10-23: `--engine` (default pmm); fixtures/cv/pmm-senior.txt (reviewed source), .pdf (`pnpm cv:pdf`, no hyphenation), pmm-preferences.json; demo dry run test. Manish approved the CV on 2026-10-23 (D163).
 - [ ] C10 Refund and cancellation page draft; refresh `docs/SETUP_CHECKLIST.md` (still says Stripe).
+- [ ] C11 Pipeline review fixes (2026-10-24, D164 to D168): role check in the shortlist with "Open role" / "No role yet" at Gate 2 (D164); one review queue, Gate 1 and 2 ready emails only, one 24-hour reminder per user, digest kept (D165); effort scoreboard, replies as a count (D166); "never sends outreach" copy and Gmail connect behind GMAIL_SEND_ENABLED (D167); follow-up due dates from "I sent it" (D168).
 
 **Validation (M decides)**
 - [ ] V8 First live PMM run on the fictional CV (about $6 to $8, cap $10; not verified). After C9 and Manish's yes on the cost.
 - [ ] V9 Manish reviews the run and says yes to release PMM (0.5.4 or later). After V8, C2.
 - [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9 (APP_ENV=staging needs all 17 keys, so after I5, I6, I8).
-- [ ] V11 First paying PMM user. After V10, I9.
+- [ ] V11 First paying PMM user. After V10, I9, I5 (D169).
 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 
