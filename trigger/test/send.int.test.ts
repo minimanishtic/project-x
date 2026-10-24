@@ -79,11 +79,14 @@ describe("Gmail dispatcher", () => {
     expect(await status(w.initial)).toMatchObject({ status: "sent", send_via: "gmail", gmail_message_id: "g1", thread_ref: "t1", rfc_message_id: m.messageId });
     expect((await pgc.query(`select 1 from contact_touches where contact_id=$1 and user_id=$2`, [w.contact, w.user])).rowCount).toBe(1);
 
-    // Follow-up: not before the user confirms "no reply yet" and the wait time has passed.
+    // Follow-up: not before the user confirms "no reply yet" and the wait time has passed, which counts from the
+    // first email's send (D168): 5 business days later, the following Monday.
     const thu = new Date("2026-10-08T15:00:00Z");
+    const nextMon = new Date("2026-10-12T15:00:00Z");
     expect((await dispatchSends(deps(f, w.user, thu))).sent).toBe(0);
     await pgc.query(`update outreach_messages set status='approved', followup_confirmed_at=now() where id=$1`, [w.fu1]);
-    expect((await dispatchSends(deps(f, w.user, thu))).sent).toBe(1);
+    expect((await dispatchSends(deps(f, w.user, thu))).sent).toBe(0);
+    expect((await dispatchSends(deps(f, w.user, nextMon))).sent).toBe(1);
     const fu = f.calls[1]!.m as { threadId: string; inReplyTo: string; subject: string; attachment: unknown };
     expect(fu).toMatchObject({ threadId: "t1", inReplyTo: m.messageId, subject: "Idea for Acme", attachment: null });
     // The approved text is sent as written: nothing is appended (D154).

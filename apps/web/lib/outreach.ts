@@ -1,5 +1,5 @@
 // Copy-to-send, reply capture and follow-up confirmation (SPEC 8, 13; BUILD_PLAN 2.3, 2.5). Owner-checked.
-import { contactEmail as lookupEmail, globalSendPaused, sendTimeCheck, type Db } from "@app/integrations/db";
+import { contactEmail as lookupEmail, globalSendPaused, scheduleNextFollowUp, sendTimeCheck, type Db } from "@app/integrations/db";
 
 type Result = { status: 200; body: { ok: true } } | { status: 400 | 404 | 409; body: { error: string } };
 const notFound: Result = { status: 404, body: { error: "Message not found." } };
@@ -42,6 +42,7 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
   const { data: won } = await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString(), send_via: "manual" }).eq("id", messageId).in("status", ["approved", "send_unknown"]).select("id");
   if (!won?.length) return { status: 409, body: { error: "This email changed while you were looking. Refresh the page." } };
   await db.from("contact_touches").insert({ contact_id: m.contact_id, user_id: userId, company_id: m.companyId, touched_at: now.toISOString() });
+  await scheduleNextFollowUp(db, m, now); // D168: the next follow-up is due from this "I sent it"
   await event(db, userId, "outreach.marked_sent", { messageId, kind: m.kind });
   return { status: 200, body: { ok: true } };
 }

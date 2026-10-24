@@ -4,7 +4,7 @@
 //   2. Gmail is called once, never retried inside the call;
 //   3. an unknown outcome (timeout, 5xx) parks the row in send_unknown for the user to confirm, never resent (D80).
 import { PRODUCT_NAME, canSendNow, recipientTimezone } from "@app/core";
-import { globalSendPaused, sendTimeCheck, type Db } from "@app/integrations/db";
+import { globalSendPaused, scheduleNextFollowUp, sendTimeCheck, type Db } from "@app/integrations/db";
 import { MailboxRevokedError, SendRejectedError, messageIdFor, type GmailAdapter } from "@app/integrations/gmail";
 import type { ResendAdapter } from "@app/integrations/resend";
 
@@ -138,6 +138,7 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
     const at = deps.now().toISOString();
     await deps.db.from("outreach_messages").update({ status: "sent", sent_at: at, send_via: "gmail", gmail_message_id: r.id, thread_ref: r.threadId, rfc_message_id: rfcId, send_error: null }).eq("id", pick.id);
     await deps.db.from("contact_touches").insert({ contact_id: pick.contact_id, user_id: mb.user_id, company_id: pick.company_id, touched_at: at });
+    await scheduleNextFollowUp(deps.db, pick, new Date(at)); // D168
     await deps.db.from("events").insert({ user_id: mb.user_id, name: "outreach.sent", props_json: { messageId: pick.id, kind: pick.kind, via: "gmail" } });
     report.sent++;
   } catch (e) {

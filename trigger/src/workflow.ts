@@ -468,11 +468,11 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
         runs.push(r);
         const mail = finaliseEmails(r.output, profile.cv.name, link);
-        const timing = engine.config.outreach_timing;
         const rows = [
           { kind: "initial" as const, body: mail.initial, eligible_at: null },
-          { kind: "follow_up_1" as const, body: mail.follow_up_1, eligible_at: addBusinessDays(deps.now(), timing.follow_up_1_business_days).toISOString() },
-          { kind: "follow_up_2" as const, body: mail.follow_up_2, eligible_at: addBusinessDays(deps.now(), timing.follow_up_2_business_days).toISOString() },
+          // D168: due dates are set when the email before is marked sent (scheduleNextFollowUp), not from drafting.
+          { kind: "follow_up_1" as const, body: mail.follow_up_1, eligible_at: null },
+          { kind: "follow_up_2" as const, body: mail.follow_up_2, eligible_at: null },
         ];
         for (const row of rows) {
           const { error } = await deps.db.from("outreach_messages").upsert(
@@ -554,16 +554,6 @@ function candidateOf(c: { name: string; domain: string; stage: string | null; si
   };
 }
 
-export function addBusinessDays(from: Date, days: number): Date {
-  const d = new Date(from);
-  let added = 0;
-  while (added < days) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) added++;
-  }
-  return d;
-}
 
 /**
  * Final failure of a run after all retries (Trigger.dev onFailure). Makes it visible to user and admin (SPEC 2

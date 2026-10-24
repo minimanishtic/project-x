@@ -26,7 +26,7 @@ beforeAll(async () => {
   contactId2 = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ($1,'Bo','Head of Product',$2,'verified') returning id`, [company, `bo-${tag}@acme.test`])).rows[0].id;
   contactId3 = (await pgc.query(`insert into contacts (company_id, name, title, email, email_status) values ($1,'Cy','GPM',$2,'verified') returning id`, [company, `cy-${tag}@acme.test`])).rows[0].id;
   initial = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'initial','b','approved',true) returning id`, [ucId, contactId])).rows[0].id;
-  fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','f','draft',true,'2026-10-08T00:00:00Z') returning id`, [ucId, contactId])).rows[0].id;
+  fu1 = (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user, eligible_at) values ($1,$2,'follow_up_1','f','draft',true,null) returning id`, [ucId, contactId])).rows[0].id;
   await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, body, status, released_to_user) values ($1,$2,'follow_up_2','f2','draft',true)`, [ucId, contactId]);
 });
 afterAll(async () => {
@@ -70,9 +70,14 @@ describe("copy-to-send, follow-ups and replies", () => {
     expect(t.rows[0].n).toBe(1);
   });
 
+  it("dates follow-up 1 five business days after \"I sent it\" and follow-up 2 not yet (D168)", async () => {
+    const r = await pgc.query(`select kind, eligible_at from outreach_messages where contact_id=$1 and kind <> 'initial' order by kind`, [contactId]);
+    expect(r.rows.map((x) => [x.kind, x.eligible_at?.toISOString() ?? null])).toEqual([["follow_up_1", "2026-10-12T12:00:00.000Z"], ["follow_up_2", null]]);
+  });
+
   it("holds the follow-up until its wait time passes, then confirms it", async () => {
-    expect((await confirmFollowUp(db, owner, fu1, now)).body).toEqual({ error: "Wait until 2026-10-08 before following up." });
-    const later = new Date("2026-10-09T00:00:00Z");
+    expect((await confirmFollowUp(db, owner, fu1, now)).body).toEqual({ error: "Wait until 2026-10-12 before following up." });
+    const later = new Date("2026-10-13T00:00:00Z");
     expect((await confirmFollowUp(db, owner, fu1, later)).status).toBe(200);
     const m = await pgc.query(`select status from outreach_messages where id=$1`, [fu1]);
     expect(m.rows[0].status).toBe("approved");

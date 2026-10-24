@@ -61,3 +61,4 @@ export function dbSpendSource(db: Db) {
   };
 }
 export * from "./outreach-checks";
+export * from "./follow-ups";
