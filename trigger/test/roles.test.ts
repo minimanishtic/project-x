@@ -3,7 +3,7 @@ import { ScriptedLlm } from "@app/agents";
 import { loadEngine } from "@app/engines";
 import type { JobPosting } from "@app/integrations/jobs";
 import type { Preferences } from "@app/schemas";
-import { findRoles, matchRoles, relevantTitle, type RoleSources } from "../src/stages/roles";
+import { checkOpenRoles, findRoles, matchRoles, relevantTitle, type RoleSources } from "../src/stages/roles";
 import { FILTERS, SYNTHETIC_CV } from "./synthetic";
 
 const engine = loadEngine("product").config;
@@ -47,6 +47,19 @@ describe("findRoles", () => {
     expect(r.via).toBe("apify");
     expect(r.jobs.every((j) => j.company === "Acme")).toBe(true);
     expect(s.spies.apify.mock.calls.map((c) => c[0])).toEqual(["apify_naukri", "apify_google_jobs"]);
+  });
+});
+
+describe("checkOpenRoles (D164: Gate 2 label, no AI calls)", () => {
+  it("is open when a focus-word title passes the hard filters, and lists it", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Senior Product Manager"), job("Product Lead", { location: "Delhi" }), job("Office Manager")] });
+    const r = await checkOpenRoles(s, company, FILTERS, engine, ctx);
+    expect(r).toMatchObject({ status: "open", via: "ats", postings: [{ title: "Senior Product Manager", url: "https://x.test/Senior%20Product%20Manager" }] });
+  });
+
+  it("is none when no posting has the focus words or every match fails a hard filter", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Office Manager"), job("Product Lead", { location: "Delhi" })] });
+    expect(await checkOpenRoles(s, company, FILTERS, engine, ctx)).toMatchObject({ status: "none", postings: [] });
   });
 });
 

@@ -464,13 +464,13 @@ isOneToOne: false
                   ]
                 },"user_companies": {
                   Row: {
-                    "brief_token": string | null,"campaign_id": string,"company_id": string,"created_at": string,"fit_breakdown_json": Json | null,"fit_score": number | null,"id": string,"is_replacement": boolean,"rejection_reason": string | null,"selected_problem_id": string | null,"status": string,"updated_at": string,"why_you": string | null
+                    "brief_token": string | null,"campaign_id": string,"company_id": string,"created_at": string,"fit_breakdown_json": Json | null,"fit_score": number | null,"id": string,"is_replacement": boolean,"rejection_reason": string | null,"role_check": string | null,"role_check_json": Json | null,"role_checked_at": string | null,"selected_problem_id": string | null,"status": string,"updated_at": string,"why_you": string | null
                   }
                   Insert: {
-                    "brief_token"?: string | null,"campaign_id": string,"company_id": string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
+                    "brief_token"?: string | null,"campaign_id": string,"company_id": string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"role_check"?: string | null,"role_check_json"?: Json | null,"role_checked_at"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
                   }
                   Update: {
-                    "brief_token"?: string | null,"campaign_id"?: string,"company_id"?: string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
+                    "brief_token"?: string | null,"campaign_id"?: string,"company_id"?: string,"created_at"?: string,"fit_breakdown_json"?: Json | null,"fit_score"?: number | null,"id"?: string,"is_replacement"?: boolean,"rejection_reason"?: string | null,"role_check"?: string | null,"role_check_json"?: Json | null,"role_checked_at"?: string | null,"selected_problem_id"?: string | null,"status"?: string,"updated_at"?: string,"why_you"?: string | null
                   }
                   Relationships: [
                     {

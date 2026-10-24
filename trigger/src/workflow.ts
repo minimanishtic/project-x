@@ -28,6 +28,7 @@ import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/d
 import { loadBundledEngine, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import { dedupHash } from "@app/integrations/jobs";
+import type { CallContext } from "@app/integrations/base";
 import type { OpsAlerter } from "@app/integrations/ops";
 import type { Tracer } from "@app/integrations/langfuse";
 import {
@@ -39,6 +40,7 @@ import {
   LAUNCH_FUNCTION,
   Preferences,
   type CompanyStage,
+  type CompiledFilters,
   type EngineFunction,
   type GateDecision,
   type Json,
@@ -56,7 +58,7 @@ import {
   touchesForApolloId,
   upsertContact,
 } from "./persist";
-import { findRoles, matchRoles, type RoleSources } from "./stages/roles";
+import { checkOpenRoles, findRoles, matchRoles, type RoleSources } from "./stages/roles";
 import { collectHiringLeads } from "./stages/discovery";
 import { runShortlist } from "./stages/shortlist";
 import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
@@ -238,7 +240,9 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
         { hiringLeads: leads, requireDiscoverySearch: deps.liveSearch },
       );
       await recordRuns(a2 ? [a2, ...res.runs] : res.runs);
-      return saveShortlist(deps.db, campaignId, res.picked);
+      const saved = await saveShortlist(deps.db, campaignId, res.picked);
+      await labelShortlistRoles(deps, campaign.user_id, saved, filters, engine.config, { ...actx.call, step: "shortlist-roles" });
+      return saved;
     });
     if (!shortlisted) return { state: "paused", approved: [] };
 
@@ -260,6 +264,37 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
     return { state: "active", approved };
   } finally {
     trace.end();
+  }
+}
+
+/**
+ * D164: role check per shortlisted company before Gate 2, so "no opening" shows before any brief is written. Same
+ * sources as stage 4 (job feed, careers page, then job boards), no AI calls. A failed check is stored as 'unknown'.
+ */
+async function labelShortlistRoles(
+  deps: WorkflowDeps,
+  userId: string,
+  saved: { userCompanyId: string; companyId: string }[],
+  filters: CompiledFilters,
+  engine: EngineConfig,
+  call: CallContext,
+): Promise<void> {
+  for (let i = 0; i < saved.length; i += 5) {
+    await Promise.all(
+      saved.slice(i, i + 5).map(async (s) => {
+        let patch: { role_check: "open" | "none" | "unknown"; role_check_json: Json | null };
+        try {
+          const c = ok(await deps.db.from("companies").select("name, domain, careers_url, ats_provider, ats_slug, markets").eq("id", s.companyId).single(), "load company");
+          const r = await checkOpenRoles(deps.sources, { ...c, ats_provider: c.ats_provider as never, markets: c.markets as ("US" | "IN")[] }, filters, engine, call);
+          if (r.detected) await saveAtsDetection(deps.db, s.companyId, r.detected.provider, r.detected.slug);
+          patch = { role_check: r.status, role_check_json: { postings: r.postings, via: r.via } };
+        } catch (e) {
+          await audit(deps.db, userId, "shortlist.role_check_failed", "user_companies", s.userCompanyId, { error: e instanceof Error ? e.message : String(e) });
+          patch = { role_check: "unknown", role_check_json: null };
+        }
+        await deps.db.from("user_companies").update({ ...patch, role_checked_at: deps.now().toISOString() }).eq("id", s.userCompanyId);
+      }),
+    );
   }
 }
 

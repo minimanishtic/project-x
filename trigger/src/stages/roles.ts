@@ -3,7 +3,7 @@ import { A9RoleMatcher, profileSummary, runAgent, type AgentContext, type AgentR
 import { band, isBorderline, prefilterRole, weightedScore } from "@app/core";
 import { detectAts, type ApifyJobs, type AtsFeeds, type AtsProvider, type CareersPage, type JobPosting } from "@app/integrations/jobs";
 import type { CallContext } from "@app/integrations/base";
-import type { CanonicalCv, CompiledFilters, FitBreakdown, Preferences } from "@app/schemas";
+import type { CanonicalCv, CompiledFilters, EngineConfig, FitBreakdown, Preferences } from "@app/schemas";
 
 export interface RoleSources {
   ats: AtsFeeds;
@@ -69,6 +69,23 @@ export async function findRoles(src: RoleSources, company: CompanyRef, lanes: st
   // Aggregator results can belong to other companies; keep this company's postings only.
   const mine = fallback.filter((j) => j.company.toLowerCase().includes(company.name.toLowerCase().split(" ")[0]!));
   return { jobs: mine, via: mine.length ? "apify" : "none", detected };
+}
+
+/** D164: Gate 2 role label from the shortlist, before any brief is written. No AI calls. */
+export interface RoleCheck {
+  status: "open" | "none";
+  /** Up to 3 open postings that matched the user's focus and passed the hard filters. */
+  postings: { title: string; url: string }[];
+  via: FoundRoles["via"];
+  detected: FoundRoles["detected"];
+}
+
+export async function checkOpenRoles(src: RoleSources, company: CompanyRef, filters: CompiledFilters, engine: EngineConfig, ctx: CallContext): Promise<RoleCheck> {
+  const found = await findRoles(src, company, filters.target_lanes, ctx);
+  const open = found.jobs.filter(
+    (j) => relevantTitle(j.title, filters.target_lanes) && prefilterRole({ title: j.title, company: j.company, location: j.location, description: j.description }, filters, engine).decision === "pass",
+  );
+  return { status: open.length ? "open" : "none", postings: open.slice(0, 3).map((j) => ({ title: j.title, url: j.url })), via: found.via, detected: found.detected };
 }
 
 export interface MatchedRole {

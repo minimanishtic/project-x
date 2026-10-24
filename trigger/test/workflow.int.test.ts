@@ -115,6 +115,9 @@ describe("campaign workflow (headless, demo model)", () => {
     const g2 = await waitingGate("g2", campaignId);
     const shortlist = await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc`, [campaignId]);
     expect(shortlist.rows.length).toBe(15);
+    // D164: every shortlisted company has a role label before Gate 2.
+    const labels = await pgc.query(`select role_check, role_checked_at from user_companies where campaign_id=$1`, [campaignId]);
+    expect(labels.rows.every((r) => ["open", "none"].includes(r.role_check) && r.role_checked_at)).toBe(true);
     const [a, b, ...rest] = shortlist.rows.map((r) => r.id as string);
     const g2res = await decide(g2.id, {
       kind: "g2",

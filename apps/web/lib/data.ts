@@ -29,13 +29,15 @@ export interface OwnedCompany {
   fit: { criteria: { id: string; score: number; weight: number; reason: string }[]; fit_score: number; band: string } | null;
   company: { id: string; name: string; domain: string; stage: string | null; size: string | null; brief: { claims?: { id: string; section: string; text: string; source_url: string; observed_at: string }[]; verdict?: string; limited_sources?: boolean } | null };
   campaignId: string;
+  /** D164: role check from the shortlist. Null for companies shortlisted before it existed. */
+  roleCheck: { status: "open" | "none" | "unknown"; postings: { title: string; url: string }[] } | null;
   selectedProblemId: string | null;
 }
 
 export async function ownedCompanies(db: Db, userId: string, campaignId: string): Promise<OwnedCompany[]> {
   const { data } = await db
     .from("user_companies")
-    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
     .eq("campaign_id", campaignId)
     .eq("campaigns.user_id", userId)
     .order("fit_score", { ascending: false });
@@ -45,7 +47,7 @@ export async function ownedCompanies(db: Db, userId: string, campaignId: string)
 export async function ownedCompany(db: Db, userId: string, userCompanyId: string): Promise<OwnedCompany | null> {
   const { data } = await db
     .from("user_companies")
-    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
     .eq("id", userCompanyId)
     .eq("campaigns.user_id", userId)
     .maybeSingle();
@@ -63,6 +65,9 @@ function toOwned(r: Record<string, unknown>): OwnedCompany {
     company: { id: c.id, name: c.name, domain: c.domain, stage: c.stage, size: c.size, brief: c.brief_json },
     campaignId: r.campaign_id as string,
     selectedProblemId: r.selected_problem_id as string | null,
+    roleCheck: r.role_check
+      ? { status: r.role_check as "open" | "none" | "unknown", postings: ((r.role_check_json as { postings?: { title: string; url: string }[] } | null)?.postings ?? []) }
+      : null,
   };
 }
 
