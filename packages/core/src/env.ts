@@ -73,6 +73,8 @@ export const serverEnvSchema = z.object({
   GOOGLE_OAUTH_REDIRECT_URI: optional,
   /** True while the Google OAuth app is in "Testing" status: refresh tokens expire after 7 days (Q18). */
   GOOGLE_OAUTH_APP_TESTING: bool.default(true),
+  // D167: v1 never sends outreach (D133). Connect Gmail stays hidden until this is true.
+  GMAIL_SEND_ENABLED: bool.default(false),
 
   RESEND_API_KEY: optional,
   NOTIFY_FROM_EMAIL: optional,

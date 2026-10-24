@@ -10,6 +10,7 @@ export async function GET() {
   const env = serverEnv();
   const user = await getUser();
   if (!user) return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/login`);
+  if (!env.GMAIL_SEND_ENABLED) return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/app/settings?gmail=unavailable`); // D167
   const gmail = gmailAdapter();
   // NEEDS-KEY: GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET
   if (!gmail.configured()) return NextResponse.redirect(`${env.NEXT_PUBLIC_APP_URL}/app/settings?gmail=unavailable`);

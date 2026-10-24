@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PRODUCT_NAME } from "@app/core/config";
 import { serverEnv } from "@app/core/env";
 import { engineLanes, loadBundledEngine } from "@app/engines";
 import { LAUNCH_FUNCTION } from "@app/schemas";
@@ -80,7 +81,7 @@ export default async function Onboarding() {
       {paid && cv && hasPrefs && (
         <Card>
           <h2 className="font-semibold">4. Start</h2>
-          <p className="mt-1 text-sm text-neutral-700">You will confirm your profile once more, then we start finding companies. Nothing is sent without your approval.</p>
+          <p className="mt-1 text-sm text-neutral-700">You will confirm your profile once more, then we start finding companies. {PRODUCT_NAME} never sends outreach. Only you do.</p>
           <div className="mt-3"><StartButton /></div>
         </Card>
       )}

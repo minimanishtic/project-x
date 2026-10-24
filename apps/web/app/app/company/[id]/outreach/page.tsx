@@ -18,7 +18,7 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
   const uc = await ownedCompany(db, user.id, id);
   if (!uc) notFound();
   const [msgs, gates, gmail, tokenRow] = await Promise.all([
-    outreachFor(db, user.id, uc), waitingGates(db, uc.campaignId), gmailConnected(db, user.id),
+    outreachFor(db, user.id, uc), waitingGates(db, uc.campaignId), serverEnv().GMAIL_SEND_ENABLED ? gmailConnected(db, user.id) : false, // D167
     db.from("user_companies").select("brief_token").eq("id", id).maybeSingle(),
   ]);
   const g5 = gates.find((g) => g.kind === "g5" && g.user_company_id === id);

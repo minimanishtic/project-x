@@ -7,7 +7,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, ownedCompanies, waitingGates } from "@/lib/data";
 import { heldCompanyIds, isHeld, shownStatus } from "@/lib/hold";
-import { replyStats } from "@/lib/outreach";
+import { effortStats } from "@/lib/scoreboard";
 import { ConfirmProfile } from "./gate-actions";
 
 export const dynamic = "force-dynamic";
@@ -29,11 +29,9 @@ export default async function Dashboard() {
   const names = new Map(companies.map((c) => [c.id, c.company.name]));
   const { data: msgs } = await db
     .from("outreach_messages")
-    .select("kind, status, reply_type, contact_id, followup_confirmed_at, user_companies!inner(campaign_id)")
+    .select("kind, status, reply_type, user_companies!inner(campaign_id)")
     .eq("user_companies.campaign_id", campaign.id);
-  const stats = replyStats(msgs ?? []);
-  const counters = (campaign.counters_json ?? {}) as Record<string, number>;
-  const approved = companies.filter((c) => !["proposed", "rejected"].includes(c.status)).length;
+  const stats = effortStats(companies, msgs ?? []);
   const running = companies.some((c) => ["researching", "enriching", "drafting"].includes(c.status)) || ["shortlisting", "draft"].includes(campaign.state);
   const g1 = gates.find((g) => g.kind === "g1");
   const held = heldCompanyIds(gates);
@@ -66,15 +64,14 @@ export default async function Dashboard() {
       )}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
-          ["Companies approved", `${approved} of ${CYCLE_CAPS.approvedCompanies}`],
-          ["Contacts found", `${counters.contacts ?? 0} of ${CYCLE_CAPS.enrichedContacts}`],
+          ["Companies researched", `${stats.researched} of ${CYCLE_CAPS.approvedCompanies}`],
+          ["Briefs approved", String(stats.briefsApproved)],
           ["Emails sent", String(stats.sent)],
-          ["Reply rate", stats.sent ? `${Math.round(stats.replyRate * 100)}% (${Math.round(stats.completeness * 100)}% of outcomes known)` : "No sends yet"],
+          ["Replies", String(stats.replies)],
         ].map(([k, v]) => (
           <Card key={k}><p className="text-xs text-neutral-600">{k}</p><p className="mt-1 font-semibold">{v}</p></Card>
         ))}
       </div>
-      <p className="text-xs text-neutral-500">Benchmark: about 7.5% average reply rate on headhunting outreach (Hunter, State of Cold Email 2025).</p>
       <Card>
         <h2 className="font-semibold">Companies</h2>
         <ul className="mt-2 divide-y divide-neutral-100">

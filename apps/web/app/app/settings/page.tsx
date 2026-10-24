@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { PRODUCT_NAME } from "@app/core/config";
+import { serverEnv } from "@app/core/env";
 import { Card, PageTitle } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
@@ -16,6 +18,7 @@ const GMAIL_NOTICE: Record<string, string> = {
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ gmail?: string }> }) {
   const notice = GMAIL_NOTICE[(await searchParams).gmail ?? ""];
+  const gmailOn = serverEnv().GMAIL_SEND_ENABLED; // D167
   const user = await requireUser("/app/settings");
   const db = adminDb();
   const { data: mailbox } = await db.from("mailboxes").select("email, status, connected_at, last_error").eq("user_id", user.id).maybeSingle();
@@ -36,6 +39,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <p className="mt-1 text-sm text-neutral-700">Sending from {mailbox.email}. Up to 10 emails a day, spaced out, on weekdays between 9:00 and 17:00 in the recipient&apos;s time zone. We can only send email; we cannot read your inbox.</p>
             <div className="mt-3"><GmailDisconnect /></div>
           </>
+        ) : !gmailOn ? (
+          <p className="mt-1 text-sm text-neutral-700">You send each email yourself, from your own inbox. {PRODUCT_NAME} never sends outreach. Only you do.</p>
         ) : mailbox?.status === "revoked" ? (
           <>
             <p className="mt-1 text-sm text-red-800">Gmail stopped accepting our access, so sending is paused. Your approved emails are kept. Reconnect to resume.</p>
