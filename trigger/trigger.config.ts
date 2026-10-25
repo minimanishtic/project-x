@@ -2,8 +2,8 @@
 import { defineConfig } from "@trigger.dev/sdk";
 
 export default defineConfig({
-  // NEEDS-KEY: TRIGGER_PROJECT_REF (Trigger.dev project, Phase 0 input).
-  project: process.env.TRIGGER_PROJECT_REF ?? "proj_NEEDS_KEY",
+  // Project "Project X" in the Minimanishtic Labs organization (D174). The ref is not a secret.
+  project: process.env.TRIGGER_PROJECT_REF ?? "proj_rkhcxrshwzuagwqdfalb",
   dirs: ["./src/tasks"],
   runtime: "node-24",
   // Agent steps can run several minutes; gates wait in checkpointed state and do not count toward this.
