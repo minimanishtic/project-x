@@ -32,7 +32,8 @@
     "billing:create-plan": "tsx --env-file-if-exists=.env.local scripts/razorpay-create-plan.ts",
     "billing:e2e": "tsx --env-file-if-exists=.env.local scripts/razorpay-e2e.ts",
     "webhook:timing": "tsx scripts/webhook-timing.ts",
-    "cv:pdf": "tsx scripts/cv-pdf.ts"
+    "cv:pdf": "tsx scripts/cv-pdf.ts",
+    "staging:check": "node scripts/check-staging-env.mjs .env.staging.local"
   },
   "devDependencies": {
     "@app/agents": "workspace:*",
