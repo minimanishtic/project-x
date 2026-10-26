@@ -1,7 +1,7 @@
 // CV parsing step (SPEC 4.1 stage 0): runs in a worker because it calls the LLM (CLAUDE.md: route handlers never do).
 import { A1ProfileParser, runAgent, toCanonicalCv, type LlmClient } from "@app/agents";
 import { CvIngestError, DOCX_MIME, PDF_MIME, extractCvText } from "@app/docs";
-import { loadEngine } from "@app/engines";
+import { loadBundledEngine } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import { LAUNCH_FUNCTION, type EngineFunction } from "@app/schemas";
 
@@ -18,8 +18,9 @@ export async function parseCv(deps: { db: Db; llm: LlmClient }, userId: string, 
     return fail(deps.db, userId, e instanceof CvIngestError ? e.message : "We could not read this file.");
   }
   const { data: p } = await deps.db.from("profiles").select("function").eq("user_id", userId).single();
-  const engine = loadEngine((p?.function ?? LAUNCH_FUNCTION) as EngineFunction).config;
   try {
+    // The bundled copy (D148): a deployed worker has no engines/ folder on disk (D178). A unit test keeps it equal to engines/.
+    const engine = loadBundledEngine((p?.function ?? LAUNCH_FUNCTION) as EngineFunction).config;
     const r = await runAgent(A1ProfileParser, { cvText: text }, { llm: deps.llm, engine, call: { userId, campaignId: null, step: "cv_parse" } });
     const cv = toCanonicalCv(r.output);
     await deps.db.from("profiles").update({ cv_json: cv as never, seniority: cv.seniority, cv_status: "parsed", cv_error: null }).eq("user_id", userId);
