@@ -291,12 +291,18 @@ importers:
       '@app/schemas':
         specifier: workspace:*
         version: link:../packages/schemas
+      '@react-pdf/renderer':
+        specifier: 4.9.0
+        version: 4.9.0(react@19.3.0)
       '@sentry/node':
         specifier: 11.4.0
         version: 11.4.0(rollup@4.64.0)
       '@trigger.dev/sdk':
         specifier: 4.7.2
         version: 4.7.2(react@19.3.0)(zod@4.6.5)
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
       zod:
         specifier: 4.6.5
         version: 4.6.5

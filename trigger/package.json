@@ -12,7 +12,9 @@
     "zod": "4.6.5",
     "@app/agents": "workspace:*",
     "@app/engines": "workspace:*",
-    "@app/docs": "workspace:*"
+    "@app/docs": "workspace:*",
+    "@react-pdf/renderer": "4.9.0",
+    "react": "19.3.0"
   },
   "devDependencies": {
     "trigger.dev": "4.7.2"
