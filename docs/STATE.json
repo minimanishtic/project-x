@@ -11,7 +11,7 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "V8 prep: confirm DEV_MAX_LLM_USD on staging is 10 (copied from .env.local; value not checked this session), then Manish's go for the paid live run on staging with the fictional CV (fixtures/cv/pmm-senior.txt) through the deployed app",
+    "V8: Manish's go for the paid live run on staging with the fictional CV (fixtures/cv/pmm-senior.txt) through the deployed app. DEV_MAX_LLM_USD=10 set on Trigger.dev prod and Vercel 2026-10-26 (local .env.local stays 5); confirm the first V8 run uses 10, or redeploy Trigger.dev first",
     "V8 run: watch Trigger.dev runs, Langfuse costs and Sentry; report cost per step against the $10 cap",
     "Brand and domain (D7, Q41, D169): blocks Gate 5 for real users, live payments, the Resend domain and the Razorpay merchant name (checkout shows 'Promere')",
     "Push build/v1 to GitHub after Manish's go (22 commits since fc06ff4)",
@@ -46,14 +46,14 @@
   "unknowns": [
     "Billed amounts in the Anthropic and Apify consoles were not checked; llm_total = Test 1 ($5.1945, evals/reports/live-2026-10-05-10-54/90-cost-per-step.csv) + CV parse ($0.0202) + one 14-token key check, computed from token usage at list prices",
     "LLM spend in the claude.ai strategy sessions and in Claude Code research subagents is not tracked in the repo",
-    "DEV_MAX_LLM_USD and CAMPAIGN_BUDGET_USD on staging were copied from .env.local; their values were not checked this session",
     "PMM engine quality is unmeasured live: evals and the demo run used the offline demo model only",
     "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured",
     "Langfuse tracing and Sentry error reports on staging are configured but no trace or error has been seen in their dashboards yet",
     "Trigger.dev import API silently drops TRIGGER_SECRET_KEY; the worker runs without it (20/20 runs completed), but only razorpay-event and gmail-send-dispatch have run on staging so far",
     "Whether a profile row is created on signup by a database trigger was not checked",
     "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested",
-    "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
+    "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run",
+    "Whether a Trigger.dev env var change reaches runs without a redeploy (DEV_MAX_LLM_USD 5 -> 10 on 2026-10-26); CAMPAIGN_BUDGET_USD on staging copied from .env.local, value not checked"
   ],
   "open_items": [
     "Brand and domain decision (D7, Q41)",
