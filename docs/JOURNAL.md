@@ -1,6 +1,13 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
+## 2026-10-23 to 2026-10-26 · C3, C9, demo run, pipeline fixes; staging live (D161 to D175)
+- Did: V8 cost approved (D161). C3 built (D162); fictional PMM CV approved (D163); free local demo run (docs/audits/2026-10-23-pmm-demo-run.md). Pipeline review fixes D164 to D172 (role check at shortlist, one review queue, effort scoreboard, never-sends copy, follow-up timing, D7 blocks Gate 5, Q16 title words, no role fallback; PMM engine 0.5.6). Staging: Supabase in a new account, us-east-2, 16 migrations (D173); Trigger.dev project (D174); Vercel project, 29 settings pushed to Vercel and Trigger.dev, both deployed, runbook checks passed, first test-mode checkout activated through real webhooks (D175). New free Langfuse and Sentry accounts. pnpm verify: 284 unit, 186 integration.
+- Changed: onboarding, shortlist, notify, outreach, app scoreboard, PMM engine, trigger.config, scripts/check-staging-env.mjs, scripts/staging-env-plan.mjs, DECISIONS D161 to D175, STATE.
+- Learned: Trigger.dev's env import API takes a name-to-value record, not the array its docs show, and drops TRIGGER_SECRET_KEY (the worker runs without it). `vercel api` rejected an array body; one variable per call works. Deploying from `git archive` keeps .env and untracked files off Vercel. Pasting long commands into the terminal breaks them; run them from Claude Code or as pnpm scripts.
+- Next: V8 paid live run on staging on Manish's go (check DEV_MAX_LLM_USD there first); brand and domain; push build/v1.
+- Spend: none (no paid LLM runs; Razorpay test mode)
+
 ## 2026-10-20 (late) · Live-run path and hosting setup started (D159, D160)
 - Did: agreed the path to the first live PMM run (D159): C3, fictional PMM CV, a free local demo run, then the paid live run on the Vercel domain. Pushed build/v1 to the private GitHub repo (fc06ff4) after a secret scan. Tried to create the Supabase staging project: refused because of overdue invoices on the minimanishtic organization; nothing created. Checked Vercel: no project yet. Answered the Supabase plan question: Free for staging and tests, Pro before paying users (D160).
 - Changed: docs only: DECISIONS D159, D160; BUILD_PLAN I2, I3 notes; STATE.
