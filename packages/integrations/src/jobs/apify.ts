@@ -96,6 +96,9 @@ export class ApifyJobs {
       request: { source, query: q.query, country: q.country, maxItems: q.maxItems },
       ctx,
       requiredKey: { name: "APIFY_TOKEN", value: this.token },
+      // D179: a restart within a day reuses the listings instead of paying for them again; an empty answer is not saved.
+      cacheTtlHours: 24,
+      cacheIf: (jobs) => jobs.length > 0,
       live: async () => {
         if ((await this.counter.increment(source)) > cfg.dailyRunCap) return { result: [], units: 0, costUsd: 0 };
         let items: Record<string, unknown>[];

@@ -11,6 +11,7 @@ import { costUsd, fallbackTier, MODEL_TIERS, type ModelSpec, type ModelTier } fr
 import { callVendor, type AdapterRuntime, type CallContext } from "../base/call";
 import { classifyHttpStatus, VendorError } from "../base/errors";
 import type { TraceHandle } from "../langfuse";
+import { repairStructured } from "./repair";
 
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
@@ -53,6 +54,8 @@ export interface BudgetCheck {
 }
 
 interface RawResult {
+  /** True when callVendor returned a saved answer: nothing was paid for this call. */
+  cached?: boolean;
   output: unknown;
   usage: Anthropic.Usage;
   model: string;
@@ -76,6 +79,9 @@ export function searchTrace(content: unknown[]): SearchTrace[] {
   }
   return out;
 }
+
+/** Same request within this window returns the saved answer (D179): a restart or retry does not pay twice. */
+export const LLM_CACHE_TTL_HOURS = 72;
 
 export class ClaudeAdapter {
   private client: Anthropic | undefined;
@@ -114,28 +120,27 @@ export class ClaudeAdapter {
     fellBack: boolean,
   ): Promise<StructuredResult<z.infer<S>>> {
     const spec = MODEL_TIERS[tier];
-    const format = zodOutputFormat(req.schema);
-    const params = this.buildParams(spec, req, format);
-
-    const raw = await callVendor<RawResult>(this.rt, {
-      vendor: "anthropic",
-      operation: `${req.agent}@${req.promptVersion}`,
-      request: { ...params, output_config: { ...params.output_config, format: format.schema } },
-      ctx: req.ctx,
-      requiredKey: { name: "ANTHROPIC_API_KEY", value: this.apiKey },
-      live: async () => {
-        await this.budget?.beforeCall(req.ctx);
-        const res = await this.send(params);
-        return { result: res, units: res.usage.input_tokens + res.usage.output_tokens, costUsd: costUsd(spec, res.usage) };
-      },
-    });
-
-    // Validate even replayed fixtures against today's schema, so schema drift fails loudly.
-    const parsed = req.schema.safeParse(raw.output);
-    if (!parsed.success) {
-      throw new VendorError(`Structured output failed validation for ${req.agent}: ${parsed.error.message}`, "anthropic", "needs_human");
+    // D179: the SDK only JSON-parses; our own validation runs after the call is logged, so a paid answer is never lost.
+    const format = { ...zodOutputFormat(req.schema), parse: (content: string) => JSON.parse(content) as unknown };
+    let raw = await this.fetch(spec, req, req.user, format);
+    let paid = raw.cached ? 0 : costUsd(spec, raw.usage);
+    let checked = repairStructured(req.schema, raw.output);
+    let corrected = false;
+    // Replayed fixtures are never corrected: a stored answer that no longer validates is schema drift and must fail loudly.
+    if (!checked.ok && this.rt.mode !== "replay") {
+      // One corrective retry for what cannot be repaired by cutting or clamping (missing field, wrong type, too short).
+      const user = `${req.user}\n\nYour previous answer failed validation:\n${checked.issues.map((i) => `- ${i}`).join("\n")}\nReturn the complete answer again with these fields fixed.`;
+      const second = await this.fetch(spec, req, user, format);
+      paid += second.cached ? 0 : costUsd(spec, second.usage);
+      raw = { ...second, usage: addUsage(raw.usage, second.usage) };
+      checked = repairStructured(req.schema, raw.output);
+      corrected = true;
     }
-    const cost = costUsd(spec, raw.usage);
+    if (!checked.ok) {
+      throw new VendorError(`Structured output failed validation for ${req.agent}: ${checked.issues.join("; ")}`, "anthropic", "needs_human");
+    }
+    const parsed = { data: checked.data };
+    const cost = paid;
     req.trace?.generation({
       name: req.agent,
       model: raw.model,
@@ -148,9 +153,28 @@ export class ClaudeAdapter {
         cache_write: raw.usage.cache_creation_input_tokens ?? 0,
       },
       costUsd: cost,
-      metadata: { promptVersion: req.promptVersion, tier, fellBack },
+      metadata: { promptVersion: req.promptVersion, tier, fellBack, repairs: checked.repairs, corrected },
     });
     return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack, searches: raw.searches ?? [] };
+  }
+
+  /** One logged, cached vendor call (callVendor); returns the JSON as the model wrote it, before validation. */
+  private fetch<S extends z.ZodType>(spec: ModelSpec, req: StructuredRequest<S>, user: string, format: ReturnType<typeof zodOutputFormat<S>> | (Omit<ReturnType<typeof zodOutputFormat<S>>, "parse"> & { parse: (c: string) => unknown })) {
+    const params = this.buildParams(spec, { ...req, user }, format as ReturnType<typeof zodOutputFormat<S>>);
+    return callVendor<RawResult>(this.rt, {
+      vendor: "anthropic",
+      operation: `${req.agent}@${req.promptVersion}`,
+      request: { ...params, output_config: { ...params.output_config, format: format.schema } },
+      ctx: req.ctx,
+      requiredKey: { name: "ANTHROPIC_API_KEY", value: this.apiKey },
+      cacheTtlHours: LLM_CACHE_TTL_HOURS,
+      markCached: (r) => ({ ...r, cached: true }),
+      live: async () => {
+        await this.budget?.beforeCall(req.ctx);
+        const res = await this.send(params);
+        return { result: res, units: res.usage.input_tokens + res.usage.output_tokens, costUsd: costUsd(spec, res.usage) };
+      },
+    });
   }
 
   private buildParams<S extends z.ZodType>(spec: ModelSpec, req: StructuredRequest<S>, format: ReturnType<typeof zodOutputFormat<S>>) {

@@ -9,6 +9,7 @@ import {
   type AgentContext,
   type AgentResult,
 } from "@app/agents";
+import { BudgetExceededError } from "@app/core";
 import { band, domainOverlap, isBorderline, prefilterCompany, shortlist, signalStrength, weightedScore } from "@app/core";
 import type { A4Output } from "@app/agents";
 import type { HiringLead } from "./discovery";
@@ -24,6 +25,8 @@ export interface ShortlistItem {
 /** Per-candidate audit trail (live runs and tests): free-data rank, signals, rank after signals. */
 export interface CandidateLog {
   company: CompanyCandidate;
+  /** Set when this company's signal search or fit score failed; the company is skipped, the shortlist goes on (D181). */
+  error?: string;
   /** Position in the scout's list (1-based). */
   scoutOrder: number;
   prefilter: { decision: "pass" | "reject"; rule?: string; detail?: string };
@@ -120,40 +123,48 @@ export async function runShortlist(
   const a4def = opts.maxSearchesPerCompany === undefined ? A4SignalAnalyst : { ...A4SignalAnalyst, budget: { ...A4SignalAnalyst.budget, maxSearches: opts.maxSearchesPerCompany } };
 
   let droppedSignals = 0;
-  const scored = await mapLimit(toCheck, input.concurrency ?? 5, async (company) => {
+  const scoredOrNull = await mapLimit(toCheck, input.concurrency ?? 5, async (company) => {
     const log = logs.get(company.domain)!;
-    // One step per company so searches, tokens and cost can be traced per candidate.
-    const step = `${actx.call.step}:signals:${company.domain}`;
-    Object.assign(log, { signalsChecked: true, signalStep: step });
-    let a4out = await opts.signalCache?.get(company.domain);
-    if (a4out) {
-      log.fromCache = true;
-    } else {
-      const a4 = await runAgent(a4def, { company, as_of: input.now.toISOString().slice(0, 10) }, { ...actx, call: { ...actx.call, step } });
-      runs.push(a4);
-      a4out = a4.output;
-      await opts.signalCache?.set(company.domain, a4out);
-    }
-    const { kept, dropped } = verifySignals(a4out.signals, engine, input.now);
-    droppedSignals += dropped.length;
-    Object.assign(log, { signalsKept: kept, signalsDropped: dropped });
+    try {
+      // One step per company so searches, tokens and cost can be traced per candidate.
+      const step = `${actx.call.step}:signals:${company.domain}`;
+      Object.assign(log, { signalsChecked: true, signalStep: step });
+      let a4out = await opts.signalCache?.get(company.domain);
+      if (a4out) {
+        log.fromCache = true;
+      } else {
+        const a4 = await runAgent(a4def, { company, as_of: input.now.toISOString().slice(0, 10) }, { ...actx, call: { ...actx.call, step } });
+        runs.push(a4);
+        a4out = a4.output;
+        await opts.signalCache?.set(company.domain, a4out);
+      }
+      const { kept, dropped } = verifySignals(a4out.signals, engine, input.now);
+      droppedSignals += dropped.length;
+      Object.assign(log, { signalsKept: kept, signalsDropped: dropped });
 
-    const codeScores = [
-      { id: "hiring_signal_strength", score: signalStrength(kept, engine, input.now), reason: `${kept.length} sourced signals` },
-      { id: "domain_overlap", score: domainOverlap(company.industry, input.cv.industries, lanes), reason: `industry ${company.industry}` },
-    ];
-    const t = engine.selection_rubric.thresholds;
-    let a5 = await runAgent(A5FitScorer, { company, signals: kept, profile }, actx);
-    runs.push(a5);
-    let fit = combine(a5.output.scores, codeScores, input.filters.criteria_weights, engine, t, false);
-    if (isBorderline(fit.fit_score, t, engine.selection_rubric.escalation_band)) {
-      a5 = await runAgent({ ...A5FitScorer, tier: "mid" }, { company, signals: kept, profile }, actx);
+      const codeScores = [
+        { id: "hiring_signal_strength", score: signalStrength(kept, engine, input.now), reason: `${kept.length} sourced signals` },
+        { id: "domain_overlap", score: domainOverlap(company.industry, input.cv.industries, lanes), reason: `industry ${company.industry}` },
+      ];
+      const t = engine.selection_rubric.thresholds;
+      let a5 = await runAgent(A5FitScorer, { company, signals: kept, profile }, actx);
       runs.push(a5);
-      fit = combine(a5.output.scores, codeScores, input.filters.criteria_weights, engine, t, true);
+      let fit = combine(a5.output.scores, codeScores, input.filters.criteria_weights, engine, t, false);
+      if (isBorderline(fit.fit_score, t, engine.selection_rubric.escalation_band)) {
+        a5 = await runAgent({ ...A5FitScorer, tier: "mid" }, { company, signals: kept, profile }, actx);
+        runs.push(a5);
+        fit = combine(a5.output.scores, codeScores, input.filters.criteria_weights, engine, t, true);
+      }
+      log.fit = fit;
+      return { item: { company, signals: kept, fit, whyYou: a5.output.why_you }, fit };
+    } catch (e) {
+      // D181: one company's failure is recorded and skipped; spending caps still stop the whole run.
+      if (e instanceof BudgetExceededError) throw e;
+      log.error = e instanceof Error ? e.message.slice(0, 500) : String(e);
+      return null;
     }
-    log.fit = fit;
-    return { item: { company, signals: kept, fit, whyYou: a5.output.why_you }, fit };
   });
+  const scored = scoredOrNull.filter((x): x is NonNullable<typeof x> => x !== null);
   [...scored].sort((a, b) => b.fit.fit_score - a.fit.fit_score).forEach((x, i) => (logs.get(x.item.company.domain)!.rankAfterSignals = i + 1));
 
   const { picked, shadowMode } = shortlist(scored, engine, input.n);

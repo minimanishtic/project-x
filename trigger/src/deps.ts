@@ -5,7 +5,7 @@ import { FixtureStore } from "@app/integrations/base";
 import { ApolloAdapter } from "@app/integrations/apollo";
 import { createBudgetCheck } from "@app/integrations/budget";
 import { ClaudeAdapter } from "@app/integrations/claude";
-import { DbLedger, createServiceClient, dbSpendSource, type Db } from "@app/integrations/db";
+import { DbLedger, DbResultCache, createServiceClient, dbSpendSource, type Db } from "@app/integrations/db";
 import { ApifyJobs, AtsFeeds, CareersPage } from "@app/integrations/jobs";
 import { createTracer } from "@app/integrations/langfuse";
 import { createOpsAlerter } from "@app/integrations/ops";
@@ -37,7 +37,8 @@ export function notifyDeps(): { db: Db; resend: ResendAdapter; appUrl: string } 
 export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeline"], tokens: WorkflowDeps["tokens"] = triggerTokens): WorkflowDeps {
   const env = serverEnv();
   const db = createServiceClient(env);
-  const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) };
+  // D179: saved results let a retried or restarted run reuse paid calls.
+  const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db), cache: new DbResultCache(db) };
   const demo = process.env.LLM_MODE === "demo" && env.APP_ENV === "local";
   return {
     db,

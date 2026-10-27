@@ -126,13 +126,13 @@ isOneToOne: false
                   ]
                 },"campaigns": {
                   Row: {
-                    "budget_usd": number,"caps_json": NonNullable<Json>,"counters_json": NonNullable<Json>,"created_at": string,"cycle_end": string | null,"cycle_start": string,"engine_version_id": string | null,"id": string,"paused_reason": string | null,"payment_token_id": string | null,"resume_state": string | null,"run_id": string | null,"state": string,"updated_at": string,"user_id": string
+                    "budget_usd": number,"caps_json": NonNullable<Json>,"counters_json": NonNullable<Json>,"created_at": string,"cycle_end": string | null,"cycle_start": string,"engine_version_id": string | null,"id": string,"paused_reason": string | null,"payment_token_id": string | null,"resume_state": string | null,"run_id": string | null,"run_started_at": string,"state": string,"updated_at": string,"user_id": string
                   }
                   Insert: {
-                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id": string
+                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"run_started_at"?: string,"state"?: string,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"state"?: string,"updated_at"?: string,"user_id"?: string
+                    "budget_usd"?: number,"caps_json"?: NonNullable<Json>,"counters_json"?: NonNullable<Json>,"created_at"?: string,"cycle_end"?: string | null,"cycle_start"?: string,"engine_version_id"?: string | null,"id"?: string,"paused_reason"?: string | null,"payment_token_id"?: string | null,"resume_state"?: string | null,"run_id"?: string | null,"run_started_at"?: string,"state"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -375,6 +375,19 @@ isOneToOne: false
                   }
                   Update: {
                     "compiled_filters_json"?: Json | null,"concierge"?: boolean,"created_at"?: string,"cv_error"?: string | null,"cv_json"?: Json | null,"cv_path"?: string | null,"cv_status"?: string,"deletion_requested_at"?: string | null,"email"?: string | null,"function"?: string | null,"id"?: string,"preferences_json"?: NonNullable<Json>,"role"?: string,"seniority"?: string | null,"style_notes"?: string | null,"target_markets"?: (string)[],"timezone"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"result_cache": {
+                  Row: {
+                    "cost_usd": number,"created_at": string,"expires_at": string,"key": string,"result_json": NonNullable<Json>,"units": number,"user_id": string | null,"vendor": string
+                  }
+                  Insert: {
+                    "cost_usd"?: number,"created_at"?: string,"expires_at": string,"key": string,"result_json": NonNullable<Json>,"units"?: number,"user_id"?: string | null,"vendor": string
+                  }
+                  Update: {
+                    "cost_usd"?: number,"created_at"?: string,"expires_at"?: string,"key"?: string,"result_json"?: NonNullable<Json>,"units"?: number,"user_id"?: string | null,"vendor"?: string
                   }
                   Relationships: [
                     

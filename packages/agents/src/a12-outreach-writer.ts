@@ -75,7 +75,8 @@ export function checkOutreach(i: A12Input, o: A12Output, engine: EngineConfig): 
     const n = words(o.subject);
     if (n < r.subject_words.min || n > r.subject_words.max) e.push(`subject is ${n} words; use ${r.subject_words.min} to ${r.subject_words.max}`);
   }
-  if (r.subject_no_numbers && /\d/.test(o.subject)) e.push("no numbers in the subject line");
+  // Digits inside the company's own name (6sense, G2, 1Password) are not numbers (D181).
+  if (r.subject_no_numbers && /\d/.test(o.subject.split(i.company_name).join(""))) e.push("no numbers in the subject line");
   if (r.plain_text) {
     for (const [k, v] of [["subject", o.subject], ["first email", o.body], ["follow_up_1", o.follow_up_1], ["follow_up_2", o.follow_up_2]] as const) {
       if (/https?:\/\/|www\./i.test(v)) e.push(`${k}: no links (the brief link is added by code)`);

@@ -56,6 +56,22 @@ describe("shortlist stage", () => {
     expect(res.runs.length).toBe(1 + 11 * 2 + escalations.length);
   });
 
+  it("skips a company whose fit score fails and keeps the others (D181)", async () => {
+    const candidates = Array.from({ length: 12 }, (_, i) => company(i + 1));
+    const llm = new ScriptedLlm({
+      A3: [{ companies: candidates }],
+      A4: () => ({ signals: [] }),
+      A5: (req) => {
+        if (/Example Co 3\b/.test(req.user)) throw new Error("bad answer for company 3");
+        return { scores: engine.selection_rubric.criteria.filter((c) => c.judge === "llm").map((c) => ({ criterion_id: c.id, score: 90, reason: "r" })), why_you: "fit" };
+      },
+    });
+    const res = await runShortlist({ llm, engine, call: { userId: "u", campaignId: "c", step: "shortlist" } }, { cv: SYNTHETIC_CV, filters: FILTERS, excludeDomains: [], n: 5, now });
+    expect(res.picked).toHaveLength(5);
+    expect(res.picked.some((p) => p.company.domain === "example-co-3.test")).toBe(false);
+    expect(res.candidates.find((c) => c.company.domain === "example-co-3.test")?.error).toMatch(/company 3/);
+  });
+
   const scripted = (candidates: ReturnType<typeof company>[]) =>
     new ScriptedLlm({
       A3: [{ companies: candidates }],

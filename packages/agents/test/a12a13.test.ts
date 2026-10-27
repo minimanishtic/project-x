@@ -45,6 +45,8 @@ describe("A12 outreach checks", () => {
     expect(errs).toMatch(/follow_up_1: plain text only, no Markdown links or images/);
     expect(checkOutreach(input, { ...good, subject: "Seven ideas for Acme in 2026 and beyond today" }, pmm).join(" | ")).toMatch(/subject is 9 words/);
     expect(checkOutreach(input, { ...good, subject: "3 ideas for Acme" }, pmm)).toContain("no numbers in the subject line");
+    // D181: digits inside the company name are not numbers.
+    expect(checkOutreach({ ...input, company_name: "6sense" }, { ...good, subject: "Idea for 6sense", body: good.body.replace(/Acme/g, "6sense") }, pmm)).not.toContain("no numbers in the subject line");
   });
 
   it("catches long, generic, invented and uncited drafts", () => {

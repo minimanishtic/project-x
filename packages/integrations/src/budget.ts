@@ -4,8 +4,11 @@ import type { CallContext } from "./base/call";
 import type { BudgetCheck } from "./claude";
 
 export interface SpendSource {
-  /** Total live (non-fixture) LLM spend in this environment. */
-  liveLlmSpendUsd(): Promise<number>;
+  /**
+   * Live (non-fixture) LLM spend counted against DEV_MAX_LLM_USD (D180): for a campaign, since its latest start or
+   * restart (campaigns.run_started_at); for calls outside a campaign (CV parse), the last 24 hours.
+   */
+  liveLlmSpendUsd(campaignId: string | null): Promise<number>;
   /** All live vendor spend for a campaign, and its budget. */
   campaignSpendUsd(campaignId: string): Promise<number>;
   campaignBudgetUsd(campaignId: string): Promise<number>;
@@ -15,7 +18,7 @@ export function createBudgetCheck(opts: { appEnv: string; devMaxLlmUsd: number; 
   return {
     async beforeCall(ctx: CallContext) {
       if (opts.appEnv !== "production") {
-        const spent = await opts.spend.liveLlmSpendUsd();
+        const spent = await opts.spend.liveLlmSpendUsd(ctx.campaignId);
         if (spent >= opts.devMaxLlmUsd) throw new BudgetExceededError("dev", "stop", spent, opts.devMaxLlmUsd);
       }
       if (ctx.campaignId) {

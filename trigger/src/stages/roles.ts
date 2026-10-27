@@ -1,5 +1,6 @@
 // Stage 4: roles at an approved company (SPEC 4.1, D14). ATS feed first, then careers page, then Apify.
 import { A9RoleMatcher, profileSummary, runAgent, type AgentContext, type AgentResult } from "@app/agents";
+import { BudgetExceededError } from "@app/core";
 import { band, isBorderline, prefilterRole, titlePhrase, weightedScore } from "@app/core";
 import { detectAts, type ApifyJobs, type AtsFeeds, type AtsProvider, type CareersPage, type JobPosting } from "@app/integrations/jobs";
 import type { CallContext } from "@app/integrations/base";
@@ -137,27 +138,33 @@ export async function matchRoles(
   const matched: MatchedRole[] = [];
   for (const job of toScore) {
     const roleInput = { role: { title: job.title, company: job.company, location: job.location, remote: job.remote, description: job.description }, profile, preferences, cv_keywords: keywords };
-    let r = await runAgent(A9RoleMatcher, roleInput, actx);
-    runs.push(r);
-    let score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
-    let escalated = false;
-    if (isBorderline(score, t, engine.role_rubric.escalation_band)) {
-      r = await runAgent({ ...A9RoleMatcher, tier: "mid" }, roleInput, actx);
+    // D181: one role that cannot be scored is skipped and recorded; spending caps still stop the whole run.
+    try {
+      let r = await runAgent(A9RoleMatcher, roleInput, actx);
       runs.push(r);
-      score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
-      escalated = true;
+      let score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
+      let escalated = false;
+      if (isBorderline(score, t, engine.role_rubric.escalation_band)) {
+        r = await runAgent({ ...A9RoleMatcher, tier: "mid" }, roleInput, actx);
+        runs.push(r);
+        score = weightedScore(r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score })), weights);
+        escalated = true;
+      }
+      matched.push({
+        job,
+        fit: {
+          criteria: r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score, weight: weights[s.criterion_id] ?? 0, judge: "llm" as const, reason: s.reason })),
+          fit_score: score,
+          escalated,
+          band: band(score, t),
+        },
+        dealBreakers: r.output.deal_breakers,
+        summary: r.output.summary,
+      });
+    } catch (e) {
+      if (e instanceof BudgetExceededError) throw e;
+      rejected.push({ job, rule: `scoring_failed: ${e instanceof Error ? e.message.slice(0, 200) : String(e)}` });
     }
-    matched.push({
-      job,
-      fit: {
-        criteria: r.output.scores.map((s) => ({ id: s.criterion_id, score: s.score, weight: weights[s.criterion_id] ?? 0, judge: "llm" as const, reason: s.reason })),
-        fit_score: score,
-        escalated,
-        band: band(score, t),
-      },
-      dealBreakers: r.output.deal_breakers,
-      summary: r.output.summary,
-    });
   }
   matched.sort((a, b) => b.fit.fit_score - a.fit.fit_score);
   return { matched: matched.filter((m) => m.fit.band !== "below").slice(0, input.keep), rejected, runs };

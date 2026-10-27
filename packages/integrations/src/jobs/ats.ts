@@ -23,9 +23,7 @@ async function getJson(fetchImpl: Fetch, vendor: string, url: string): Promise<u
   return res.json();
 }
 
-const Greenhouse = z.object({
-  jobs: z.array(
-    z.object({
+const GreenhouseJob = z.object({
       id: z.union([z.number(), z.string()]),
       title: z.string(),
       updated_at: z.string().nullish(),
@@ -33,12 +31,9 @@ const Greenhouse = z.object({
       absolute_url: z.string(),
       location: z.object({ name: z.string().nullish() }).nullish(),
       content: z.string().nullish(),
-    }),
-  ),
-});
+    });
 
-const Lever = z.array(
-  z.object({
+const LeverJob = z.object({
     id: z.string(),
     text: z.string(),
     hostedUrl: z.string(),
@@ -47,12 +42,9 @@ const Lever = z.array(
     workplaceType: z.string().nullish(),
     descriptionPlain: z.string().nullish(),
     categories: z.object({ location: z.string().nullish() }).nullish(),
-  }),
-);
+  });
 
-const Ashby = z.object({
-  jobs: z.array(
-    z.object({
+const AshbyJob = z.object({
       id: z.string().nullish(),
       title: z.string(),
       location: z.string().nullish(),
@@ -62,9 +54,19 @@ const Ashby = z.object({
       publishedAt: z.string().nullish(),
       jobUrl: z.string(),
       address: z.object({ postalAddress: z.object({ addressCountry: z.string().nullish() }).nullish() }).nullish(),
-    }),
-  ),
-});
+    });
+
+/**
+ * D181: each posting is checked on its own; one malformed posting is skipped instead of failing the whole feed.
+ * A feed that is not a list at all is still an error.
+ */
+function validItems<S extends z.ZodType>(schema: S, list: unknown, vendor: string): z.infer<S>[] {
+  if (!Array.isArray(list)) throw new VendorError(`${vendor} feed is not a list`, vendor, "terminal");
+  return list.flatMap((item) => {
+    const r = schema.safeParse(item);
+    return r.success ? [r.data] : [];
+  });
+}
 
 export class AtsFeeds {
   constructor(
@@ -90,7 +92,7 @@ export class AtsFeeds {
     if (provider === "greenhouse") {
       const raw = await getJson(this.fetchImpl, provider, `https://boards-api.greenhouse.io/v1/boards/${s}/jobs?content=true`);
       if (!raw) return [];
-      return Greenhouse.parse(raw).jobs.map((j) => ({
+      return validItems(GreenhouseJob, (raw as { jobs?: unknown })?.jobs, "greenhouse").map((j) => ({
         source: "greenhouse",
         source_job_id: String(j.id),
         title: j.title,
@@ -107,7 +109,7 @@ export class AtsFeeds {
       const host = region === "eu" ? "api.eu.lever.co" : "api.lever.co";
       const raw = await getJson(this.fetchImpl, provider, `https://${host}/v0/postings/${s}?mode=json`);
       if (!raw) return [];
-      return Lever.parse(raw).map((j) => ({
+      return validItems(LeverJob, raw, "lever").map((j) => ({
         source: "lever",
         source_job_id: j.id,
         title: j.text,
@@ -122,7 +124,7 @@ export class AtsFeeds {
     }
     const raw = await getJson(this.fetchImpl, provider, `https://api.ashbyhq.com/posting-api/job-board/${s}?includeCompensation=false`);
     if (!raw) return [];
-    return Ashby.parse(raw).jobs.map((j) => ({
+    return validItems(AshbyJob, (raw as { jobs?: unknown })?.jobs, "ashby").map((j) => ({
       source: "ashby",
       // Ashby's docs do not list a job id; the job URL is stable and unique.
       source_job_id: j.id ?? j.jobUrl,

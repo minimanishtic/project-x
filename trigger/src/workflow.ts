@@ -28,7 +28,7 @@ import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/d
 import { loadBundledEngine, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import { dedupHash } from "@app/integrations/jobs";
-import type { CallContext } from "@app/integrations/base";
+import { VendorError, type CallContext } from "@app/integrations/base";
 import type { OpsAlerter } from "@app/integrations/ops";
 import type { Tracer } from "@app/integrations/langfuse";
 import {
@@ -190,6 +190,15 @@ async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: s
       if (ctx.userCompanyId) await setCompany(deps.db, ctx.userCompanyId, "failed");
       await audit(deps.db, ctx.userId, "stage.needs_human", "user_companies", ctx.userCompanyId ?? ctx.campaignId, { agent: e.agent, reasons: e.reasons });
       await deps.ops.send({ level: "warning", kind: "needs_human", title: `${e.agent} needs review`, details: { reasons: e.reasons } });
+      return null;
+    }
+    // D181: a vendor error that a retry cannot fix (bad answer, rejected request) stops here: no task retry that would
+    // repeat paid work. The company is marked failed, or the campaign paused for admin review, and admin is alerted.
+    if (e instanceof VendorError && e.errorClass !== "retryable") {
+      if (ctx.userCompanyId) await setCompany(deps.db, ctx.userCompanyId, "failed");
+      else await setCampaign(deps.db, ctx.campaignId, { state: "paused", paused_reason: "admin" });
+      await audit(deps.db, ctx.userId, "stage.vendor_error", ctx.userCompanyId ? "user_companies" : "campaigns", ctx.userCompanyId ?? ctx.campaignId, { vendor: e.vendor, class: e.errorClass, error: e.message.slice(0, 500) });
+      await deps.ops.send({ level: "warning", kind: "needs_human", title: `${e.vendor} error needs review`, details: { campaignId: ctx.campaignId, userCompanyId: ctx.userCompanyId ?? null, error: e.message.slice(0, 300) } });
       return null;
     }
     throw e;
@@ -490,38 +499,50 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     const keys = ASSIGNMENT_LAYOUTS[body.layout];
     const link = briefUrl(deps.appUrl, await ensureBriefToken(deps.db, userCompanyId));
     const drafted = await guard(deps, ctx, async () => {
+      // D181: a contact whose emails fail the critic twice (or a non-retryable vendor error) is skipped and recorded;
+      // the other contacts' drafts are kept. The company fails only when no contact could be drafted.
+      let draftedCount = 0;
+      let lastError: unknown = null;
       for (const { id: contactId, contact } of contacts.saved) {
-        const angle = engine.config.outreach_angles[0]!;
-        const input = {
-          sender_name: profile.cv.name,
-          company_name: company.name,
-          contact: { first_name: contact.name.split(" ")[0] ?? contact.name, title: contact.title },
-          angle: { id: angle.id, description: angle.description, template: engine.templates[angle.id] ?? "" },
-          problem: chosen.problem.statement,
-          assignment_title: body.slots[keys.titleKey] ?? "",
-          claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
-          matching_win: body.slots[keys.winKey] ?? "",
-          brief_url: link,
-        };
-        const critic = emailCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, runs);
-        const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
-        runs.push(r);
-        const mail = finaliseEmails(r.output, profile.cv.name, link);
-        const rows = [
-          { kind: "initial" as const, body: mail.initial, eligible_at: null },
-          // D168: due dates are set when the email before is marked sent (scheduleNextFollowUp), not from drafting.
-          { kind: "follow_up_1" as const, body: mail.follow_up_1, eligible_at: null },
-          { kind: "follow_up_2" as const, body: mail.follow_up_2, eligible_at: null },
-        ];
-        for (const row of rows) {
-          const { error } = await deps.db.from("outreach_messages").upsert(
-            { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, // Follow-ups keep the exact original subject (D86): Gmail threads on threadId + References/In-Reply-To + matching Subject.
-            subject: mail.subject, body: row.body, eligible_at: row.eligible_at, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: r.output.claim_ids_used },
-            { onConflict: "user_company_id,contact_id,kind" },
-          );
-          if (error) throw new Error(`save outreach: ${error.message}`);
+        try {
+          const angle = engine.config.outreach_angles[0]!;
+          const input = {
+            sender_name: profile.cv.name,
+            company_name: company.name,
+            contact: { first_name: contact.name.split(" ")[0] ?? contact.name, title: contact.title },
+            angle: { id: angle.id, description: angle.description, template: engine.templates[angle.id] ?? "" },
+            problem: chosen.problem.statement,
+            assignment_title: body.slots[keys.titleKey] ?? "",
+            claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)),
+            matching_win: body.slots[keys.winKey] ?? "",
+            brief_url: link,
+          };
+          const critic = emailCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, runs);
+          const r = await runWithCritic(A12OutreachWriter, input, { ...actx, call: { ...actx.call, step: "outreach" } }, critic);
+          runs.push(r);
+          const mail = finaliseEmails(r.output, profile.cv.name, link);
+          const rows = [
+            { kind: "initial" as const, body: mail.initial, eligible_at: null },
+            // D168: due dates are set when the email before is marked sent (scheduleNextFollowUp), not from drafting.
+            { kind: "follow_up_1" as const, body: mail.follow_up_1, eligible_at: null },
+            { kind: "follow_up_2" as const, body: mail.follow_up_2, eligible_at: null },
+          ];
+          for (const row of rows) {
+            const { error } = await deps.db.from("outreach_messages").upsert(
+              { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, // Follow-ups keep the exact original subject (D86): Gmail threads on threadId + References/In-Reply-To + matching Subject.
+              subject: mail.subject, body: row.body, eligible_at: row.eligible_at, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: r.output.claim_ids_used },
+              { onConflict: "user_company_id,contact_id,kind" },
+            );
+            if (error) throw new Error(`save outreach: ${error.message}`);
+          }
+          draftedCount++;
+        } catch (e) {
+          if (!(e instanceof AgentNeedsHumanError) && !(e instanceof VendorError && e.errorClass !== "retryable")) throw e;
+          lastError = e;
+          await audit(deps.db, campaign.user_id, "outreach.contact_skipped", "contacts", contactId, { error: e instanceof Error ? e.message.slice(0, 500) : String(e) });
         }
       }
+      if (!draftedCount && lastError) throw lastError;
       return true;
     });
     if (!drafted) return "stopped";
