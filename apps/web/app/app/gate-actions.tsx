@@ -20,7 +20,9 @@ const REASONS = [
   ["not_interested", "Not interested"], ["already_applied", "Already applied"], ["other", "Other"],
 ] as const;
 
-export function ShortlistDecision({ gateId, ids }: { gateId: string; ids: string[] }) {
+/** Each row names the company it decides on (V8 finding: "Company 3" could not be matched to a card). */
+export function ShortlistDecision({ gateId, items }: { gateId: string; items: { id: string; name: string; fit: number | null; open: boolean }[] }) {
+  const ids = items.map((c) => c.id);
   const { post, busy, error } = usePost();
   const [rejected, setRejected] = useState<Record<string, string>>({});
   return (
@@ -33,7 +35,8 @@ export function ShortlistDecision({ gateId, ids }: { gateId: string; ids: string
       <ul className="space-y-2">
         {ids.map((id) => (
           <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
-            <a href={`#uc-${id}`} className="underline">Company {ids.indexOf(id) + 1}</a>
+            <a href={`#uc-${id}`} className="font-medium underline">{items[ids.indexOf(id)]!.name}</a>
+            <span className="text-xs text-neutral-600">Fit {items[ids.indexOf(id)]!.fit ?? "?"}{items[ids.indexOf(id)]!.open ? " · Open role" : ""}</span>
             <button type="button" onClick={() => setRejected(({ [id]: _, ...rest }) => rest)} className={`rounded px-2 py-1 ${!rejected[id] ? "bg-green-700 text-white" : "border border-neutral-300"}`}>Approve</button>
             {REASONS.map(([v, l]) => (
               <button key={v} type="button" onClick={() => setRejected((r) => ({ ...r, [id]: v }))} className={`rounded px-2 py-1 text-xs ${rejected[id] === v ? "bg-neutral-800 text-white" : "border border-neutral-300"}`}>{l}</button>

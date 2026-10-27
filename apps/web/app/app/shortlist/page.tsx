@@ -44,7 +44,7 @@ export default async function Shortlist() {
           </ul>
         </Card>
       ))}
-      {g2 && proposed.length > 0 && <Card><ShortlistDecision gateId={g2.id} ids={proposed.map((c) => c.id)} /></Card>}
+      {g2 && proposed.length > 0 && <Card><ShortlistDecision gateId={g2.id} items={proposed.map((c) => ({ id: c.id, name: c.company.name, fit: c.fit?.fit_score ?? c.fit_score, open: c.roleCheck?.status === "open" }))} /></Card>}
     </main>
   );
 }
