@@ -25,13 +25,13 @@ export type Database = {
           Tables: {
             "agent_runs": {
                   Row: {
-                    "agent": string,"campaign_id": string | null,"cost_usd": number,"created_at": string,"critic_passed_first": boolean | null,"critic_score": number | null,"engine_version_id": string | null,"id": string,"input_hash": string,"output_json": Json | null,"prompt_version": string,"search_errors": (string)[],"trace_id": string | null,"updated_at": string,"user_id": string | null,"web_searches": number
+                    "agent": string,"campaign_id": string | null,"cost_usd": number,"created_at": string,"critic_passed_first": boolean | null,"critic_score": number | null,"engine_version_id": string | null,"id": string,"input_cut_chars": number,"input_hash": string,"output_json": Json | null,"prompt_version": string,"search_errors": (string)[],"trace_id": string | null,"updated_at": string,"user_id": string | null,"web_searches": number
                   }
                   Insert: {
-                    "agent": string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash": string,"output_json"?: Json | null,"prompt_version": string,"search_errors"?: (string)[],"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null,"web_searches"?: number
+                    "agent": string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_cut_chars"?: number,"input_hash": string,"output_json"?: Json | null,"prompt_version": string,"search_errors"?: (string)[],"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null,"web_searches"?: number
                   }
                   Update: {
-                    "agent"?: string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_hash"?: string,"output_json"?: Json | null,"prompt_version"?: string,"search_errors"?: (string)[],"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null,"web_searches"?: number
+                    "agent"?: string,"campaign_id"?: string | null,"cost_usd"?: number,"created_at"?: string,"critic_passed_first"?: boolean | null,"critic_score"?: number | null,"engine_version_id"?: string | null,"id"?: string,"input_cut_chars"?: number,"input_hash"?: string,"output_json"?: Json | null,"prompt_version"?: string,"search_errors"?: (string)[],"trace_id"?: string | null,"updated_at"?: string,"user_id"?: string | null,"web_searches"?: number
                   }
                   Relationships: [
                     {

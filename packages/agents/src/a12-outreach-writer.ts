@@ -35,7 +35,7 @@ export const A12OutreachWriter: AgentDef<A12Input, A12Output> = {
   tier: "mid",
   input: A12Input,
   output: A12Output,
-  budget: { maxOutputTokens: 3000, maxUserChars: 12_000 },
+  budget: { maxOutputTokens: 3000, maxUserChars: 60_000 },
   system: (_i, engine) => `You write a short first email from a job seeker to one person at a company, plus two follow-ups.
 
 Follow the angle and template you are given. Rules:

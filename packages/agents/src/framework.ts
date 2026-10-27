@@ -53,6 +53,8 @@ export interface AgentResult<O> {
   webSearches: number;
   /** error_code of every web search that failed across all attempts, for example max_uses_exceeded (D183). */
   searchErrors?: string[];
+  /** Characters cut from the input to fit maxUserChars (D184); 0 when nothing was cut. */
+  inputCutChars?: number;
 }
 
 export class AgentNeedsHumanError extends Error {
@@ -83,7 +85,9 @@ export async function runAgent<I, O>(
   const feedback = reviewerFeedback.length
     ? `\n\n<reviewer_feedback>\nA reviewer rejected the previous draft for these reasons. Address each one:\n- ${reviewerFeedback.join("\n- ")}\n</reviewer_feedback>`
     : "";
-  const baseUser = fitToBudget(def.user(input, actx.engine), def.budget.maxUserChars) + feedback;
+  const fullUser = def.user(input, actx.engine);
+  const inputCutChars = Math.max(0, fullUser.length - def.budget.maxUserChars);
+  const baseUser = fitToBudget(fullUser, def.budget.maxUserChars) + feedback;
   let user = baseUser;
   let cost = 0;
   let searches = 0;
@@ -120,6 +124,7 @@ export async function runAgent<I, O>(
         attempts: attempt,
         webSearches: searches,
         searchErrors,
+        inputCutChars,
         fellBack: res.fellBack,
       };
     }

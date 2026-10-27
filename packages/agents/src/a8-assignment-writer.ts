@@ -75,7 +75,7 @@ export const A8AssignmentWriter: AgentDef<A8Input, A8Output> = {
   effort: "high",
   input: A8Input,
   output: A8Output,
-  budget: { maxOutputTokens: 6000, maxUserChars: 20_000 },
+  budget: { maxOutputTokens: 6000, maxUserChars: 60_000 },
   system: () => `You write a one-page piece of work a candidate sends to a company: a specific problem they have and what the
 candidate would do about it. Fill the template slots. Plain, direct sentences. No hype words. No em dashes.
 
@@ -99,7 +99,7 @@ export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   effort: "high",
   input: A8Input,
   output: A8BriefOutput,
-  budget: { maxOutputTokens: 8000, maxUserChars: 20_000 },
+  budget: { maxOutputTokens: 8000, maxUserChars: 60_000 },
   system: (_i, engine) => {
     const s = assignmentSettings(engine);
     return `You write a proof-of-work brief a candidate sends to one company alongside their application: one specific,

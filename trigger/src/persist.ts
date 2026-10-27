@@ -100,6 +100,7 @@ export async function recordAgentRuns(
         trace_id: ctx.traceId,
         web_searches: r.webSearches,
         search_errors: r.searchErrors ?? [],
+        input_cut_chars: r.inputCutChars ?? 0,
       })),
   );
   check(error, "insert agent_runs");

@@ -24,7 +24,7 @@ export const A7ProblemFinder: AgentDef<A7Input, A7Output> = {
   tier: "mid",
   input: A7Input,
   output: A7Output,
-  budget: { maxOutputTokens: 3000, maxUserChars: 20_000 },
+  budget: { maxOutputTokens: 3000, maxUserChars: 60_000 },
   system: (_i, engine) => `You find 1 to 3 problems this company visibly has, where the candidate has solved something similar. Fewer, well-evidenced problems beat three weak ones.
 
 Where to look (the brief's claims come from these sources): ${engine.problem_playbook.sources.join(", ")}.

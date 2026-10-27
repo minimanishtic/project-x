@@ -115,6 +115,15 @@ describe("A13 critic gate", () => {
     expect(email).not.toMatch(/opt-out/);
   });
 
+  it("always shows the critic the whole draft, even when the evidence is too large (D184)", async () => {
+    const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [] }] });
+    const big = { ...evidence, claims: Array.from({ length: 400 }, (_, k) => ({ ...claims[0]!, id: `c${k}`, text: "x".repeat(200) })) };
+    const draft = `START ${"y".repeat(9000)} END-OF-DRAFT`;
+    const r = await criticFor({ llm, engine: engine.config, call }, "assignment", big, String)(draft);
+    expect(r.pass).toBe(true);
+    expect(llm.requests[0]!.user).toContain("END-OF-DRAFT");
+  });
+
   it("passes the evidence (problem, cited claims with sources, matching win) to the critic", async () => {
     const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [] }] });
     await criticFor({ llm, engine: engine.config, call }, "assignment", evidence, String)("draft");
