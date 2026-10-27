@@ -431,7 +431,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Service | Use | Mechanics | Failure handling |
 |---|---|---|---|
 | Claude API | All agents | Messages API, structured outputs [R5], caching, Batch [R3] | Backoff; queue holds work |
-| Claude web search tool | Research | Server tool in request; max 8 searches per company [DEFAULT]; fee per search [unverified] | Fall back to Apify page data, mark brief "limited sources" |
+| Claude web search tool | Research | Server tool in request; max 8 searches per signal check, 20 for A6 research (D183) [DEFAULT]; fee per search [unverified] | Fall back to Apify page data, mark brief "limited sources" |
 | ATS feeds (Greenhouse, Lever, Ashby) | Open roles and posting velocity per approved company | Keyless public job board endpoints; read each vendor's official docs before building; ATS detected from the company careers page (D14) | Retry with backoff; cache roles under 24h; unknown ATS falls through to careers page |
 | Careers page fetch | Roles for companies on no supported ATS | Web fetch of the careers page, parsed as quoted data | Fall back to Apify |
 | Apify | Fallback job listings (Indeed, Google Jobs; Naukri for India, hidden during the US-only test, D99), company pages | Primary and backup actor per source, canary health check, per-source daily run caps (D26); existing credits | Retry once, then backup actor; cache under 7 days |

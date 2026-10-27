@@ -24,7 +24,8 @@ export const A6ResearchAnalyst: AgentDef<A6Input, A6Output> = {
   tier: "mid",
   input: A6Input,
   output: A6Output,
-  budget: { maxOutputTokens: 8000, maxUserChars: 4000, maxSearches: 8 },
+  // D183: 20 searches; the research playbook asks for about 10 source types and dynamic filtering spends several per batch.
+  budget: { maxOutputTokens: 16_000, maxUserChars: 4000, maxSearches: 20 },
   system: (i, engine) => `You research one company for a ${i.function} job seeker and return a short brief made only of sourced claims.
 
 Rules:

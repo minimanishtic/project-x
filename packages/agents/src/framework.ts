@@ -51,6 +51,8 @@ export interface AgentResult<O> {
   fellBack: boolean;
   /** Web searches Claude ran across all attempts (0 when the agent has no search budget or chose not to search). */
   webSearches: number;
+  /** error_code of every web search that failed across all attempts, for example max_uses_exceeded (D183). */
+  searchErrors?: string[];
 }
 
 export class AgentNeedsHumanError extends Error {
@@ -85,6 +87,7 @@ export async function runAgent<I, O>(
   let user = baseUser;
   let cost = 0;
   let searches = 0;
+  const searchErrors: string[] = [];
   let last: StructuredResult<O> | undefined;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const res = (await actx.llm.structured({
@@ -102,6 +105,7 @@ export async function runAgent<I, O>(
     })) as StructuredResult<O>;
     cost += res.costUsd;
     searches += res.usage?.server_tool_use?.web_search_requests ?? 0;
+    searchErrors.push(...((res as { searchErrors?: string[] }).searchErrors ?? []));
     last = res;
     const errors = def.check?.(input, res.output, actx.engine) ?? [];
     if (errors.length === 0) {
@@ -115,6 +119,7 @@ export async function runAgent<I, O>(
         inputHash: hashInput(input),
         attempts: attempt,
         webSearches: searches,
+        searchErrors,
         fellBack: res.fellBack,
       };
     }

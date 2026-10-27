@@ -98,6 +98,8 @@ export async function recordAgentRuns(
         critic_score: (r as { critic?: { score?: number } }).critic?.score ?? null,
         critic_passed_first: (r as { criticPassedFirst?: boolean }).criticPassedFirst ?? null,
         trace_id: ctx.traceId,
+        web_searches: r.webSearches,
+        search_errors: r.searchErrors ?? [],
       })),
   );
   check(error, "insert agent_runs");

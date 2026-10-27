@@ -41,6 +41,8 @@ export interface StructuredResult<T> {
   fellBack: boolean;
   /** Web searches Claude ran for this answer: query and result URLs, in order (empty when none). */
   searches?: SearchTrace[];
+  /** error_code of every web search that failed in this answer (D183). */
+  searchErrors?: string[];
 }
 
 export interface SearchTrace {
@@ -184,9 +186,9 @@ export class ClaudeAdapter {
         cache_write: raw.usage.cache_creation_input_tokens ?? 0,
       },
       costUsd: cost,
-      metadata: { promptVersion: req.promptVersion, tier, fellBack, repairs: checked.repairs, corrected },
+      metadata: { promptVersion: req.promptVersion, tier, fellBack, repairs: checked.repairs, corrected, webSearches: raw.usage.server_tool_use?.web_search_requests ?? 0, searchErrors: raw.searchErrors ?? [] },
     });
-    return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack, searches: raw.searches ?? [] };
+    return { output: parsed.data, model: raw.model, tier, costUsd: cost, usage: raw.usage, fellBack, searches: raw.searches ?? [], searchErrors: raw.searchErrors ?? [] };
   }
 
   /**
