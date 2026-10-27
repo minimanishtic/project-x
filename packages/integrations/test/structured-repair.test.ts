@@ -139,3 +139,36 @@ describe("callVendor result cache", () => {
     expect(live).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("ClaudeAdapter search errors and cut-off answers (D182)", () => {
+  const rateLimited = [{ type: "web_search_tool_result", tool_use_id: "s1", content: { type: "web_search_tool_result_error", error_code: "too_many_requests" } }];
+
+  it("asks again after a wait when web search was rate-limited, and does not save the degraded answer", async () => {
+    const cache = new MemoryCache();
+    const sleeps: number[] = [];
+    const r = { ...(await rt(cache)), retry: { sleep: async (ms: number) => void sleeps.push(ms), random: () => 0 } };
+    const replies = [
+      { stop_reason: "end_turn", parsed_output: { scores: [], summary: "thin" }, content: rateLimited, usage },
+      { stop_reason: "end_turn", parsed_output: { scores: [], summary: "researched" }, content: [], usage },
+    ];
+    const parse = vi.fn(async (p: Record<string, unknown>) => ({ ...replies.shift()!, model: p.model }));
+    const res = await new ClaudeAdapter(r, "key", undefined, { messages: { parse } } as unknown as Anthropic).structured(req);
+    expect(res.output.summary).toBe("researched");
+    expect(sleeps).toEqual([30_000]);
+    expect(r.ledger.entries).toHaveLength(2); // the degraded call was paid and logged too
+    expect([...cache.store.values()].map((v) => (v as { output: { summary: string } }).output.summary)).toEqual(["researched"]);
+  });
+
+  it("retries a cut-off answer once with double the output room", async () => {
+    const r = await rt();
+    const replies = [
+      { stop_reason: "max_tokens", parsed_output: { __unparseable: true }, content: [], usage },
+      { stop_reason: "end_turn", parsed_output: { scores: [], summary: "complete" }, content: [], usage },
+    ];
+    const parse = vi.fn(async (p: Record<string, unknown>) => ({ ...replies.shift()!, model: p.model }));
+    const res = await new ClaudeAdapter(r, "key", undefined, { messages: { parse } } as unknown as Anthropic).structured(req);
+    expect(res.output.summary).toBe("complete");
+    expect((parse.mock.calls[1]![0] as { max_tokens: number }).max_tokens).toBe(2000);
+    expect(r.ledger.entries).toHaveLength(2); // the cut-off call is logged as paid
+  });
+});
