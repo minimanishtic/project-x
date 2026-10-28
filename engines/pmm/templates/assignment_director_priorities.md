@@ -3,7 +3,7 @@
 <!-- Level: Director / Head of PMM. KB §Q10 How the brief changes (Director / Head); Agent rules 3: three ranked
      priorities, how I'd learn first (who I'd talk to, what data I'd pull), and the first decision I'd expect to make. Put
      these in sample_asset. who_i_am: one commitment held and the attainment against it, from the candidate's win only.
-     D111: never a 30-60-90 plan in this brief; the 30-60-90 is for interviews only (KB §Q3 Agent rules 5). -->
+     D186 (supersedes D111 in part): next_90_days sequences the three priorities, learning first; never a full standalone plan. -->
 # {{headline}}
 
 <!-- section why_now: Why this role, why now -->
@@ -27,6 +27,10 @@ Sources: {{citations}}
 <!-- section sample_asset: Three priorities, in order, and how I'd learn first -->
 ## {{sample_asset_heading}}
 {{sample_asset}}
+
+<!-- section next_90_days: The first 90 days (D186) -->
+## {{next_90_days_heading}}
+{{next_90_days}}
 
 <!-- section questions: 3 questions for our conversation -->
 ## {{questions_heading}}

@@ -10,7 +10,7 @@ export function AssignmentEditor({ id, layout = "one_page", slots, note, heading
   const [heads, setHeads] = useState(headings ?? {});
   const [n, setN] = useState(note ?? "");
   const { post, busy, error } = usePost();
-  const sections = ASSIGNMENT_LAYOUTS[layout].sections;
+  const sections = ASSIGNMENT_LAYOUTS[layout].sections.filter((s) => s.key in slots); // a brief keeps the sections it was written with (D186)
   const lim = limits ?? { max_words: 450 };
   const words = sectionWords(layout, draft);
   const noteWords = countWords(n);

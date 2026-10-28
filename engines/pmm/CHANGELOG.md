@@ -1,5 +1,16 @@
 # PMM engine changelog
 
+## 0.5.8 (2026-10-28)
+- Manish's rulings on the checklist (D186):
+  - Every brief gets a "first 90 days" section (next_90_days, 100 words or less): days 1-30, 31-60, 61-90, tied to
+    the hypotheses and the asset (KB §Q8's optional 30/60/90). New checklist item ninety_days at every level;
+    no_plans now bans SWOT, full GTM plans and any standalone 30-60-90. Supersedes D111 in part.
+  - test_and_metric: the metric is a business outcome the role moves, not an activity count. pipeline_metric stays
+    demand gen only.
+  - alternatives: each positioning point is backed by cited claims, or goes in the hypotheses table.
+  - New research rule: capture what buyers use instead (named competitors, comparison pages, review text naming a
+    tool the buyer switched from), each as its own claim.
+
 ## 0.5.7 (2026-10-28)
 - One proof-of-work checklist for the brief writer and the critic (D185). `assignment_critic_rules` items now carry an
   id, a `how` line for the writer and optional `templates`. The writer is told every item that applies to its template

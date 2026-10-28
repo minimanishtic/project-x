@@ -44,7 +44,8 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
   if (a.status === "superseded") return { status: 409, body: { error: "A newer version exists. Reload the page." } };
   if (admin && (a.released_to_user || a.status !== "admin_review")) return { status: 409, body: { error: "Only drafts held for review can be edited here." } };
   const body = AssignmentBody.parse(a.body_json);
-  const keys = ASSIGNMENT_LAYOUTS[body.layout].sections.map((s) => s.key);
+  // A brief written before a section was added (D186 next_90_days) keeps its own sections.
+  const keys = ASSIGNMENT_LAYOUTS[body.layout].sections.map((s) => s.key).filter((k) => k in body.slots);
   for (const k of keys) if (typeof slots[k] !== "string" || !slots[k].trim()) return { status: 400, body: { error: "Every section needs text." } };
   const clean = Object.fromEntries(keys.map((k) => [k, slots[k]!]));
   const words = sectionWords(body.layout, clean);

@@ -30,6 +30,10 @@ Sources: {{citations}}
 ## {{sample_asset_heading}}
 {{sample_asset}}
 
+<!-- section next_90_days: The first 90 days (D186) -->
+## {{next_90_days_heading}}
+{{next_90_days}}
+
 <!-- section questions: 3 questions for our conversation -->
 ## {{questions_heading}}
 {{questions}}

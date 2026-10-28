@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { prefilterRole } from "@app/core";
 import { loadEngine } from "@app/engines";
-import type { Brief, CompanyStage, CompiledFilters } from "@app/schemas";
+import { AssignmentBody, type Brief, type CompanyStage, type CompiledFilters } from "@app/schemas";
 import { A13Critic, A8BriefWriter, assignmentSettings, briefChecklist, templateGuidance, buildBrief, checkBrief, pickTemplate, stakeholdersFor, strongestCompetency, type A8BriefOutput, type A8Input } from "../src";
 
 const pmm = loadEngine("pmm");
@@ -100,13 +100,13 @@ describe("KB brief checks and build (D113)", () => {
   const out = (o: Partial<A8BriefOutput> = {}): A8BriefOutput => ({
     sections: {
       headline: "Acme EMEA: the proof exists, it is not on the pages yet",
-      why_now: fill(50), what_you_do_well: `${fill(85)} [c2]`, what_i_see: `${fill(300)} [c1]`, sample_asset: fill(200), questions: fill(50),
+      why_now: fill(50), what_you_do_well: `${fill(85)} [c2]`, what_i_see: `${fill(300)} [c1]`, sample_asset: fill(140), next_90_days: fill(60), questions: fill(50),
       who_i_am: "I led messaging for 3 product launches and lifted trial-to-paid from 4.1% to 5.6%.",
     },
     headings: {
       why_now: "Your EMEA posting lands as NIS 2 deadlines bite", what_you_do_well: "A quarter of your customer stories are already EMEA",
       what_i_see: "The proof exists but the NIS 2 page does not show it", hypotheses: "Two likely reasons the proof is missing",
-      sample_asset: "A rewritten proof block for the NIS 2 page", questions: "Three things only you can answer", who_i_am: "I have shipped launch messaging that moved conversion",
+      sample_asset: "A rewritten proof block for the NIS 2 page", next_90_days: "Test the proof gap first, then ship the EMEA page", questions: "Three things only you can answer", who_i_am: "I have shipped launch messaging that moved conversion",
     },
     hypotheses: [{ hypothesis: fill(60), basis: "Company page and customer stories | two types", innocent_alternative: fill(15), confidence: "likely", test_30_day: fill(20) }],
     note: fill(60),
@@ -123,6 +123,13 @@ describe("KB brief checks and build (D113)", () => {
     expect(checkBrief(input, out({ sections: { ...out().sections, who_i_am: "I lifted conversion from 4.1% to 9%." } }), s).join(" ")).toMatch(/who_i_am adds numbers not in the win: 9%/);
     expect(checkBrief(input, out({ citation_claim_ids: ["c9"] }), s).join(" ")).toMatch(/not in the brief: c9/);
   });
+  it("caps the 90-day next steps at 100 words and keeps older briefs without them valid (D186)", () => {
+    expect(checkBrief(input, out({ sections: { ...out().sections, sample_asset: fill(60), next_90_days: fill(140) } }), s).join(" ")).toMatch(/next_90_days is 140 words/);
+    const body = buildBrief(input, out(), s);
+    const { next_90_days: _n, ...older } = body.slots;
+    expect(AssignmentBody.safeParse({ ...body, slots: older }).success).toBe(true);
+  });
+
   it("requires a point-first heading per section, not a generic label (D120)", () => {
     expect(checkBrief(input, out({ headings: { ...out().headings, what_i_see: "What I see" } }), s).join(" ")).toMatch(/what_i_see is a generic label/);
     expect(checkBrief(input, out({ headings: { ...out().headings, questions: " " } }), s).join(" ")).toMatch(/heading for questions is empty/);
@@ -200,6 +207,7 @@ describe("one checklist for the brief writer and the critic (D185)", () => {
     expect(ids("pmm_brief")).not.toContain("director_priorities");
     expect(ids("demand_gen_brief")).toContain("pipeline_metric");
     expect(ids("senior_pmm_brief")).not.toContain("pipeline_metric");
+    for (const t of pmm.config.assignment_templates) expect(ids(t.id)).toContain("ninety_days");
     expect(ids("pmm_brief")).toEqual(expect.arrayContaining(["segment_and_buyer", "alternatives", "committed_choice", "test_and_metric", "customer_words"]));
   });
 

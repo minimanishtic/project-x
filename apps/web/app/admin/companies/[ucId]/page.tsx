@@ -80,7 +80,7 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
           <div className="mt-3 rounded border border-neutral-200 p-3">
             <p className="text-sm font-medium">Edit v{heldDraft.version} before release ({heldBody.data.word_count} words)</p>
             <ActionForm action={editAssignmentAction} submit="Save new version" hidden={{ assignmentId: heldDraft.id }}>
-              {ASSIGNMENT_LAYOUTS[heldBody.data.layout].sections.map((sec) => (
+              {ASSIGNMENT_LAYOUTS[heldBody.data.layout].sections.filter((sec) => sec.key in heldBody.data.slots).map((sec) => (
                 <label key={sec.key} className="block text-sm">
                   <span className="text-neutral-600">{sec.label}</span>
                   {heldBody.data.headings?.[sec.key] !== undefined && (

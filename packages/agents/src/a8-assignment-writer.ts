@@ -10,6 +10,7 @@ import {
 import { quoted, type AgentDef } from "./framework";
 
 export const ASSIGNMENT_MAX_WORDS = 450; // one page
+export const NEXT_90_DAYS_MAX_WORDS = 100; // KB §Q8 optional 30/60/90 (D186)
 
 /** The engine's assignment setting, or the one-page default every engine had before D113. */
 export function assignmentSettings(engine: EngineConfig): AssignmentSettings {
@@ -105,7 +106,7 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v4",
+  promptVersion: "a8-brief-v5",
   tier: "top",
   effort: "high",
   input: A8Input,
@@ -127,6 +128,8 @@ Sections:
   confidence is one of the given terms; test_30_day is how to check it in 30 days with internal data.
 - sample_asset: 120 to 200 words: one shippable asset (for example a rewritten proof block, value proposition,
   launch one-pager, battlecard outline or talk track) as the template asks.
+- next_90_days: 100 words or less: three lines, "Days 1-30", "Days 31-60", "Days 61-90": next steps tied to the
+  hypotheses and the asset. Days 1-30 run the 30-day tests; later lines say what you would do depending on what they show.
 - questions: 3 numbered questions only the reader can answer, 40 to 60 words in total.
 - who_i_am: 50 words or less, using only facts in the candidate's win. Never change or add a number.
 - headings: for each section after the headline, the visible heading: one line of 15 words or less that states that
@@ -169,6 +172,8 @@ export function checkBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings):
     else if (countWords(h) > 15) errors.push(`heading for ${k} is ${countWords(h)} words; keep it to 15 or fewer`);
     else if (h.toLowerCase().replace(/[.:]$/, "") === labels.get(k)) errors.push(`heading for ${k} is a generic label; state the point`);
   }
+  const next = countWords(o.sections.next_90_days);
+  if (next > NEXT_90_DAYS_MAX_WORDS) errors.push(`next_90_days is ${next} words; keep it to ${NEXT_90_DAYS_MAX_WORDS} or fewer`);
   const noteWords = countWords(o.note);
   if (s.note_max_words && noteWords > s.note_max_words) errors.push(`note is ${noteWords} words; keep it to ${s.note_max_words} or fewer`);
   if (/—/.test(JSON.stringify(o))) errors.push("remove em dashes");

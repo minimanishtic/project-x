@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.7.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.8.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.7
+version: 0.5.8
 status: draft
 
 selection_rubric:
@@ -439,6 +439,8 @@ cv_rules:
 research_rules:
   - text: "Run the read in order and stop at 60 minutes: pricing → job-board API and 2-3 GTM job descriptions → filings (public only) → homepage plus Wayback at 12 and 6 months → case studies → press and changelog → low-star reviews → communities → '[company] vs'."
     source: "KB §Q5 Agent rules 1 [A field test + B]"
+  - text: "Capture what buyers use instead, each as its own claim: competitors the company names, its comparison or '[company] vs' pages, and review or community text that names a tool the buyer switched from or compared. Never invent an alternative the sources do not name."
+    source: "KB §Q5 Agent rules 1 ('[company] vs' step) [A field test + B]; PR §9 Positioning logic (Dunford); D186 (positioning points backed by claims)"
   - text: "Also read the company's own social posts (company LinkedIn page, X, YouTube) from the last 6 months and review text from the last 12 months for symptoms. Never personal LinkedIn profiles; a company's own post is an artifact to read, not evidence about the market."
     source: "Founder ruling, playbook Part 3 R1 (D150); CLAUDE.md (no LinkedIn profile scraping)"
   - text: "Pull jobs from the company's own job-board API (Ashby, Greenhouse, Lever), never LinkedIn. Tally roles by function, segment and geography."
@@ -489,12 +491,16 @@ assignment_critic_rules:
     how: "Every section names something true only of this company: its product, customers, claims or channels. If a competitor's name could replace this company's and the sentence still holds, rewrite it with a cited specific or cut it."
     source: "KB §Q11 Agent rules 4 [A/B]"
   - id: no_plans
-    text: "No standalone 30-60-90 plan, SWOT or full GTM plan."
-    how: "Write none of these, in any section."
-    source: "KB §Q8 Agent rules 1 [B]; D111"
+    text: "No SWOT, full GTM plan or standalone 30-60-90 plan; the only timeline is the 90-day next steps."
+    how: "Write none of these, in any section. The timeline lives only in next_90_days."
+    source: "KB §Q8 Agent rules 1 [B]; D186 (supersedes D111 in part)"
+  - id: ninety_days
+    text: "It gives a 90-day view of next steps (days 1-30, 31-60, 61-90) tied to its hypotheses and asset, 100 words or less."
+    how: "In next_90_days: three lines. Days 1-30 run the 30-day tests from the hypotheses table; days 31-60 and 61-90 say what you would do depending on what the tests show. No org chart, budget or hiring plan."
+    source: "Manish, 2026-10-28 (D186): a 90-day view at every level; form from KB §Q8 Sections and length ('Optional 30/60/90, 100 words or less, only as next steps tied to the hypotheses, never a standalone plan')"
   - id: director_priorities
     text: "For Director roles, three ranked priorities and a how-I'd-learn plan instead of a plan."
-    how: "In sample_asset: three priorities ranked 1 to 3, how you would learn first (who you would talk to, what data you would pull), and the first decision you would expect to make."
+    how: "In sample_asset: three priorities ranked 1 to 3, how you would learn first (who you would talk to, what data you would pull), and the first decision you would expect to make. next_90_days sequences these priorities, learning first."
     templates: [director_priorities]
     source: "KB §Q10 Agent rules 3 [B]"
   # PR §9 rubric criteria KB's rubric does not cover (company understanding, hypothesis framing and scope are covered above;
@@ -504,13 +510,13 @@ assignment_critic_rules:
     how: "Name the segment and the buyer role this company wins best with (for example 'mid-market IT security teams, bought by the CISO') and cite the claims that show it. If the claims are thin, make it a hypothesis row with its basis instead of leaving it out."
     source: "PR §9 Audience / ICP clarity (Pierri; Carney via Woodbridge 2026, secondhand)"
   - id: alternatives
-    text: "Where it makes positioning points, they compare against what buyers actually use instead, including doing nothing, not a feature list or a positioning statement."
-    how: "For each positioning point, name what the buyer uses today instead (a named competitor, a spreadsheet, an agency, or doing nothing) and say why this product wins against it."
-    source: "PR §9 Positioning logic (Dunford); consistent with KB §Q6 misreadings (no decision)"
+    text: "Where it makes positioning points, each is backed by cited claims and compares against what buyers actually use instead, including doing nothing, not a feature list or a positioning statement."
+    how: "For each positioning point, name what the buyer uses today instead (a named competitor, a spreadsheet, an agency, or doing nothing) and why this product wins against it, and cite the claims that show both. If no claim shows the alternative, put the point in the hypotheses table instead of stating it."
+    source: "PR §9 Positioning logic (Dunford); consistent with KB §Q6 misreadings (no decision); backed by claims: Manish, 2026-10-28 (D186)"
   - id: test_and_metric
-    text: "Each recommendation has a test and a metric."
-    how: "Every hypothesis row has a 30-day test, and sample_asset ends with the one metric that would show the asset worked."
-    source: "PR §9 Actionability / measurement (PMA sample task); KB §Q8 section 4 (30-day test)"
+    text: "Each recommendation has a test and a metric, and the metric is a business outcome the role moves, not an activity count."
+    how: "Every hypothesis row has a 30-day test, and sample_asset ends with the one metric that would show the asset worked: for product marketing, for example win rate against a named alternative, trial-to-paid conversion, or adoption of the launched feature. Never page views, downloads or posts published alone."
+    source: "PR §9 Actionability / measurement (PMA sample task); KB §Q8 section 4 (30-day test); KB §Q10 Backfires ('output with no trade-offs or measurement'; 'vanity metrics'); outcome-not-activity: D186"
   - id: pipeline_metric
     text: "For demand gen roles, the metric links to pipeline, not lead volume."
     how: "State the metric as pipeline (qualified opportunities or pipeline value from a segment or channel), never leads, MQLs or traffic alone."

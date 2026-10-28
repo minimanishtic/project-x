@@ -32,13 +32,15 @@ export const BriefSections = z.object({
   what_you_do_well: z.string(),
   what_i_see: z.string(),
   sample_asset: z.string(),
+  /** D186: 90-day next steps tied to the hypotheses, 100 words or less (KB §Q8 optional 30/60/90). */
+  next_90_days: z.string(),
   questions: z.string(),
   who_i_am: z.string(),
 });
 export type BriefSections = z.infer<typeof BriefSections>;
 
 /** Sections after the headline that get a visible heading written per company (D120). */
-export const BRIEF_HEADED_SECTIONS = ["why_now", "what_you_do_well", "what_i_see", "hypotheses", "sample_asset", "questions", "who_i_am"] as const;
+export const BRIEF_HEADED_SECTIONS = ["why_now", "what_you_do_well", "what_i_see", "hypotheses", "sample_asset", "next_90_days", "questions", "who_i_am"] as const;
 
 /**
  * D120: the visible heading of each section, one point-first line written by A8 (KB §Q8: every heading states its
@@ -86,6 +88,7 @@ export const ASSIGNMENT_LAYOUTS: Record<
       { key: "what_i_see", label: "What I see", rows: 10 },
       { key: "hypotheses", label: "Hypotheses", rows: 10 },
       { key: "sample_asset", label: "One sample asset", rows: 8 },
+      { key: "next_90_days", label: "The first 90 days", rows: 4 },
       { key: "questions", label: "3 questions for our conversation", rows: 4 },
       { key: "who_i_am", label: "Who I am", rows: 3 },
     ],
@@ -102,6 +105,9 @@ export const AssignmentLimits = z.object({
   note_max_words: z.number().int().positive().optional(),
 });
 export type AssignmentLimits = z.infer<typeof AssignmentLimits>;
+
+/** Sections added after briefs were already stored (D186); a stored body may lack them. Writers always fill them. */
+const ADDED_SECTIONS = new Set(["next_90_days"]);
 
 export const AssignmentBody = z
   .object({
@@ -122,6 +128,7 @@ export const AssignmentBody = z
   })
   .superRefine((b, ctx) => {
     for (const s of ASSIGNMENT_LAYOUTS[b.layout].sections) {
+      if (ADDED_SECTIONS.has(s.key)) continue; // briefs written before the section existed stay valid
       if (typeof b.slots[s.key] !== "string") ctx.addIssue({ code: "custom", path: ["slots", s.key], message: `missing section ${s.key}` });
     }
   });
