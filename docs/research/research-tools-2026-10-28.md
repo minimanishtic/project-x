@@ -1,7 +1,7 @@
 # Research tools by data need (tested 2026-10-28)
 
 Tool selection for the research collectors (D187 to D189). Apify actors were each run once on Vanta (vanta.com) with
-about 5 items, approved by Manish as small test runs (cap $3). Estimated total spend about $0.37 (published per-event
+about 5 items, approved by Manish as small test runs (cap $3). Estimated total spend about $0.52 (people data added later the same day) (published per-event
 prices times items; Apify's run response gave no billed amount, so not verified against the console). Samples with
 personal fields removed are in the session scratchpad only, not in the repo.
 
@@ -26,6 +26,9 @@ itself be a symptom, KB §Q6 "missing from shortlist channels"). Nothing is inve
 | Reddit | harshmaur/reddit-scraper | trudax/reddit-scraper-lite (strip /u/ names from text; check relevance) | Claude web search site:reddit.com | Both worked. Drop author fields; filter bots and off-topic name clashes |
 | Hacker News | Algolia HN API (code, free, 10k req/hour) | none | none | Official docs; sparse for most B2B SaaS |
 | LinkedIn company posts | harvestapi/linkedin-company-posts (no cookies, repost filter) | apimaestro/linkedin-company-posts (strip query string, timezone) | company blog and newsroom | Both worked. Drop tagged-profile fields. Pending Q55 (D15, SPEC, BRIEF) |
+| People at the company by title (D190) | harvestapi/linkedin-company-employees (jobTitles filter, structured title and start date, location filter) | apimaestro/linkedin-company-employees-scraper-no-cookies (simple title term only) | none | Both worked, no cookies. Vanta: 37 marketing matches (VP Marketing, CMO, Group PMMs, growth heads). harvestapi returns internal-id profile URLs. No recruiters found: needs a separate run with the HR function filter (untested) |
+| People's profiles | harvestapi/linkedin-profile-scraper (many per run, full job history) | apimaestro/linkedin-profile-detail (includeEmail false) | none | Both worked. About sections often empty or stale (one still described a past employer) |
+| People's recent posts | harvestapi/linkedin-profile-posts (date filter, per post) | apimaestro/linkedin-profile-posts (no date filter: drop old posts in code; strip rcm= from URLs) | none | Both worked. Drop company reposts by author type. Some people post rarely (one had none in 6 months) |
 | X posts | apidojo/tweet-scraper (filter retweets) | kaitoeasyapi tweet scraper (min 20) | none | Both worked. Drop retweet authors and mentions |
 | YouTube | streamers/youtube-scraper (full description, ISO date) | streamers/youtube-channel-scraper (titles only) | none | Both worked |
 
