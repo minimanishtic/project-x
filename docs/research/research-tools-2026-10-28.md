@@ -1,0 +1,34 @@
+# Research tools by data need (tested 2026-10-28)
+
+Tool selection for the research collectors (D187 to D189). Apify actors were each run once on Vanta (vanta.com) with
+about 5 items, approved by Manish as small test runs (cap $3). Estimated total spend about $0.37 (published per-event
+prices times items; Apify's run response gave no billed amount, so not verified against the console). Samples with
+personal fields removed are in the session scratchpad only, not in the repo.
+
+Code = our own code (deterministic, D187). LLM = Claude reads or judges. Each need has ordered layers; an empty layer
+falls through to the next; when every layer is empty the collector records "searched X, Y, Z: nothing found" (absence can
+itself be a symptom, KB §Q6 "missing from shortlist channels"). Nothing is invented to fill a gap.
+
+| Data need | Layer 1 | Layer 2 | Layer 3 | Test result and notes |
+|---|---|---|---|---|
+| Single pages and PDFs (homepage, pricing, product, docs, assets) | apify/web-fetch ($0.0015/page) | apify/website-content-crawler (cheerio, compute-priced) | Claude web search snippets | Worked. PDF text returned (69k chars). Pricing pages need cleanup: repeated table image tags (528 lines on Vanta) |
+| Site sections (customers, resources, blog) | apify/website-content-crawler (cheerio, depth 1, 5 pages) | apify/web-fetch per sitemap URL | Claude web search | Worked: clean markdown with dates. PDF extraction through the crawler not verified |
+| Wayback 12 and 6 months | Internet Archive availability and CDX APIs (code, free) | none | record "no snapshot" | Probed 200 (official docs) |
+| Job postings | Greenhouse, Lever, Ashby APIs (built) | Apify job actors (built) | Claude web search | In production |
+| Filings (public companies) | SEC EDGAR submissions API (code, free, 10 req/s, User-Agent) | EDGAR full-text search (undocumented) | n/a for private companies | Probed 200 |
+| Press, funding, changelog, team size, industry trends, "vs" pages | Claude web search, then fetch the page | apify/web-fetch | snippets | Search $10 per 1,000 |
+| LinkedIn ads | silva95gustavo/linkedin-ad-library-scraper (company URL input) | memo23/linkedin-ads-scraper (numeric company id; never its name search) | company campaign landing pages | Both worked: text, headline, CTA, landing URL, dates. Drop thought-leader member fields |
+| Google ads | scrapesage/google-ads-transparency-scraper (domain input) | silva95gustavo/google-ads-scraper | none | Worked, but image creatives only: dates, duration, regions; no ad text or landing URL. OCR option untested |
+| Meta ads | curious_coder/facebook-ads-library-scraper (min 10 results; keyword "domain") | apify/facebook-ads-scraper (page id) | none | Both worked. Dynamic ads: read snapshot.cards[]. Drop creator-profile fields |
+| G2 reviews | factden/g2-reviews-scraper (1-3 stars, date filter, pros/cons, switched-from) | automation-lab/g2-scraper | memo23/g2-scraper (slow, cached) | All worked. Drop reviewerName. Flag incentivized reviews |
+| Capterra reviews | zen-studio/capterra-reviews-scraper (star filter, switching reasons) | lergassy/software-reviews-scraper (unfiltered, filter in code) | none | Worked. No date filter: drop reviews older than 12 months in code. Names also appear in vendor responses |
+| TrustRadius reviews | solidcode/trustradius-review-scraper (includeReviewerInfo false; cap items in code) | lergassy/software-reviews-scraper | none | Worked; thin coverage (13 reviews for Vanta) |
+| Reddit | harshmaur/reddit-scraper | trudax/reddit-scraper-lite (strip /u/ names from text; check relevance) | Claude web search site:reddit.com | Both worked. Drop author fields; filter bots and off-topic name clashes |
+| Hacker News | Algolia HN API (code, free, 10k req/hour) | none | none | Official docs; sparse for most B2B SaaS |
+| LinkedIn company posts | harvestapi/linkedin-company-posts (no cookies, repost filter) | apimaestro/linkedin-company-posts (strip query string, timezone) | company blog and newsroom | Both worked. Drop tagged-profile fields. Pending Q55 (D15, SPEC, BRIEF) |
+| X posts | apidojo/tweet-scraper (filter retweets) | kaitoeasyapi tweet scraper (min 20) | none | Both worked. Drop retweet authors and mentions |
+| YouTube | streamers/youtube-scraper (full description, ISO date) | streamers/youtube-channel-scraper (titles only) | none | Both worked |
+
+Personal data rule for every adapter: keep what was said, when, the rating, and the speaker's role and company size;
+drop names, usernames, ids, avatars and profile URLs, including names inside free text (Reddit bodies, vendor
+responses). Testimonials the company published on its own site are kept as published and cited.
