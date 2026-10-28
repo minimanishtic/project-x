@@ -5,14 +5,14 @@ about 5 items, approved by Manish as small test runs (cap $3). Estimated total s
 prices times items; Apify's run response gave no billed amount, so not verified against the console). Samples with
 personal fields removed are in the session scratchpad only, not in the repo.
 
-Code = our own code (deterministic, D187). LLM = Claude reads or judges. Each need has ordered layers; an empty layer
+Code = our own code (deterministic, D187). LLM = Claude reads or judges. Page fetching is Apify and code only; Claude reads what they return and never fetches pages itself (D192). Claude web search is used only to discover URLs (press, funding, "vs" pages), which are then fetched by the tools. Each need has ordered layers; an empty layer
 falls through to the next; when every layer is empty the collector records "searched X, Y, Z: nothing found" (absence can
 itself be a symptom, KB §Q6 "missing from shortlist channels"). Nothing is invented to fill a gap.
 
 | Data need | Layer 1 | Layer 2 | Layer 3 | Test result and notes |
 |---|---|---|---|---|
-| Single pages and PDFs (homepage, pricing, product, docs, assets) | apify/web-fetch ($0.0015/page) | apify/website-content-crawler (cheerio, compute-priced) | Claude web search snippets | Worked. PDF text returned (69k chars). Pricing pages need cleanup: repeated table image tags (528 lines on Vanta) |
-| Site sections (customers, resources, blog) | apify/website-content-crawler (cheerio, depth 1, 5 pages) | apify/web-fetch per sitemap URL | Claude web search | Worked: clean markdown with dates. PDF extraction through the crawler not verified |
+| Single pages and PDFs (homepage, pricing, product, docs, assets) | apify/web-fetch ($0.0015/page) | apify/website-content-crawler (cheerio, compute-priced) | code: plain HTTP GET (no bot-check workarounds) | Worked. PDF text returned (69k chars). Pricing pages need cleanup: repeated table image tags (528 lines on Vanta) |
+| Site sections (customers, resources, blog) | apify/website-content-crawler (cheerio, depth 1, 5 pages) | apify/web-fetch per sitemap URL | code: sitemap.xml parse, then plain HTTP GET | Worked: clean markdown with dates. PDF extraction through the crawler not verified |
 | Wayback 12 and 6 months | Internet Archive availability and CDX APIs (code, free) | none | record "no snapshot" | Probed 200 (official docs) |
 | Job postings | Greenhouse, Lever, Ashby APIs (built) | Apify job actors (built) | Claude web search | In production |
 | Filings (public companies) | SEC EDGAR submissions API (code, free, 10 req/s, User-Agent) | EDGAR full-text search (undocumented) | n/a for private companies | Probed 200 |
@@ -25,7 +25,7 @@ itself be a symptom, KB §Q6 "missing from shortlist channels"). Nothing is inve
 | TrustRadius reviews | solidcode/trustradius-review-scraper (includeReviewerInfo false; cap items in code) | lergassy/software-reviews-scraper | none | Worked; thin coverage (13 reviews for Vanta) |
 | Reddit | harshmaur/reddit-scraper | trudax/reddit-scraper-lite (strip /u/ names from text; check relevance) | Claude web search site:reddit.com | Both worked. Drop author fields; filter bots and off-topic name clashes |
 | Hacker News | Algolia HN API (code, free, 10k req/hour) | none | none | Official docs; sparse for most B2B SaaS |
-| LinkedIn company posts | harvestapi/linkedin-company-posts (no cookies, repost filter) | apimaestro/linkedin-company-posts (strip query string, timezone) | company blog and newsroom | Both worked. Drop tagged-profile fields. Pending Q55 (D15, SPEC, BRIEF) |
+| LinkedIn company posts | harvestapi/linkedin-company-posts (no cookies, repost filter) | apimaestro/linkedin-company-posts (strip query string, timezone) | company blog and newsroom | Both worked. Drop tagged-profile fields |
 | People at the company by title (D190) | harvestapi/linkedin-company-employees (jobTitles filter, structured title and start date, location filter) | apimaestro/linkedin-company-employees-scraper-no-cookies (simple title term only) | none | Both worked, no cookies. Vanta: 37 marketing matches (VP Marketing, CMO, Group PMMs, growth heads). harvestapi returns internal-id profile URLs. No recruiters found: needs a separate run with the HR function filter (untested) |
 | People's profiles | harvestapi/linkedin-profile-scraper (many per run, full job history) | apimaestro/linkedin-profile-detail (includeEmail false) | none | Both worked. About sections often empty or stale (one still described a past employer) |
 | People's recent posts | harvestapi/linkedin-profile-posts (date filter, per post) | apimaestro/linkedin-profile-posts (no date filter: drop old posts in code; strip rcm= from URLs) | none | Both worked. Drop company reposts by author type. Some people post rarely (one had none in 6 months) |
