@@ -105,12 +105,12 @@ describe("A13 critic gate", () => {
   });
 
   it("judges assignments with the assignment rubric, not email rules", () => {
-    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null, template_id: null, template_guidance: null } }, engine.config);
     for (const r of ASSIGNMENT_CRITIC_RULES) expect(sys).toContain(r);
     expect(sys).toMatch(/not an email: do not ask for a greeting, sign-off or a stated ask/);
     expect(sys).not.toMatch(/opt-out/);
     expect(sys).not.toMatch(/30 seconds/);
-    const email = A13Critic.system({ kind: "email", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    const email = A13Critic.system({ kind: "email", draft: "d", evidence: { ...evidence, assignment_title: null, template_id: null, template_guidance: null } }, engine.config);
     expect(email).toMatch(/Every email references one specific signal/);
     expect(email).not.toMatch(/opt-out/);
   });
@@ -174,10 +174,10 @@ describe("A13 critic gate", () => {
   it("uses an engine's own assignment rubric when it has one (D104), else the built-in rules", async () => {
     const { loadEngine } = await import("@app/engines");
     const pmm = loadEngine("pmm").config;
-    const withRubric = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, pmm);
+    const withRubric = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null, template_id: null, template_guidance: null } }, pmm);
     expect(withRubric).toContain(pmm.assignment_critic_rules[0]!.text);
     expect(withRubric).not.toContain(ASSIGNMENT_CRITIC_RULES[0]!);
-    const builtIn = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null } }, engine.config);
+    const builtIn = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, assignment_title: null, template_id: null, template_guidance: null } }, engine.config);
     expect(builtIn).toContain(ASSIGNMENT_CRITIC_RULES[0]!);
   });
 });

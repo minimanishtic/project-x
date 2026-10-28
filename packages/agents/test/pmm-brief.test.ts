@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prefilterRole } from "@app/core";
 import { loadEngine } from "@app/engines";
 import type { Brief, CompanyStage, CompiledFilters } from "@app/schemas";
-import { A8BriefWriter, assignmentSettings, buildBrief, checkBrief, pickTemplate, stakeholdersFor, strongestCompetency, type A8BriefOutput, type A8Input } from "../src";
+import { A13Critic, A8BriefWriter, assignmentSettings, briefChecklist, templateGuidance, buildBrief, checkBrief, pickTemplate, stakeholdersFor, strongestCompetency, type A8BriefOutput, type A8Input } from "../src";
 
 const pmm = loadEngine("pmm");
 const product = loadEngine("product");
@@ -172,5 +172,45 @@ describe("clearest core skill steers the sample asset (D147)", () => {
     expect(A8BriefWriter.user({ ...base, strength }, pmm.config)).toContain("Candidate's clearest core skill (from CV evidence): Sales and field enablement. For the sample asset, among assets that close the gap, prefer one of: a battlecard outline.");
     expect(A8BriefWriter.user({ ...base, strength: null }, pmm.config)).not.toContain("clearest core skill");
     expect(A8BriefWriter.system(base, pmm.config)).toContain("customer's own words");
+  });
+});
+
+describe("one checklist for the brief writer and the critic (D185)", () => {
+  const base = { company_name: "Acme", problem: { statement: "s", evidence_claim_ids: ["c1"], matching_win_id: "b0", why_credible: "w" }, brief: { claims: [] }, matching_win: { id: "b0", text: "x" } };
+  const evidence = { company: "Acme", problem: "s", claims: [{ id: "c1", text: "t", source_url: "https://acme.test", observed_at: "2026-10-01" }], matching_win: "x", assignment_title: null };
+
+  it("tells the writer and the critic exactly the same items for every template", () => {
+    const all = pmm.config.assignment_critic_rules;
+    for (const t of pmm.config.assignment_templates) {
+      const writer = A8BriefWriter.system({ ...base, template_id: t.id, template: pmm.templates[t.id]! } as unknown as A8Input, pmm.config);
+      const critic = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, template_id: t.id, template_guidance: null } }, pmm.config);
+      const applies = briefChecklist(pmm.config, t.id);
+      for (const x of all) {
+        const on = applies.includes(x);
+        expect(writer.includes(x.text), `${t.id} writer ${x.id}`).toBe(on);
+        expect(writer.includes(x.how), `${t.id} writer how ${x.id}`).toBe(on);
+        expect(critic.includes(`[${x.id}] ${x.text}`), `${t.id} critic ${x.id}`).toBe(on);
+      }
+    }
+  });
+
+  it("reaches level- and lane-specific items only to their template", () => {
+    const ids = (t: string) => briefChecklist(pmm.config, t).map((x) => x.id);
+    expect(ids("director_priorities")).toContain("director_priorities");
+    expect(ids("pmm_brief")).not.toContain("director_priorities");
+    expect(ids("demand_gen_brief")).toContain("pipeline_metric");
+    expect(ids("senior_pmm_brief")).not.toContain("pipeline_metric");
+    expect(ids("pmm_brief")).toEqual(expect.arrayContaining(["segment_and_buyer", "alternatives", "committed_choice", "test_and_metric", "customer_words"]));
+  });
+
+  it("tells the critic which brief type it reviews and what that template asked for", () => {
+    const t = "director_priorities";
+    const g = templateGuidance(pmm.templates[t]!);
+    expect(g).toContain("three ranked priorities");
+    expect(g).not.toContain("section why_now");
+    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { ...evidence, template_id: t, template_guidance: g } }, pmm.config);
+    expect(sys).toContain(`Brief type: ${t}.`);
+    expect(sys).toContain("three ranked priorities");
+    expect(A13Critic.user({ kind: "assignment", draft: "d", evidence: { ...evidence, template_id: t, template_guidance: g } }, pmm.config)).not.toContain("template_guidance");
   });
 });

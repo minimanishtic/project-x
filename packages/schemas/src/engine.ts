@@ -57,6 +57,18 @@ export const Signal = z.object({
 export const GuidanceItem = z.object({ text: z.string(), ...Provenance });
 
 /**
+ * One item of the proof-of-work checklist (D185). The writer is given text and how; the critic checks text. Both read
+ * the same list, so what the writer is asked and what the critic checks cannot drift apart. templates: the assignment
+ * templates the item applies to (empty: every template), so level- or lane-specific items reach only those briefs.
+ */
+export const BriefCheck = GuidanceItem.extend({
+  id: z.string().regex(/^[a-z0-9_]+$/),
+  how: z.string().min(1),
+  templates: z.array(z.string()).default([]),
+});
+export type BriefCheck = z.infer<typeof BriefCheck>;
+
+/**
  * A core skill of the function (D147). cv_terms: words in a CV bullet that count as evidence of it; asset_examples: sample
  * assets that show it. The brief writer prefers those assets when this is the candidate's clearest strength.
  */
@@ -191,8 +203,11 @@ export const EngineConfig = z
       format: z.array(GuidanceItem),
     }),
     research_rules: z.array(GuidanceItem),
-    /** Engine-specific assignment critic rubric (A13). Empty: the critic uses ASSIGNMENT_CRITIC_RULES (D90). */
-    assignment_critic_rules: z.array(GuidanceItem).default([]),
+    /**
+     * The proof-of-work checklist (D185): the brief writer (A8) is told every item that applies to its template and how to
+     * meet it; the critic (A13) checks the same items. Empty: the critic uses ASSIGNMENT_CRITIC_RULES (D90).
+     */
+    assignment_critic_rules: z.array(BriefCheck).default([]),
     /** Core skills used to steer the sample asset toward the candidate's clearest strength (D147). Empty: no steer. */
     core_competencies: z.array(CoreCompetency).default([]),
   })
@@ -210,6 +225,13 @@ export const EngineConfig = z
     }
     const ids = e.selection_rubric.criteria.map((x) => x.id);
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", path: ["selection_rubric", "criteria"], message: "duplicate criterion id" });
+    const checkIds = e.assignment_critic_rules.map((x) => x.id);
+    if (new Set(checkIds).size !== checkIds.length) ctx.addIssue({ code: "custom", path: ["assignment_critic_rules"], message: "duplicate checklist id" });
+    const templateIds = new Set(e.assignment_templates.map((t) => t.id));
+    for (const x of e.assignment_critic_rules) {
+      const unknown = x.templates.filter((t) => !templateIds.has(t));
+      if (unknown.length) ctx.addIssue({ code: "custom", path: ["assignment_critic_rules"], message: `checklist item ${x.id} names unknown templates: ${unknown.join(", ")}` });
+    }
     if (e.status === "released") {
       const drafts = [
         ...e.selection_rubric.criteria,

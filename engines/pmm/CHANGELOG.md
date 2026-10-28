@@ -1,5 +1,14 @@
 # PMM engine changelog
 
+## 0.5.7 (2026-10-28)
+- One proof-of-work checklist for the brief writer and the critic (D185). `assignment_critic_rules` items now carry an
+  id, a `how` line for the writer and optional `templates`. The writer is told every item that applies to its template
+  and how to meet it; the critic checks the same items and knows which brief type it is reviewing. Fixes the drift found
+  in V8: 4 critic rules the writer was never told (segment and buyer, alternatives, committed choice, pipeline metric).
+- Split so level- and lane-specific parts reach only the matching brief: no_plans and director_priorities (Director
+  template only); test_and_metric and pipeline_metric (demand gen template only). alternatives now says it applies
+  where the brief makes positioning points. The how lines are new: DRAFT, needs Manish's review.
+
 ## 0.5.6 (2026-10-24)
 - Q16 role-title matching (Manish, 2026-10-24): new `prefilter.lane_title_words`. Product marketing: "product marketing",
   "pmm". Demand gen: "demand generation", "demand gen", "account-based marketing", "abm". "growth marketing" left out

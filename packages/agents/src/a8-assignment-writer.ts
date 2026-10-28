@@ -5,7 +5,7 @@ import { z } from "zod";
 import { extractNumbers } from "@app/core";
 import {
   ASSIGNMENT_LAYOUTS, AssignmentBody, AssignmentSlots, BRIEF_HEADED_SECTIONS, Brief, BriefHeadings, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
-  type AssignmentSettings, type CanonicalCv, type EngineConfig, type Seniority,
+  type AssignmentSettings, type BriefCheck, type CanonicalCv, type EngineConfig, type Seniority,
 } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
 
@@ -46,6 +46,17 @@ export function strongestCompetency(engine: EngineConfig, cv: Pick<CanonicalCv, 
   const { id, label, asset_examples } = leaders[0]!.c;
   return { id, label, asset_examples };
 }
+/** The checklist items for one template (D185): items with no templates apply to every brief. Writer and critic both use this. */
+export function briefChecklist(engine: EngineConfig, templateId: string | null | undefined): BriefCheck[] {
+  return engine.assignment_critic_rules.filter((x) => !x.templates.length || (templateId != null && x.templates.includes(templateId)));
+}
+
+/** The template's own guidance for its level or lane: its leading comments, without the section markers. */
+export function templateGuidance(template: string): string {
+  const head = template.split(/^# /m)[0] ?? "";
+  return [...head.matchAll(/<!--([\s\S]*?)-->/g)].map((m) => m[1]!.replace(/\s+/g, " ").trim()).join(" ");
+}
+
 export const A8Output = z.object({ slots: AssignmentSlots, citation_claim_ids: z.array(z.string()).min(1) });
 export type A8Output = z.infer<typeof A8Output>;
 
@@ -94,14 +105,15 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v3",
+  promptVersion: "a8-brief-v4",
   tier: "top",
   effort: "high",
   input: A8Input,
   output: A8BriefOutput,
   budget: { maxOutputTokens: 8000, maxUserChars: 60_000 },
-  system: (_i, engine) => {
+  system: (i, engine) => {
     const s = assignmentSettings(engine);
+    const checklist = briefChecklist(engine, i.template_id);
     return `You write a proof-of-work brief a candidate sends to one company alongside their application: one specific,
 checkable gap from public evidence and one asset that closes it. Fill the template sections, following the template's
 guidance for this level. Plain, direct sentences. No hype words. No em dashes.
@@ -124,13 +136,12 @@ Sections:
 
 Rules:
 - All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
-- Company facts come only from the cited claims. Keep what you observed apart from what you infer.
-- Where the claims include customer voices (reviews, case studies, community posts), state the customer's need in the
-  customer's own words and cite it (D147).
+- Company facts come only from the cited claims.
 - If a clearest core skill is given, the sample asset still has to close the gap; among assets that do, prefer the listed types.
-- Raise pricing only as a question, never as a finding. Never claim internal metrics, intent, loss reasons, prices paid, org or budget.
-- No 30-60-90 plan, SWOT or full go-to-market plan.
-- List the claim ids you relied on in citation_claim_ids.`;
+- List the claim ids you relied on in citation_claim_ids.
+${checklist.length ? `
+Checklist. A reviewer checks the brief against every item below and fails it if any item is not met. Meet each one:
+${checklist.map((x) => `- ${x.text}\n  How: ${x.how}`).join("\n")}` : ""}`;
   },
   user: userPrompt,
   check: (i, o, engine) => checkBrief(i, o, assignmentSettings(engine)),

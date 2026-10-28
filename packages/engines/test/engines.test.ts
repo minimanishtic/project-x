@@ -147,3 +147,16 @@ describe("PMM engine (research-only draft, D96, D103)", () => {
     expect(loadEngine("bd").config.assignment).toBeUndefined();
   });
 });
+
+describe("proof-of-work checklist (D185)", () => {
+  it("gives every PMM item an id and a how line for the writer, and refuses unknown templates or duplicate ids", async () => {
+    const { EngineConfig } = await import("@app/schemas");
+    const e = loadEngine("pmm").config;
+    for (const x of e.assignment_critic_rules) expect(x.how.length, x.id).toBeGreaterThan(20);
+    const withItems = (items: unknown[]) => EngineConfig.safeParse({ ...e, assignment_critic_rules: items });
+    const one = e.assignment_critic_rules[0]!;
+    expect(withItems([{ ...one, templates: ["nope"] }]).success).toBe(false);
+    expect(withItems([one, one]).success).toBe(false);
+    expect(withItems([one]).success).toBe(true);
+  });
+});
