@@ -16,3 +16,4 @@ export * from "./a12-outreach-writer";
 export * from "./a13-critic";
 export * from "./critics";
 export * from "./demo-llm";
+export * from "./research-agents";

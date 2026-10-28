@@ -65,6 +65,8 @@ export const serverEnvSchema = z.object({
 
   APIFY_TOKEN: optional,
   APIFY_WEBHOOK_SECRET: optional,
+  // SEC EDGAR fair access: a User-Agent naming the requester with a contact address (research filings, D192).
+  SEC_USER_AGENT: optional,
   APOLLO_API_KEY: optional,
   APOLLO_WEBHOOK_SECRET: optional,
 

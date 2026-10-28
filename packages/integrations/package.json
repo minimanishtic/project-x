@@ -16,6 +16,7 @@
     "./trigger": "./src/trigger/index.ts",
     "./budget": "./src/budget.ts",
     "./jobs": "./src/jobs/index.ts",
+    "./research": "./src/research/index.ts",
     "./apollo": "./src/apollo/index.ts",
     "./resend": "./src/resend/index.ts",
     "./gmail": "./src/gmail/index.ts"

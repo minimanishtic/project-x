@@ -1,0 +1,221 @@
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import type { EvidenceItem } from "@app/schemas";
+import { FixtureStore, MemoryLedger } from "../src/base";
+import {
+  ApifyActorRunner, FreeSources, SpendGuard, capterraReviews, cleanMarkdown, dedupeKey, dropPersonalFields, g2Reviews, metaAds, normaliseName,
+  reviewSiteUrls, runNeed, scrubText, siteLinks, socialLinks, toDay, type ToolCall, type ToolEnv,
+} from "../src/research";
+
+const ctx = { userId: null, campaignId: null, step: "research" };
+async function rt() {
+  return { mode: "off" as const, fixtures: new FixtureStore(await mkdtemp(join(tmpdir(), "research-"))), ledger: new MemoryLedger(), retry: { sleep: async () => {}, random: () => 0 } };
+}
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const item = (url: string, text = "x".repeat(50), extra: Partial<EvidenceItem> = {}): EvidenceItem => ({
+  need: "n", tool: "t", kind: "review", url, observed_at: "2026-10-01", fetched_at: "2026-10-28", title: null, text, meta: {}, ...extra,
+});
+const tool = (name: string, items: EvidenceItem[], fail = false): ToolCall & { calls: number } => {
+  const t = {
+    tool: name,
+    calls: 0,
+    run: async () => {
+      t.calls++;
+      if (fail) throw new Error(`${name} broke`);
+      return { items, returned: items.length, costUsd: 0.01 };
+    },
+  };
+  return t;
+};
+
+describe("ApifyActorRunner", () => {
+  it("starts a run, polls to the end, reads the dataset and records the run's real cost", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ data: { id: "run1", status: "RUNNING" } }))
+      .mockResolvedValueOnce(json({ data: { id: "run1", status: "SUCCEEDED", usageTotalUsd: 0.0123, defaultDatasetId: "ds1" } }))
+      .mockResolvedValueOnce(json([{ url: "https://a.test/1", markdown: "hello" }, { error: "bad input" }]));
+    const r = await rt();
+    const guard = new SpendGuard(1);
+    const runner = new ApifyActorRunner(r, "tok", guard, fetchImpl, async () => {});
+    const out = await runner.run("apify/web-fetch", { url: "https://a.test/1" }, { maxItems: 1 }, ctx);
+    expect(out.items).toEqual([{ url: "https://a.test/1", markdown: "hello" }]); // the error item is not evidence
+    expect(out.costUsd).toBe(0.0123);
+    expect(guard.spentUsd).toBe(0.0123);
+    expect(r.ledger.entries[0]).toMatchObject({ vendor: "apify", costUsd: 0.0123, isFixture: false });
+    const [startUrl, startInit] = fetchImpl.mock.calls[0]!;
+    expect(String(startUrl)).toMatch(/^https:\/\/api\.apify\.com\/v2\/acts\/apify~web-fetch\/runs\?waitForFinish=60/);
+    expect(String(startUrl)).toContain("maxTotalChargeUsd=0.5");
+    expect(startInit.method).toBe("POST");
+  });
+
+  it("starts nothing once the research spend cap is reached", async () => {
+    const fetchImpl = vi.fn();
+    const guard = new SpendGuard(0.5);
+    guard.add(0.6);
+    const out = await new ApifyActorRunner(await rt(), "tok", guard, fetchImpl).run("apify/web-fetch", {}, { maxItems: 1 }, ctx);
+    expect(out.status).toBe("SKIPPED_BUDGET");
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("throws on a failed run with no items so the next layer runs", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ data: { id: "r", status: "FAILED", usageTotalUsd: 0.001, defaultDatasetId: "d" } }))
+      .mockResolvedValueOnce(json([]));
+    await expect(new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {}).run("x/y", {}, { maxItems: 5 }, ctx)).rejects.toThrow(/FAILED/);
+  });
+});
+
+describe("runNeed layers (D192 to D194)", () => {
+  it("falls back to layer 2 when layer 1 is empty", async () => {
+    const l1 = tool("a", []);
+    const l2 = tool("b", [item("https://r.test/1")]);
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, layers: [() => [l1], () => [l2]] });
+    expect(r.items).toHaveLength(1);
+    expect(r.attempts.map((a) => [a.tool, a.status])).toEqual([["a", "empty"], ["b", "ok"]]);
+    expect(r.absence).toBeNull();
+  });
+
+  it("tops up from layer 2 when layer 1 is below the minimum, merging without duplicates", async () => {
+    const l1 = tool("a", [item("https://r.test/1"), item("https://r.test/2")]);
+    const l2 = tool("b", [item("https://r.test/2"), item("https://r.test/3")]);
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 3, layers: [() => [l1], () => [l2]] });
+    expect(r.items.map((i) => i.url)).toEqual(["https://r.test/1", "https://r.test/2", "https://r.test/3"]);
+  });
+
+  it("stops at layer 1 when the minimum is met", async () => {
+    const l2 = tool("b", [item("https://r.test/9")]);
+    await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, layers: [() => [tool("a", [item("https://r.test/1")])], () => [l2]] });
+    expect(l2.calls).toBe(0);
+  });
+
+  it("runs the tools of one layer together and merges them (D193)", async () => {
+    const r = await runNeed({ need: "jobs", collector: "invests_and_sells", minimum: 10, layers: [() => [tool("ats", [item("https://j.test/1")]), tool("indeed", [item("https://j.test/2")])]] });
+    expect(r.items).toHaveLength(2);
+  });
+
+  it("counts filtered-out items as thin and records failures without stopping", async () => {
+    const r = await runNeed({
+      need: "g2",
+      collector: "buyers_say",
+      minimum: 1,
+      usable: (i) => i.text.length > 100,
+      layers: [() => [tool("a", [item("https://r.test/1", "short")])], () => [tool("b", [], true)]],
+    });
+    expect(r.attempts.map((a) => a.status)).toEqual(["thin", "failed"]);
+    expect(r.absence).toBe("searched a, b: nothing found");
+  });
+
+  it("says when no tool could run because an identifier was missing", async () => {
+    const r = await runNeed({ need: "x_posts", collector: "company_says", minimum: 10, layers: [() => [], () => []] });
+    expect(r.absence).toBe("searched no tool (identifier not found): nothing found");
+  });
+
+  it("treats the same page with different query strings as one", () => {
+    const a = item("https://a.test/p?utm=1", "x", { kind: "page" });
+    const b = item("https://www.a.test/p/", "y", { kind: "page" });
+    expect(dedupeKey(a)).toBe(dedupeKey(b));
+  });
+});
+
+describe("personal data of incidental people (D190)", () => {
+  it("drops personal keys at any depth and keeps role and company size", () => {
+    const out = dropPersonalFields({ reviewerName: "Jane Doe", reviewerRole: "Administrator", companySize: "Mid-Market", reviewer: { reviewer_name: "Jane", business_size: "51-1000" }, author: { name: "x" } });
+    expect(out).toEqual({ reviewerRole: "Administrator", companySize: "Mid-Market", reviewer: { business_size: "51-1000" } });
+  });
+
+  it("removes handles, profile links and names in vendor sign-offs from free text", () => {
+    const t = scrubText("Thanks u/jdoe and @janedoe, see https://www.linkedin.com/in/jane-doe. Response from Maria Lopez: sorry.");
+    expect(t).not.toMatch(/jdoe|janedoe|jane-doe|Maria|Lopez/);
+    expect(t).toContain("[user]");
+    expect(t).toContain("[handle]");
+  });
+});
+
+describe("tool mapping", () => {
+  const fakeEnv = (items: Record<string, unknown>[]): ToolEnv => ({
+    apify: { run: vi.fn().mockResolvedValue({ items, costUsd: 0.02, runId: "r", status: "SUCCEEDED" }) } as unknown as ApifyActorRunner,
+    free: {} as FreeSources,
+    ctx,
+    today: "2026-10-28",
+  });
+
+  it("maps a G2 review with rating, role and size, and no reviewer name", async () => {
+    const env = fakeEnv([{ reviewerName: "Jane Doe", submittedAt: "2026-10-20T17:56:35+00:00", reviewerRole: "Administrator", companySize: "Mid-Market", overallRating: 3, reviewTitle: "Busy UI", pros: "All in one place", cons: "Lots of tabs", reviewUrl: "https://www.g2.com/products/vanta/reviews/r-1", isIncentivized: false }]);
+    const out = await g2Reviews(env, "g2_reviews", "https://www.g2.com/products/vanta/reviews").run();
+    expect(out.items[0]).toMatchObject({ kind: "review", observed_at: "2026-10-20", meta: { site: "G2", rating: "3", role: "Administrator", company_size: "Mid-Market" } });
+    expect(JSON.stringify(out.items[0])).not.toContain("Jane");
+    expect(out.costUsd).toBe(0.02);
+  });
+
+  it("reads Capterra's written date and dynamic Meta ad cards", async () => {
+    const cap = await capterraReviews(fakeEnv([{ reviewUrl: "https://www.capterra.com/p/1/X/reviews/2/", title: "Not sure", writtenOn: "December 17, 2025", overallRating: 3, consText: "Expensive" }]), "c", "https://www.capterra.com/p/1/X/").run();
+    expect(cap.items[0]!.observed_at).toBe("2025-12-17");
+    const meta = await metaAds(fakeEnv([{ ad_archive_id: "9", start_date_formatted: "2026-08-26 07:00:00", snapshot: { cards: [{ title: "SOC 2 in weeks", body: "The enterprise deal is ready." }] } }]), "m", "vanta.com").run();
+    expect(meta.items[0]).toMatchObject({ url: "https://www.facebook.com/ads/library/?id=9", observed_at: "2026-08-26" });
+    expect(meta.items[0]!.text).toContain("The enterprise deal is ready.");
+  });
+
+  it("parses the date formats the tools return", () => {
+    expect(toDay("Tue Oct 27 19:00:11 +0000 2026")).toBe("2026-10-27");
+    expect(toDay("2026-10-27 10:00")).toBe("2026-10-27");
+    expect(toDay("23h ago")).toBeNull();
+    expect(toDay(1761609600)).toBe("2025-10-28");
+  });
+
+  it("strips image tags so a logo table is not counted as text", () => {
+    expect(cleanMarkdown("![logo](a.png)![logo](b.png)\n[Plans](https://x.test/p) cost")).toBe("Plans cost");
+  });
+});
+
+describe("identifiers from links and search (code)", () => {
+  it("finds the company's social pages in homepage links", () => {
+    const s = socialLinks(["https://twitter.com/intent/tweet", "https://www.linkedin.com/company/vanta-security", "https://x.com/TrustVanta", "https://www.youtube.com/channel/UCv7", "https://www.facebook.com/TrustVanta/"]);
+    expect(s).toEqual({ linkedin_url: "https://www.linkedin.com/company/vanta-security/", x_handle: "TrustVanta", youtube_url: "https://www.youtube.com/channel/UCv7", facebook_url: "https://www.facebook.com/TrustVanta/" });
+  });
+
+  it("picks review-site product pages that match the company name", () => {
+    const r = reviewSiteUrls(
+      [{ url: "https://www.g2.com/products/vantage/reviews" }, { url: "https://www.g2.com/products/vanta/reviews" }, { url: "https://www.capterra.com/p/211459/Vanta/" }, { url: "https://www.trustradius.com/products/vanta/reviews" }],
+      "Vanta",
+    );
+    expect(r.capterra_url).toBe("https://www.capterra.com/p/211459/Vanta/");
+    expect(r.trustradius_url).toBe("https://www.trustradius.com/products/vanta/reviews");
+    expect(r.g2_url).toMatch(/g2\.com\/products\/vanta/);
+  });
+
+  it("keeps same-site links that match a path", () => {
+    expect(siteLinks(["https://www.vanta.com/pricing?x=1", "https://other.test/pricing", "https://www.vanta.com/customers", "https://www.vanta.com/pricing"], "vanta.com", /pricing/, 5)).toEqual(["https://www.vanta.com/pricing"]);
+  });
+
+  it("compares company names without legal suffixes", () => {
+    expect(normaliseName("Databricks, Inc.")).toBe(normaliseName("databricks"));
+  });
+});
+
+describe("free sources", () => {
+  it("returns the closest Wayback snapshot with a raw page URL", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ archived_snapshots: { closest: { available: true, url: "http://web.archive.org/web/20251028000000/https://vanta.com/", timestamp: "20251028000000" } } }));
+    const snap = await new FreeSources(await rt(), undefined, fetchImpl).wayback("https://vanta.com/", "2025-10-28", ctx);
+    expect(snap).toEqual({ url: "http://web.archive.org/web/20251028000000/https://vanta.com/", timestamp: "20251028000000", raw_url: "https://web.archive.org/web/20251028000000id_/https://vanta.com/" });
+  });
+
+  it("keeps Hacker News text but not author names", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ hits: [{ objectID: "1", author: "pg", comment_text: "We moved off Vanta", created_at: "2026-09-01T00:00:00Z" }] }));
+    const hits = await new FreeSources(await rt(), undefined, fetchImpl).hackerNews("Vanta", "2025-10-28", ctx);
+    expect(hits[0]).toEqual({ url: "https://news.ycombinator.com/item?id=1", title: null, text: "We moved off Vanta", created_at: "2026-09-01T00:00:00Z", points: null });
+  });
+
+  it("treats a blocked page as empty instead of working around it", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("blocked", { status: 403 }));
+    expect(await new FreeSources(await rt(), undefined, fetchImpl).plainGet("https://blocked.test/", ctx)).toBeNull();
+  });
+
+  it("needs SEC_USER_AGENT before calling EDGAR", async () => {
+    await expect(new FreeSources(await rt(), undefined, vi.fn()).secFilings("Databricks", ctx, "2025-10-28")).rejects.toThrow(/SEC_USER_AGENT/);
+  });
+});

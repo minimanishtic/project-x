@@ -8,7 +8,7 @@ import type { Effort, StructuredRequest, StructuredResult } from "@app/integrati
 import type { TraceHandle } from "@app/integrations/langfuse";
 import type { EngineConfig } from "@app/schemas";
 
-export type AgentId = "A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A9" | "A10" | "A11" | "A12" | "A13" | "A14";
+export type AgentId = "A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "A7" | "A8" | "A9" | "A10" | "A11" | "A12" | "A13" | "A14" | "A15" | "A16" | "A17";
 
 /** What agents need from an LLM. ClaudeAdapter satisfies it; tests and the offline demo provide their own. */
 export interface LlmClient {

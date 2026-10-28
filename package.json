@@ -22,6 +22,7 @@
     "env:local": "tsx --env-file-if-exists=.env.local scripts/print-local-env.ts",
     "smoke:observability": "tsx --env-file-if-exists=.env.local scripts/smoke-observability.ts",
     "live-run": "tsx --env-file-if-exists=.env.local scripts/live-run.ts",
+    "research:sandbox": "tsx --env-file-if-exists=.env.local scripts/research-sandbox.ts",
     "dev:worker": "tsx --env-file-if-exists=.env.local scripts/local-worker.ts",
     "loadtest": "tsx --env-file-if-exists=.env.local scripts/loadtest.ts",
     "e2e": "playwright test",
