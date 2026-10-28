@@ -31,9 +31,12 @@ export interface NeedSpec {
   keep?: number;
 }
 
-/** Same URL (ignoring query, hash and trailing slash) or same opening text counts as a duplicate. */
+/** Same URL (ignoring tracking parameters, hash and trailing slash), plus the same opening text for non-pages, is a duplicate. */
 export function dedupeKey(it: EvidenceItem): string {
-  const url = it.url.replace(/^https?:\/\/(www\.)?/, "").split(/[?#]/)[0]!.replace(/\/+$/, "").toLowerCase();
+  // Tracking parameters are dropped; others are kept because they identify the item (?id= on Hacker News and ad libraries).
+  const [base, query = ""] = it.url.replace(/^https?:\/\/(www\.)?/, "").split("#")[0]!.split("?");
+  const kept = query.split("&").filter((kv) => kv && !/^(utm_[a-z]+|ref|rcm|trk|fbclid|gclid)=/i.test(kv)).sort().join("&");
+  const url = `${base!.replace(/\/+$/, "").toLowerCase()}${kept ? `?${kept}` : ""}`;
   const text = it.text.toLowerCase().replace(/\s+/g, " ").trim().slice(0, 160);
   return createHash("sha256").update(it.kind === "page" || it.kind === "snapshot" ? url : `${url}|${text}`).digest("hex").slice(0, 24);
 }

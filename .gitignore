@@ -32,6 +32,15 @@ my-preferences.json
 evals/reports/live-*/
 my-preferences-bd.json
 evals/reports/cv-parse-*/
+evals/reports/sandbox-*/
 
 # Raw Razorpay webhook bodies captured locally (contain personal data); fixtures are made from them with placeholders
 fixtures/razorpay/.captured/
+
+# Research tool recordings from paid sandbox runs: raw actor output, which can hold personal data of reviewers and of
+# people at target companies (D190). Local only; tests use small hand-made inputs instead.
+fixtures/apify/
+fixtures/careers_page/
+fixtures/hn_algolia/
+fixtures/sec/
+fixtures/wayback/

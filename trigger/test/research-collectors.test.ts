@@ -76,3 +76,30 @@ describe("team sizing and LinkedIn ads layers", () => {
     expect(out.needs.find((n) => n.need === "linkedin_company_page")!.absence).toMatch(/harvestapi\/linkedin-company/);
   });
 });
+
+describe("collection fixes from the Databricks run (2026-10-28)", () => {
+  it("counts open roles by function", async () => {
+    const { jobsSummary } = await import("../src/research/collectors");
+    const job = (title: string): EvidenceItem => ({ need: "jobs", tool: "greenhouse", kind: "job", url: `https://j.test/${title}`, observed_at: null, fetched_at: "2026-10-28", title, text: title, meta: {} });
+    const items = [...Array(6)].map(() => job("Senior Software Engineer")).concat([job("Product Marketing Manager"), job("Account Executive"), job("Account Executive"), job("Field Marketing Manager")]);
+    const s = jobsSummary(items, "https://boards.greenhouse.io/x", "2026-10-28")!;
+    expect(s.text).toContain("engineering and data: 6 (60%)");
+    expect(s.text).toContain("product marketing: 1 (10%)");
+    expect(s.text).toContain("other marketing: 1");
+  });
+
+  it("takes search results in turn from each query and skips repeated stories", async () => {
+    const { roundRobin } = await import("../src/research/collectors");
+    const r = (q: string, n: number, title: string): EvidenceItem => ({ need: "p", tool: "g", kind: "search_result", url: `https://n.test/${q}/${n}`, observed_at: null, fetched_at: "2026-10-28", title, text: title, meta: { query: q } });
+    const items = [r("funding", 1, "Databricks raises $5B at $190B valuation"), r("funding", 2, "Databricks raises $5B at $190B valuation, report"), r("funding", 3, "Another funding story"), r("launch", 1, "Databricks launches Genie 4"), r("vs", 1, "Databricks vs Snowflake")];
+    expect(roundRobin(items, 4)).toEqual(["https://n.test/funding/1", "https://n.test/launch/1", "https://n.test/vs/1", "https://n.test/funding/3"]);
+  });
+
+  it("drops job seekers' threads from buyer voice", async () => {
+    const { jobSeekerThread } = await import("../src/research/collectors");
+    const th = (title: string, community: string): EvidenceItem => ({ need: "reddit", tool: "r", kind: "thread", url: "https://reddit.com/x", observed_at: null, fetched_at: "2026-10-28", title, text: title, meta: { community } });
+    expect(jobSeekerThread(th("Databricks interview process: waste of time", "r/FAANGJobs"))).toBe(true);
+    expect(jobSeekerThread(th("Databricks Offer", "r/levels_fyi"))).toBe(true);
+    expect(jobSeekerThread(th("What if Databricks showed the cost next to every job?", "r/databricks"))).toBe(false);
+  });
+});

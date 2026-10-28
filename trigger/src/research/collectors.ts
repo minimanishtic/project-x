@@ -69,6 +69,8 @@ export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, link
   const home = `https://${t.domain}/`;
   const pages = siteLinks(links, t.domain, /\/(pricing|plans|product|products|platform|solutions?|features?|use-cases?|why-|compare|vs)/i, 8);
   const assets = siteLinks(links, t.domain, /\/(customers?|case-stud|stories|resources|whitepapers?|ebooks?|reports?|guides?|blog|newsroom|press)/i, 3);
+  // Article-level pages (a slug after the section) from the homepage links; index pages alone say little (Databricks run).
+  const deep = siteLinks(links, t.domain, /\/(customers?|case-stud\w*|stories|resources|whitepapers?|ebooks?|reports?|guides?|blog|newsroom|press)\/[^/]+/i, 10);
   const pricing = pages.find((p) => /pricing|plans/i.test(p));
   const specs: NeedSpec[] = [
     { need: "homepage", collector: c, minimum: 1, usable: textAtLeast(300), layers: [() => [webFetch(env, "homepage", home)], () => [crawl(env, "homepage", home, 1)], () => [plainGet(env, "homepage", home)]] },
@@ -86,8 +88,17 @@ export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, link
       usable: textAtLeast(300),
       keep: 15,
       layers: [
-        () => assets.map((u) => crawl(env, "assets_and_case_studies", u, 5)),
-        () => assets.map((u) => webFetch(env, "assets_and_case_studies", u)),
+        () => [...deep.slice(0, 8).map((u) => webFetch(env, "assets_and_case_studies", u)), ...assets.map((u) => crawl(env, "assets_and_case_studies", u, 5))],
+        () => [
+          {
+            tool: "code:sitemap",
+            run: async () => {
+              const urls = (await env.free.sitemapUrls(t.domain, /\/(customers|case-stud\w*|stories|blog|resources)\/[^/]+/i, env.ctx, 8)).filter((u) => !deep.includes(u));
+              const got = await Promise.all(urls.map((u) => webFetch(env, "assets_and_case_studies", u).run().catch(() => ({ items: [], returned: 0, costUsd: 0 }))));
+              return { items: got.flatMap((g) => g.items), returned: got.reduce((n, g) => n + g.returned, 0), costUsd: got.reduce((n, g) => n + g.costUsd, 0) };
+            },
+          },
+        ],
       ],
     },
     {
@@ -166,16 +177,53 @@ function jobItem(j: JobPosting, today: string): EvidenceItem {
   };
 }
 
+const JOB_FAMILIES: [string, RegExp][] = [
+  ["product marketing", /product marketing|\bpmm\b/i],
+  ["other marketing", /marketing|demand gen|growth|brand|content|communications|\bpr\b|events/i],
+  ["sales", /sales|account executive|\bae\b|business development|\bbdr\b|\bsdr\b|partner/i],
+  ["customer success and support", /customer success|support|solutions architect|solutions engineer|professional services|consult/i],
+  ["product management", /product manager|product management|\bpm\b/i],
+  ["engineering and data", /engineer|developer|scientist|research|\bml\b|data|security|infrastructure|sre/i],
+];
+
+/** Open roles counted by function (code). One summary item says more about where hiring goes than a sample of postings. */
+export function jobsSummary(items: EvidenceItem[], boardUrl: string, today: string): EvidenceItem | null {
+  if (items.length < 10) return null;
+  const counts = new Map<string, number>();
+  for (const it of items) {
+    const fam = JOB_FAMILIES.find(([, re]) => re.test(it.title ?? ""))?.[0] ?? "other";
+    counts.set(fam, (counts.get(fam) ?? 0) + 1);
+  }
+  const lines = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k}: ${n} (${Math.round((100 * n) / items.length)}%)`);
+  return { need: "jobs", tool: "code:jobs-summary", kind: "job", url: boardUrl, observed_at: today, fetched_at: today, title: `Open roles by function (${items.length} postings)`, text: `Open roles counted by job title on ${today}: ${items.length} in total.\n${lines.join("\n")}`, meta: { total: items.length } };
+}
+
+const gtmFirst = (a: EvidenceItem, b: EvidenceItem) => Number(!/marketing|growth|demand|sales|product/i.test(a.title ?? "")) - Number(!/marketing|growth|demand|sales|product/i.test(b.title ?? ""));
+
 function jobsTools(d: ResearchDeps, t: CompanyTarget): ToolCall[] {
   const ctx = d.env.ctx;
   const ats: ToolCall = {
     tool: "code:ats-feeds",
     run: async () => {
-      if (!t.careers_url) return { items: [], returned: 0, costUsd: 0, skipped: "no careers page link on the homepage" };
-      const page = await d.jobs.careers.read(t.careers_url, t.name, ctx);
-      const det = detectAts(t.careers_url, page.html);
-      const jobs = det ? await d.jobs.ats.jobs(det.provider, det.slug, t.name, ctx) : page.jobs;
-      return { items: jobs.map((j) => jobItem(j, d.env.today)), returned: jobs.length, costUsd: 0 };
+      let det: { provider: "greenhouse" | "lever" | "ashby"; slug: string } | null = null;
+      if (t.careers_url) {
+        const page = await d.jobs.careers.read(t.careers_url, t.name, ctx).catch(() => null);
+        det = page ? detectAts(t.careers_url, page.html) : null;
+      }
+      // Careers pages often load the job board with scripts, so detection misses it (Databricks, 2026-10-28 run).
+      // Then try the public boards with slugs guessed from the name and domain; a wrong guess returns nothing.
+      const guesses = [...new Set([t.domain.split(".")[0]!, t.name.toLowerCase().replace(/[^a-z0-9]+/g, ""), t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")])];
+      const tries = det ? [det] : (["greenhouse", "ashby", "lever"] as const).flatMap((provider) => guesses.map((slug) => ({ provider, slug })));
+      for (const tr of tries) {
+        const jobs = await d.jobs.ats.jobs(tr.provider, tr.slug, t.name, ctx).catch(() => []);
+        if (jobs.length) {
+          const all = jobs.map((j) => jobItem(j, d.env.today));
+          const board = tr.provider === "greenhouse" ? `https://boards.greenhouse.io/${tr.slug}` : tr.provider === "lever" ? `https://jobs.lever.co/${tr.slug}` : `https://jobs.ashbyhq.com/${tr.slug}`;
+          const summary = jobsSummary(all, board, d.env.today);
+          return { items: [...(summary ? [summary] : []), ...all.sort(gtmFirst)], returned: jobs.length, costUsd: 0 };
+        }
+      }
+      return { items: [], returned: 0, costUsd: 0 };
     },
   };
   const board = (source: "apify_indeed" | "apify_google_jobs"): ToolCall => ({
@@ -197,6 +245,29 @@ const DISCOVERY_QUERIES = (n: string) => [
   `"${n}" alternatives`,
   `"${n}" employees OR headcount`,
 ];
+
+/** Up to n URLs taken in turn from each search query (and each tool), skipping repeats and near-identical titles. */
+export function roundRobin(items: EvidenceItem[], n: number): string[] {
+  const groups = new Map<string, EvidenceItem[]>();
+  for (const it of items) {
+    const k = `${it.tool}|${String(it.meta.query ?? "")}`;
+    groups.set(k, [...(groups.get(k) ?? []), it]);
+  }
+  const out: string[] = [];
+  const titles = new Set<string>();
+  const lists = [...groups.values()];
+  for (let i = 0; out.length < n && lists.some((l) => l.length > i); i++) {
+    for (const l of lists) {
+      const it = l[i];
+      if (!it || out.length >= n || out.includes(it.url)) continue;
+      const tk = (it.title ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, "").split(" ").slice(0, 6).join(" ");
+      if (tk && titles.has(tk)) continue;
+      titles.add(tk);
+      out.push(it.url);
+    }
+  }
+  return out;
+}
 
 export async function collectInvestsAndSells(d: ResearchDeps, t: CompanyTarget): Promise<CollectorOutput> {
   const { env } = d;
@@ -247,7 +318,7 @@ export async function collectInvestsAndSells(d: ResearchDeps, t: CompanyTarget):
   ]);
 
   // Search results are leads, not evidence: the pages are fetched and read (D192). Own-site pages are covered by collector A.
-  const toFetch = [...new Set(search.items.filter((i) => !own(i.url)).map((i) => i.url))].slice(0, 12);
+  const toFetch = roundRobin(search.items.filter((i) => !own(i.url)), 12);
   const pages = await runNeed({
     need: "press_pages",
     collector: c,
@@ -264,6 +335,13 @@ function lowStar(it: EvidenceItem): boolean {
   const r = Number(it.meta.rating);
   if (Number.isNaN(r)) return true;
   return it.meta.rating_scale === "10" ? r <= 6 : r <= 3;
+}
+
+/** Threads by job seekers (interviews, offers, pay) say nothing about buyers (Databricks run, 2026-10-28). */
+export function jobSeekerThread(it: EvidenceItem): boolean {
+  const community = String(it.meta.community ?? "").toLowerCase();
+  if (/(faangjobs|levels_?fyi|cscareerquestions|offerengineering|experienceddevs|jobs|interview|recruit|salary)/.test(community)) return true;
+  return /\b(interview(s|ing)?|offer|onsite|recruiter|salary|compensation|tc|hiring process|new grad|internship)\b/i.test(it.title ?? "");
 }
 
 export async function collectBuyersSay(d: ResearchDeps, t: CompanyTarget): Promise<CollectorOutput> {
@@ -304,7 +382,7 @@ export async function collectBuyersSay(d: ResearchDeps, t: CompanyTarget): Promi
       need: "reddit",
       collector: c,
       minimum: 5,
-      usable: (it) => mentions(it, t) && within(it, env.today, 365),
+      usable: (it) => mentions(it, t) && within(it, env.today, 365) && !jobSeekerThread(it),
       keep: 20,
       layers: [
         () => [reddit(env, "reddit", [t.name, `${t.name} alternative`]), googleSearch(env, "reddit", [`site:reddit.com "${t.name}"`, `site:reddit.com "${t.name}" alternative OR switched OR pricing`], { afterDays: 365 })],

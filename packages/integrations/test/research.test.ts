@@ -37,6 +37,7 @@ describe("ApifyActorRunner", () => {
       .fn()
       .mockResolvedValueOnce(json({ data: { id: "run1", status: "RUNNING" } }))
       .mockResolvedValueOnce(json({ data: { id: "run1", status: "SUCCEEDED", usageTotalUsd: 0.0123, defaultDatasetId: "ds1" } }))
+      .mockResolvedValueOnce(json({ data: { id: "run1", status: "SUCCEEDED", usageTotalUsd: 0.0123, defaultDatasetId: "ds1" } }))
       .mockResolvedValueOnce(json([{ url: "https://a.test/1", markdown: "hello" }, { error: "bad input" }]));
     const r = await rt();
     const guard = new SpendGuard(1);
@@ -64,6 +65,7 @@ describe("ApifyActorRunner", () => {
   it("throws on a failed run with no items so the next layer runs", async () => {
     const fetchImpl = vi
       .fn()
+      .mockResolvedValueOnce(json({ data: { id: "r", status: "FAILED", usageTotalUsd: 0.001, defaultDatasetId: "d" } }))
       .mockResolvedValueOnce(json({ data: { id: "r", status: "FAILED", usageTotalUsd: 0.001, defaultDatasetId: "d" } }))
       .mockResolvedValueOnce(json([]));
     await expect(new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {}).run("x/y", {}, { maxItems: 5 }, ctx)).rejects.toThrow(/FAILED/);
@@ -115,8 +117,8 @@ describe("runNeed layers (D192 to D194)", () => {
     expect(r.absence).toBe("searched no tool (identifier not found): nothing found");
   });
 
-  it("treats the same page with different query strings as one", () => {
-    const a = item("https://a.test/p?utm=1", "x", { kind: "page" });
+  it("treats the same page with tracking parameters, www or a trailing slash as one", () => {
+    const a = item("https://a.test/p?utm_source=1", "x", { kind: "page" });
     const b = item("https://www.a.test/p/", "y", { kind: "page" });
     expect(dedupeKey(a)).toBe(dedupeKey(b));
   });
@@ -239,5 +241,43 @@ describe("SEC Form D (private companies)", () => {
     expect(f).toHaveLength(1);
     expect(f[0]).toMatchObject({ form: "D", filed: "2026-08-27", description: "Form D: total offering $100, amount sold $100" });
     expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith("/000126 1/primary_doc.xml".replace(" ", "")))).toBe(true);
+  });
+});
+
+describe("fixes from the Databricks collection run (2026-10-28)", () => {
+  it("counts per-event charges that post after the run ends", async () => {
+    const { runCostUsd } = await import("../src/research");
+    expect(runCostUsd({ usageTotalUsd: 0.0001, eventUsage: { "apify-default-dataset-item": { eventTotalUsd: 0.025 } } })).toBe(0.025);
+    expect(runCostUsd({ usageTotalUsd: 0, chargedEventCounts: { ad: 15 }, pricingInfo: { pricingPerEvent: { actorChargeEvents: { ad: { eventPriceUsd: 0.002 } } } } })).toBeCloseTo(0.03);
+  });
+
+  it("re-reads the run after it ends to get the settled cost", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ data: { id: "r", status: "SUCCEEDED", usageTotalUsd: 0.0001, defaultDatasetId: "d" } }))
+      .mockResolvedValueOnce(json({ data: { id: "r", status: "SUCCEEDED", usageTotalUsd: 0.04, defaultDatasetId: "d" } }))
+      .mockResolvedValueOnce(json([{ url: "https://a.test/1" }]));
+    const out = await new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {}).run("x/y", {}, { maxItems: 1 }, ctx);
+    expect(out.costUsd).toBe(0.04);
+  });
+
+  it("uses the card copy when a dynamic Meta ad body is a template", async () => {
+    const env = { apify: { run: vi.fn().mockResolvedValue({ items: [{ ad_archive_id: "1", snapshot: { body: { text: "{{product.brand}}" }, cards: [{ body: "Agents need live state" }] } }], costUsd: 0, runId: "r", status: "SUCCEEDED" }) } as unknown as ApifyActorRunner, free: {} as FreeSources, ctx, today: "2026-10-28" };
+    const out = await metaAds(env, "m", "databricks.com").run();
+    expect(out.items[0]!.text).toBe("Agents need live state");
+  });
+
+  it("matches profiles asked for by internal-id URL when the actor answers with a vanity URL", async () => {
+    const { personProfiles } = await import("../src/research");
+    const people = [{ name: "Ada Lovelace", title: "VP Marketing", profile_url: "https://www.linkedin.com/in/ACwAAA123", started_on: null, location: null }];
+    const env = { apify: { run: vi.fn().mockResolvedValue({ items: [{ firstName: "Ada", lastName: "Lovelace", linkedinUrl: "https://www.linkedin.com/in/ada", originalQuery: { query: "https://linkedin.com/in/ACwAAA123" }, headline: "VP Marketing at X", about: "Builds category narratives for data teams" }], costUsd: 0, runId: "r", status: "SUCCEEDED" }) } as unknown as ApifyActorRunner, free: {} as FreeSources, ctx, today: "2026-10-28" };
+    const out = await personProfiles(env, "people_profiles", people).run();
+    expect(out.items).toHaveLength(1);
+    expect(out.items[0]!.text).toContain("Builds category narratives");
+  });
+
+  it("keeps item ids in the query string apart and drops tracking parameters", () => {
+    expect(dedupeKey(item("https://news.ycombinator.com/item?id=1", "x", { kind: "page" }))).not.toBe(dedupeKey(item("https://news.ycombinator.com/item?id=2", "x", { kind: "page" })));
+    expect(dedupeKey(item("https://a.test/p?utm_source=x", "x", { kind: "page" }))).toBe(dedupeKey(item("https://a.test/p", "x", { kind: "page" })));
   });
 });

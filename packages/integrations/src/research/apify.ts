@@ -107,7 +107,13 @@ export class ApifyActorRunner {
       await this.sleep(1000);
       run = await this.json(`https://api.apify.com/v2/actor-runs/${String(run.id)}?waitForFinish=60`, { method: "GET" });
     }
-    const costUsd = typeof run.usageTotalUsd === "number" ? run.usageTotalUsd : 0;
+    // Per-event charges post a moment after the run ends (2026-10-28 sandbox: 69 runs read $0.13 at finish, $1.30 once
+    // settled). Read the run again after a short wait and take the largest of the totals it reports.
+    if (TERMINAL.has(String(run.status))) {
+      await this.sleep(2500);
+      run = await this.json(`https://api.apify.com/v2/actor-runs/${String(run.id)}`, { method: "GET" }).catch(() => run);
+    }
+    const costUsd = runCostUsd(run);
     const datasetId = typeof run.defaultDatasetId === "string" ? run.defaultDatasetId : null;
     let items: Record<string, unknown>[] = [];
     if (datasetId) {
@@ -138,4 +144,15 @@ export class ApifyActorRunner {
     const body = (await res.json()) as { data?: Record<string, unknown> };
     return body.data ?? {};
   }
+}
+
+/** Largest of: usageTotalUsd, the sum of eventUsage totals, and charged event counts times their prices. */
+export function runCostUsd(run: Record<string, unknown>): number {
+  const usage = typeof run.usageTotalUsd === "number" ? run.usageTotalUsd : 0;
+  const events = (run.eventUsage ?? {}) as Record<string, { eventTotalUsd?: number }>;
+  const fromEvents = Object.values(events).reduce((s, e) => s + (typeof e?.eventTotalUsd === "number" ? e.eventTotalUsd : 0), 0);
+  const counts = (run.chargedEventCounts ?? {}) as Record<string, number>;
+  const prices = ((run.pricingInfo as { pricingPerEvent?: { actorChargeEvents?: Record<string, { eventPriceUsd?: number }> } } | undefined)?.pricingPerEvent?.actorChargeEvents ?? {});
+  const fromCounts = Object.entries(counts).reduce((s, [k, n]) => s + (typeof n === "number" ? n : 0) * (prices[k]?.eventPriceUsd ?? 0), 0);
+  return Math.max(usage, fromEvents, fromCounts);
 }

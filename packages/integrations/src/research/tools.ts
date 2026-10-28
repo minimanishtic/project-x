@@ -251,8 +251,10 @@ export function googleAdsFallback(env: ToolEnv, need: string, domain: string): T
 
 function metaAd(need: string, tool: string, today: string, it: Item): EvidenceItem | null {
   const cards = (get(it, "snapshot.cards") as Item[] | undefined) ?? [];
-  const body = str(it, "snapshot.body.text") ?? (cards[0] ? str(cards[0], "body") : null) ?? "";
-  const title = str(it, "snapshot.title") ?? (cards[0] ? str(cards[0], "title") : null);
+  // Dynamic ads carry template text ("{{product.brand}}") in the body; the real copy is in the cards (2026-10-28 run).
+  const real = (v: string | null) => (v && !/\{\{[^}]+\}\}/.test(v) ? v : null);
+  const body = real(str(it, "snapshot.body.text")) ?? (cards[0] ? real(str(cards[0], "body")) : null) ?? "";
+  const title = real(str(it, "snapshot.title")) ?? (cards[0] ? real(str(cards[0], "title")) : null);
   const id = str(it, "adArchiveId", "ad_archive_id");
   return evidence(need, tool, "ad", today, {
     url: str(it, "ad_library_url") ?? (id ? `https://www.facebook.com/ads/library/?id=${id}` : ""),
@@ -765,7 +767,8 @@ function profileItem(need: string, tool: string, today: string, p: Person, it: I
 /** Leaders' profiles: headline, about and recent roles (how long in the seat, where they came from). */
 export function personProfiles(env: ToolEnv, need: string, people: Person[]): ToolCall {
   const tool = "harvestapi/linkedin-profile-scraper";
-  const byUrl = (u: string | null) => people.find((p) => u && p.profile_url.replace(/\/+$/, "").toLowerCase() === u.replace(/\/+$/, "").toLowerCase()) ?? null;
+  const norm = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  const byUrl = (u: string | null) => people.find((p) => u && norm(p.profile_url) === norm(u)) ?? null;
   return {
     tool,
     run: () =>
@@ -775,7 +778,10 @@ export function personProfiles(env: ToolEnv, need: string, people: Person[]): To
         { profileScraperMode: "Profile details no email ($4 per 1k)", queries: people.map((p) => p.profile_url) },
         people.length,
         (it) => {
-          const p = byUrl(str(it, "linkedinUrl", "url")) ?? people.find((x) => x.name === str(it, "name", "fullName")) ?? null;
+          // The employee search returns internal-id URLs (/in/ACwAA...) and this actor returns vanity URLs, so match
+          // on the URL that was asked for, then the returned URL, then the full name (2026-10-28 run).
+          const full = [str(it, "firstName"), str(it, "lastName")].filter(Boolean).join(" ") || str(it, "name", "fullName");
+          const p = byUrl(str(it, "originalQuery.query", "originalQuery.url", "originalQuery")) ?? byUrl(str(it, "linkedinUrl", "url")) ?? people.find((x) => full && x.name.toLowerCase() === full.toLowerCase()) ?? null;
           return p ? profileItem(need, tool, env.today, p, it) : null;
         },
         false,
