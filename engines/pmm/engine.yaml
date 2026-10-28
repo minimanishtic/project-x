@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.9.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.10.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.9
+version: 0.5.10
 status: draft
 
 selection_rubric:
@@ -261,7 +261,7 @@ company_tiers:
     source: "KB §Q7 Part 1 (never claim what cannot be judged)"
 
 problem_playbook:
-  sources: [pricing_page_and_history, job_board_api_and_gtm_postings, filings_public_only, homepage_and_wayback_12_and_6_months, product_pages_and_docs, company_assets, ad_library_copy, customer_case_studies, press_and_changelog, low_star_review_text, communities, company_vs_searches]
+  sources: [people_profiles_and_posts, pricing_page_and_history, job_board_api_and_gtm_postings, filings_public_only, homepage_and_wayback_12_and_6_months, product_pages_and_docs, company_assets, ad_library_copy, customer_case_studies, press_and_changelog, low_star_review_text, communities, company_vs_searches]
   credible_if:
     - "Observed: one first-hand source (the company's own page, filing or posting) with URL and capture date, within its recency window"
     - "Inferred problem: at least 2 independent source types (company voice, customer voice, third party), each within its recency window"
@@ -449,8 +449,10 @@ research_rules:
     source: "Playbook Part 3 R7 (Courageous Careers guide p.17, D188); KB §Q7 [C]"
   - text: "Capture what buyers use instead, each as its own claim: competitors the company names, its comparison or '[company] vs' pages, and review or community text that names a tool the buyer switched from or compared. Never invent an alternative the sources do not name."
     source: "KB §Q5 Agent rules 1 ('[company] vs' step) [A field test + B]; PR §9 Positioning logic (Dunford); D186 (positioning points backed by claims)"
-  - text: "Also read the company's own social posts (company LinkedIn page, X, YouTube) from the last 6 months and review text from the last 12 months for symptoms. Never personal LinkedIn profiles; a company's own post is an artifact to read, not evidence about the market."
-    source: "Founder ruling, playbook Part 3 R1 (D150); CLAUDE.md (no LinkedIn profile scraping)"
+  - text: "Also read the company's own social posts (company LinkedIn page, X, YouTube) from the last 6 months and review text from the last 12 months for symptoms. A company's own post is an artifact to read, not evidence about the market."
+    source: "Founder ruling, playbook Part 3 R1 (D150), as amended by R8 (D190)"
+  - text: "Read the public profiles and last 6 months of posts of the people who shape the role (function leader, PMM or demand gen team, founders, product leaders, hiring manager, recruiters), 2 to 15 people sized to the team. What a person posts is an observed claim about what they said, with post URL and date, never a fact about the company; a company problem drawn from their posts needs a second source type. Never use a post to claim internal metrics, intent, budget or org."
+    source: "Founder ruling, playbook Part 3 R8 (2026-10-28, D190); KB §Q7 evidence bar [A]"
   - text: "Pull jobs from the company's own job-board API (Ashby, Greenhouse, Lever), never LinkedIn. Tally roles by function, segment and geography."
     source: "KB §Q5 Agent rules 2 [A]; D15"
   - text: "Cross-check every number with at least two sources; prefer filings, then job descriptions and case studies, then press, then the homepage. Report conflicts."

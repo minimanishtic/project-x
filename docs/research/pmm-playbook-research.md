@@ -46,7 +46,7 @@ Each question gets a row here once it has an answer, with its overall confidence
 | 11 | Strong public examples; what reads as AI vs own thinking | High that detection by feel and detectors is unreliable (peer-reviewed); medium for hirer tells and own-thinking signals (B); medium for the examples list (12 checked, but no open candidate take-home exists) | Jakesch, Clark, Kobak, Reinhart, Doshi, Liang, Krishna, Weber-Wulff, OpenAI's withdrawn classifier; employer policies (Anthropic, Zapier, GitLab, Klaviyo, Coder); 357-posting AI-policy tally; about 15 hirer accounts; 12 vetted public examples |
 | 12 | Outreach that gets replies vs ignored; public teardowns of target companies | High for who to contact and referral value (field experiments and labour data); medium for message rules (B accounts plus platform data); medium-low for public teardowns (37-post field study, survivorship bias) | Rajkumar (Science), Brown/Setren/Topa, Burks, Philadelphia Fed, Milkman, Mill (QJE), Bohns, LinkedIn InMail data; about 40 job-seeker and hirer accounts; 37 teardown posts with company-response coding |
 | 13 | Where laid-off PMMs waste time; what to delegate vs keep | High for time use, volume vs quality, interventions and duration effects (peer-reviewed); high for platform rules and severance law (primary); medium for PMM-specific time sinks (Reddit accounts, B) | Krueger & Mueller, van Hooft meta-analysis, Liu meta-analysis, Belot RCT, Kroft, BLS A-36, Paul & Moser; LinkedIn, Indeed, Workable and Greenhouse rules; EEOC/OWBPA; Wiles field experiment; about 40 laid-off PMM accounts with 15 funnels |
-| Part 3 | Founder review notes (2026-10-20; R6 and R7 2026-10-28): social and review symptoms, funding, layoffs, specialist recruiters, cold-email hooks | Rulings: not graded. Layoffs: low (no source measures PMM hiring after layoffs). Cold-email hooks: medium for observation hooks and subject length, as sales-email proxy only | Manish's review (D149, D150); Revelio, Challenger, Visier, Careerminds; Gong Labs, Hunter, Belkins, Lavender, AiSDR |
+| Part 3 | Founder review notes (2026-10-20; R6 to R8 2026-10-28): social and review symptoms, funding, layoffs, specialist recruiters, cold-email hooks | Rulings: not graded. Layoffs: low (no source measures PMM hiring after layoffs). Cold-email hooks: medium for observation hooks and subject length, as sales-email proxy only | Manish's review (D149, D150); Revelio, Challenger, Visier, Careerminds; Gong Labs, Hunter, Belkins, Lavender, AiSDR |
 
 ## Part 1: Playbook questions for a senior B2B SaaS product marketer
 
@@ -1720,4 +1720,13 @@ How this fits Part 1:
 - **Industry and category trends** (guide p.17). Only as dated context for why now (a regulation deadline, a category shift), from a named and dated source. Never as a fact about the company itself.
 
 The guide's other inputs for shared steps (customers, competition, voice of the customer, filings, past launches, investors, news) are already covered in Q5 with more detail, so they add nothing new.
+
+### R8. Read what the company's people say in public (amends Q5, Q6; added 2026-10-28)
+
+**Founder ruling:** read the public LinkedIn profiles and recent posts of the people at the target company who shape the role: the function leader (head of product marketing, marketing or growth), the PMM or demand gen team, founders, product leaders, the hiring manager and recruiters. Usually 2 to 15 people, depending on the company's size and how big the team is. Leaders often talk publicly about the problems they are working on, partly to gather answers from peers, and this is often more current than the company's press releases. It also shows how each person thinks and what they value, which shapes outreach. Supersedes the "never personal LinkedIn profiles" part of R1 (D190).
+
+How this fits Part 1:
+- What a person posts is Observed as a fact about what that person said, with the post URL and date. It is not a fact about the company. Turning several leaders' posts into a company problem is an Inference and needs Q7's bar (2+ source types), for example a leader's post plus a job description or a review theme.
+- A person's post never supports a claim about internal metrics, intent, loss reasons, budget or org (Q7). Quote what they said; do not report what they did not say.
+- Q6's rule still holds: report symptoms, never causes.
 

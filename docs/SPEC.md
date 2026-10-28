@@ -50,7 +50,7 @@ For each user, every billing cycle:
 
 **In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; proof-of-work assignments (length per engine); open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
 
-**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; any LinkedIn data source, including job listings (D15); UK and EU users; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
+**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; LinkedIn job listings (ATS feeds instead; LinkedIn company pages, company ads and people's public profiles and posts are allowed, D190); UK and EU users; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
 
 ---
 
@@ -162,7 +162,7 @@ Pin exact versions at install. Verify current docs before use.
 | Workflows | Trigger.dev v4 (D2): tasks, queues, concurrency keys, idempotency keys, waitpoint tokens [R6][R7][3P-2] | |
 | LLM | Anthropic TypeScript SDK; structured outputs [R5]; prompt caching; Batch API [R3] | |
 | Web research | Claude web search tool + web fetch of company pages; Apify page fetch as fallback | |
-| Jobs data | Public ATS job board feeds first: Greenhouse, Lever, Ashby (keyless public endpoints, per approved company). Fallback: careers page via web fetch, then Apify job actors (Indeed, Google Jobs, Naukri for India) (D14) | Listings only; no LinkedIn actors (D15) |
+| Jobs data | Public ATS job board feeds first: Greenhouse, Lever, Ashby (keyless public endpoints, per approved company). Fallback: careers page via web fetch, then Apify job actors (Indeed, Google Jobs, Naukri for India) (D14) | Listings only; no LinkedIn job-listing actors (D15 as amended by D190) |
 | Enrichment | Apollo REST API [R12][R13] | |
 | Outreach email | Gmail API, scope `gmail.send` only (D3) [R2] | |
 | Notifications | Resend (D11) | |
@@ -442,7 +442,7 @@ await wait.completeToken(gate.tokenId, decision);
 | Langfuse, Sentry | Observability | SDKs in web and workers | Non-blocking |
 | n8n | Ops alerts | App posts to n8n webhook, n8n posts to Slack | Non-critical |
 
-**Data sourcing rules:** no LinkedIn data of any kind in V1, including job listings: no LinkedIn actors (D15); job data from public ATS feeds first, then careers pages, then Apify job actors; Apify only for listings and company pages; posting-velocity signals come from the same sources; contacts only from Apollo; Apollo terms for end-user use of enriched data to be confirmed by Manish [unverified]; every claim keeps provenance.
+**Data sourcing rules:** LinkedIn data is allowed (D190, superseding D15): company pages and posts, company ads, and the public profiles and posts of people at target companies (2 to 15 per company, sized to the team) for research and outreach; LinkedIn job listings are not used; job data from public ATS feeds first, then careers pages, then Apify job actors; Apify for every research data task with tested fallbacks (D189, docs/research/research-tools-2026-10-28.md); incidental people's personal fields (reviewers, commenters, ad authors outside the target company) are dropped before storing; posting-velocity signals come from the same sources; contacts only from Apollo; Apollo terms for end-user use of enriched data to be confirmed by Manish [unverified]; every claim keeps provenance.
 
 **Reply capture (no inbox access):** one-tap "Got a reply" with type (interested, not now, referral, no) in the pipeline screen and daily digest; no follow-up sends until the user confirms "no reply yet"; reply-rate completeness (share of sends with a confirmed outcome) shown next to reply rate.
 

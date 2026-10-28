@@ -1,5 +1,10 @@
 # PMM engine changelog
 
+## 0.5.10 (2026-10-28)
+- Research reads the public LinkedIn profiles and recent posts of 2 to 15 people who shape the role (playbook Part 3
+  R8, D190, superseding D15). A post is an observed claim about what the person said; a company problem drawn from
+  posts needs a second source type. R1's "never personal LinkedIn profiles" removed.
+
 ## 0.5.9 (2026-10-28)
 - Research reads the company's assets and its ad copy (playbook Part 3 R6, D188): new research rules and problem
   playbook sources (company_assets, ad_library_copy). Ads come from the LinkedIn, Google and Meta ad libraries through

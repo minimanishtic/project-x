@@ -1,5 +1,5 @@
 # BRIEF: current direction
-Updated 2026-10-07 from Manish's strategy sessions in claude.ai; proof-of-work length per engine added 2026-10-08 on Manish's instruction (Q38); segments, engine gate and segment-test inputs updated 2026-10-14 on Manish's instruction (D131, D132, D134); BD proof-of-work length and page wording 2026-10-14 (D141, D142); PMM only, BD deferred 2026-10-19 on Manish's instruction (D143). This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
+Updated 2026-10-07 from Manish's strategy sessions in claude.ai; proof-of-work length per engine added 2026-10-08 on Manish's instruction (Q38); segments, engine gate and segment-test inputs updated 2026-10-14 on Manish's instruction (D131, D132, D134); BD proof-of-work length and page wording 2026-10-14 (D141, D142); PMM only, BD deferred 2026-10-19 on Manish's instruction (D143); LinkedIn data allowed 2026-10-28 on Manish's instruction (D190). This is the source of truth for direction. Claude Code edits it only when Manish says so or a handoff block lists a change.
 
 ## Product
 An operating system for a targeted job search. The user picks about 15 target companies in their function and industry instead of mass-applying. The product does about 70% of the work: researches each company from public data, finds problems and opportunities, drafts a proof of work whose length is set per engine (PMM: an 800 to 1,000 word brief plus a short note; product: one page), identifies stakeholders, drafts outreach, follow-ups, connection notes and post ideas, and replaces companies that drop out so 15 stay active. The user keeps the last 30%: judgment, edits and sending.
@@ -24,7 +24,7 @@ $99/month subscription through Razorpay. Recurring charges on US cards are untes
 Rolling replacement so 15 companies stay active. Status and next action per company. Weekly scoreboard of what the user controls (companies researched, people mapped, messages sent, follow-ups due). Connection-note and post-idea drafts per company (drafts only; the user posts).
 
 ## Out of scope for now
-LinkedIn automation or scraping inside the product. India pricing. Other functions, including business development, until PMM shows early product-market fit (D143). Any promise of outcomes.
+LinkedIn DM or connection automation inside the product (LinkedIn data for research and outreach is allowed, D190). India pricing. Other functions, including business development, until PMM shows early product-market fit (D143). Any promise of outcomes.
 
 ## Research
 docs/research/ holds the niche report (2026-10-05), the PMM playbook research (2026-10-06), the BD playbook research (2026-10-14, parked by D143), and expert answers in docs/research/interviews/ as they arrive.
