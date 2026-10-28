@@ -1,14 +1,16 @@
 // Sandbox run of the research engine on one company, engine output only (no outreach, no app, no database).
 //   DEV_MAX_LLM_USD=5 FIXTURE_MODE=record pnpm research:sandbox --name Databricks --domain databricks.com \
-//     --cv fixtures/cv/pmm-senior.pdf --prefs fixtures/cv/pmm-preferences.json [--apify-max 3] [--collect-only]
+//     --cv fixtures/cv/pmm-senior.pdf --prefs fixtures/cv/pmm-preferences.json [--apify-max 3] [--collect-only] [--compare-old]
+// --compare-old also runs today's research path (A6 Claude web search, A7) on the same company and CV, writes its brief
+// with the same writer and critic, and writes 06-comparison.md.
 // Paid: Claude (stops at DEV_MAX_LLM_USD) and Apify (stops starting runs at --apify-max, measured from each run's
 // usageTotalUsd). Output: evals/reports/sandbox-<timestamp>/ (git-ignored). People found at the company are written to
 // the report only (local, private; D190).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import {
-  A1ProfileParser, assignmentCritic, assignmentWriterFor, compileFilters, pickTemplate, profileSummary, renderItems, runAgent, runWithCritic,
-  toCanonicalCv, withFacts, type AgentContext,
+  A1ProfileParser, A6ResearchAnalyst, A7ProblemFinder, finaliseBrief, assignmentCritic, assignmentWriterFor, compileFilters, pickTemplate, profileSummary, renderItems, runAgent, runWithCritic,
+  toCanonicalCv, withFacts, type A7Output, type AgentContext,
 } from "@app/agents";
 import { serverEnv } from "@app/core/env";
 import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/docs";
@@ -16,10 +18,11 @@ import { loadEngine } from "@app/engines";
 import { FixtureStore, MemoryLedger } from "@app/integrations/base";
 import { AtsFeeds, ApifyJobs, CareersPage, type ApifySource } from "@app/integrations/jobs";
 import { ApifyActorRunner, FreeSources, SpendGuard } from "@app/integrations/research";
-import { LAUNCH_FUNCTION, Preferences } from "@app/schemas";
+import { LAUNCH_FUNCTION, Preferences, type Brief, type CompanyCandidate } from "@app/schemas";
 import { evalLlm } from "../evals/src/llm";
 import { MeteredLlm } from "../evals/src/live";
 import { collectBuyersSay, collectCompanySays, collectInvestsAndSells, collectPeople, discoverTarget, type CollectorOutput, type ResearchDeps } from "../trigger/src/research/collectors";
+import { comparisonMarkdown } from "../trigger/src/research/compare";
 import { runResearchEngine, urlFinder, type EngineRunResult } from "../trigger/src/research/engine-run";
 
 const arg = (n: string) => {
@@ -157,19 +160,48 @@ async function main() {
     out("02-claims.json", JSON.stringify(r.claims, null, 1));
     out("03-people.md", [`# People found at ${name} (private; D190)`, "", r.peopleNote, "", ...r.people.map((p) => `- ${p.name}, ${p.title ?? "?"}: ${p.profile_url}`)].join("\n"));
 
-    if (!r.problems.insufficient_public_evidence && r.problems.problems[0]) {
-      log("brief draft (A8 writer + critic)");
-      const chosen = r.problems.problems[0];
+    // Same writer, critic, template and CV for both paths, so only the research differs.
+    const tpl = pickTemplate(engine, 0, { seniority: cv.seniority, lanes: preferences.target_lanes });
+    const writeBrief = async (problems: A7Output, brief: Brief, stepName: string, file: string) => {
+      if (problems.insufficient_public_evidence || !problems.problems[0]) return { md: null, words: null, criticFirst: null };
+      const chosen = problems.problems[0];
       const win = cv.roles.flatMap((x) => x.bullets).find((b) => b.id === chosen.matching_win_id);
-      const tpl = pickTemplate(engine, 0, { seniority: cv.seniority, lanes: preferences.target_lanes });
-      const a8in = { company_name: name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief: r.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
-      const step = actx("5-assignment");
+      const a8in = { company_name: name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
+      const step = actx(stepName);
       const writer = assignmentWriterFor(engine);
       const a8 = await runWithCritic(writer.def, a8in, step, assignmentCritic(step, a8in));
       const body = writer.build(a8in, a8.output);
-      out("04-brief.md", body.note ? `${body.markdown}\n\n---\n\n**Note sent with the brief**\n\n${body.note}\n` : body.markdown);
-      out("04-brief.pdf", await renderAssignmentPdf(body, { candidateName: cv.name, companyName: name }));
-      log(`brief: ${body.word_count} words, critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
+      const md = body.note ? `${body.markdown}\n\n---\n\n**Note sent with the brief**\n\n${body.note}\n` : body.markdown;
+      out(`${file}.md`, md);
+      out(`${file}.pdf`, await renderAssignmentPdf(body, { candidateName: cv.name, companyName: name }));
+      log(`${file}: ${body.word_count} words, critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
+      return { md, words: body.word_count, criticFirst: a8.criticPassedFirst };
+    };
+    const stepCost = (prefix: string) => [...llm.rows.values()].filter((x) => x.step.startsWith(prefix)).reduce((t, x) => t + x.usd, 0);
+
+    log("new path: brief draft (A8 writer + critic)");
+    const newBrief = await writeBrief(r.problems, r.brief, "5-assignment", "04-brief");
+
+    if (flag("compare-old")) {
+      // The old path as it runs in the pipeline today (trigger/src/workflow.ts): A6 with Claude web search, then A7.
+      log("old path: A6 research with Claude web search");
+      const candidate: CompanyCandidate = { name, domain, stage: null, industry: "", hq_country: null, markets: ["US"], size: null, careers_url: null, description: arg("description") ?? "", product_surface_urls: [], discovery_source: "sandbox" };
+      const a6 = await runAgent(A6ResearchAnalyst, { company: candidate, as_of: asOf, function: LAUNCH_FUNCTION }, actx("old:research"));
+      const oldBrief = finaliseBrief(a6.output, domain, now);
+      log(`old path: A7 problems from ${oldBrief.claims.length} claims`);
+      const a7 = await runAgent(A7ProblemFinder, { brief: oldBrief, profile }, actx("old:problems"));
+      out("05-old-research.md", [`# ${name}: old path research (A6 + A7)`, "", `Claims kept: ${oldBrief.claims.length}; dropped by code: ${oldBrief.dropped_claims}; web searches: ${a6.webSearches}`, "", "| Id | Section | Date | Claim | Source |", "|---|---|---|---|---|", ...oldBrief.claims.map((c) => `| ${c.id} | ${c.section} | ${c.observed_at} | ${c.text.replace(/\|/g, "/").replace(/\n/g, " ")} | ${c.source_url} |`)].join("\n"));
+      const oldDraft = await writeBrief(a7.output, oldBrief, "old:assignment", "05-old-brief");
+      out(
+        "06-comparison.md",
+        comparisonMarkdown({
+          company: name,
+          domain,
+          today: asOf,
+          old: { brief: oldBrief, problems: a7.output, costUsd: stepCost("old:research") + stepCost("old:problems"), webSearches: a6.webSearches, briefMd: oldDraft.md, words: oldDraft.words, criticFirst: oldDraft.criticFirst },
+          new: { brief: r.brief, problems: r.problems, costUsd: stepCost("research:"), briefMd: newBrief.md, words: newBrief.words, criticFirst: newBrief.criticFirst },
+        }),
+      );
     }
   } finally {
     const rows = [...llm.rows.values()].map((x) => `${x.step},${x.agent},${x.model},${x.calls},${x.input_tokens},${x.output_tokens},${x.web_searches},${x.usd.toFixed(4)}`);
