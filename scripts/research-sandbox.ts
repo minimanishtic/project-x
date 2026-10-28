@@ -135,7 +135,7 @@ async function main() {
     if (flag("collect-only")) {
       log("collect only: identifiers and the 4 collectors, no Claude reading");
       const disc = await discoverTarget(deps, name, domain);
-      const cols = await Promise.all([collectCompanySays(deps, disc.target, disc.links), collectInvestsAndSells({ ...deps, findUrls: undefined }, disc.target), collectBuyersSay(deps, disc.target), collectPeople(deps, disc.target)]);
+      const cols = await Promise.all([collectCompanySays(deps, disc.target, disc.links, disc.linkedinPage), collectInvestsAndSells({ ...deps, findUrls: undefined }, disc.target), collectBuyersSay(deps, disc.target), collectPeople(deps, disc.target)]);
       out("01-collection.md", collectionMarkdown(cols));
       out("01-collection.json", JSON.stringify({ target: disc.target, collectors: cols }, null, 1));
       out("01-items.md", cols.map((c) => `# ${c.collector}\n\n${renderItems(c.needs.flatMap((n) => n.items), 0)}`).join("\n\n"));

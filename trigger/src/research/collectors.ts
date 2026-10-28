@@ -6,8 +6,8 @@ import type { AtsFeeds, ApifyJobs, CareersPage, JobPosting } from "@app/integrat
 import { detectAts } from "@app/integrations/jobs";
 import {
   capterraReviews, companyPeople, crawl, g2Reviews, g2ReviewsFallback, g2ReviewsThird, googleAds, googleAdsFallback, googleSearch,
-  hackerNews, homepage, linkedinAds, linkedinCompanyPosts, linkedinCompanyPostsFallback, metaAds, metaAdsByPage, personPosts,
-  personPostsFallback, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
+  hackerNews, homepage, linkedinAds, linkedinAdsById, linkedinAdsByName, linkedinCompany, linkedinCompanyPosts, linkedinCompanyPostsFallback, metaAds, metaAdsByPage, personPosts,
+  personPostsFallback, personComments, personProfiles, personProfilesFallback, companyRecruiters, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
   wayback, webFetch, xPosts, xPostsFallback, youtube, youtubeFallback,
   type NeedSpec, type Person, type ToolCall, type ToolEnv,
 } from "@app/integrations/research";
@@ -40,6 +40,8 @@ const textAtLeast = (n: number) => (it: EvidenceItem) => it.text.replace(/\s+/g,
 export interface Discovery {
   target: CompanyTarget;
   links: string[];
+  /** The LinkedIn company page as evidence (tagline, headcount, specialties), when found. */
+  linkedinPage: EvidenceItem | null;
   costUsd: number;
 }
 
@@ -50,16 +52,18 @@ export async function discoverTarget(d: ResearchDeps, name: string, domain: stri
   const search = await googleSearch(d.env, "identifiers", [`site:g2.com/products ${name}`, `site:capterra.com/p ${name}`, `site:trustradius.com/products ${name}`]).run().catch(() => ({ items: [], returned: 0, costUsd: 0 }));
   const sites = reviewSiteUrls(search.items, name);
   const careers = siteLinks(links, domain, /\/(careers|jobs|join)/i, 1)[0] ?? null;
+  const li = social.linkedin_url ? await linkedinCompany(d.env, social.linkedin_url) : { id: null, employee_count: null, item: null, costUsd: 0 };
   return {
-    target: { name, domain, ...social, ...sites, careers_url: careers },
+    target: { name, domain, ...social, ...sites, careers_url: careers, linkedin_id: li.id, employee_count: li.employee_count },
     links,
-    costUsd: (home?.costUsd ?? 0) + search.costUsd,
+    linkedinPage: li.item,
+    costUsd: (home?.costUsd ?? 0) + search.costUsd + li.costUsd,
   };
 }
 
 // ---------- A: what the company says ----------
 
-export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, links: string[]): Promise<CollectorOutput> {
+export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, links: string[], linkedinPage: EvidenceItem | null = null): Promise<CollectorOutput> {
   const { env } = d;
   const c = "company_says" as const;
   const home = `https://${t.domain}/`;
@@ -98,8 +102,11 @@ export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, link
       collector: c,
       minimum: 5,
       usable: textAtLeast(20),
-      // Layer 2 (memo23) needs the numeric LinkedIn company id, which nothing collected so far gives: not wired yet.
-      layers: [() => (t.linkedin_url ? [linkedinAds(env, "linkedin_ads", t.linkedin_url)] : [])],
+      layers: [
+        () => (t.linkedin_url ? [linkedinAds(env, "linkedin_ads", t.linkedin_url)] : []),
+        () => (t.linkedin_id ? [linkedinAdsById(env, "linkedin_ads", t.linkedin_id)] : []),
+        () => [linkedinAdsByName(env, "linkedin_ads", t.name)],
+      ],
     },
     { need: "google_ads", collector: c, minimum: 5, layers: [() => [googleAds(env, "google_ads", t.domain)], () => [googleAdsFallback(env, "google_ads", t.domain)]] },
     {
@@ -137,7 +144,10 @@ export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, link
       layers: [() => (t.youtube_url ? [youtube(env, "youtube", t.youtube_url)] : []), () => (t.youtube_url ? [youtubeFallback(env, "youtube", t.youtube_url)] : [])],
     },
   ];
-  return { collector: c, needs: await Promise.all(specs.map(runNeed)) };
+  const page: NeedResult = linkedinPage
+    ? { need: "linkedin_company_page", collector: c, minimum: 1, items: [linkedinPage], attempts: [{ tool: "harvestapi/linkedin-company", layer: 1, status: "ok", usable: 1, returned: 1, cost_usd: 0, error: null }], absence: null }
+    : { need: "linkedin_company_page", collector: c, minimum: 1, items: [], attempts: [], absence: `searched ${t.linkedin_url ? "harvestapi/linkedin-company" : "no tool (LinkedIn company page not found on the homepage)"}: nothing found` };
+  return { collector: c, needs: [page, ...(await Promise.all(specs.map(runNeed)))] };
 }
 
 // ---------- B: where it invests and who it sells to ----------
@@ -333,25 +343,36 @@ export const PEOPLE_TITLES = [
   "Growth Marketing",
 ];
 
-export async function collectPeople(d: ResearchDeps, t: CompanyTarget, max = 15, postsFor = 6): Promise<CollectorOutput & { people: Person[]; peopleNote: string }> {
+/** People to map, sized to the team (D190: 2 to 15 per company). */
+export function peopleTarget(employeeCount: number | null): number {
+  if (employeeCount === null) return 8;
+  if (employeeCount < 200) return 5;
+  if (employeeCount < 1000) return 8;
+  if (employeeCount < 5000) return 12;
+  return 15;
+}
+
+export async function collectPeople(d: ResearchDeps, t: CompanyTarget, postsFor = 6): Promise<CollectorOutput & { people: Person[]; recruiters: Person[]; peopleNote: string }> {
   const { env } = d;
   const c = "people" as const;
   if (!t.linkedin_url) {
-    const empty: NeedResult = { need: "people_posts", collector: c, minimum: 3, items: [], attempts: [], absence: "searched no tool (LinkedIn company page not found on the homepage): nothing found" };
-    return { collector: c, needs: [empty], people: [], peopleNote: "LinkedIn company page not found" };
+    const absence = "searched no tool (LinkedIn company page not found on the homepage): nothing found";
+    const empty = (need: string): NeedResult => ({ need, collector: c, minimum: 1, items: [], attempts: [], absence });
+    return { collector: c, needs: [empty("people_posts"), empty("people_profiles"), empty("people_comments")], people: [], recruiters: [], peopleNote: "LinkedIn company page not found" };
   }
   const slug = /company\/([^/]+)/.exec(t.linkedin_url)?.[1] ?? t.name;
-  const found = await companyPeople(env, t.linkedin_url, slug, PEOPLE_TITLES, max);
+  const max = peopleTarget(t.employee_count);
+  const [found, rec] = await Promise.all([companyPeople(env, t.linkedin_url, slug, PEOPLE_TITLES, max), companyRecruiters(env, t.linkedin_url, 3)]);
   const people = [...found.people].sort((a, b) => seniorityRank(a.title) - seniorityRank(b.title));
   const leaders = people.slice(0, postsFor);
-  const posts = await runNeed({
-    need: "people_posts",
-    collector: c,
-    minimum: 3 * Math.max(1, leaders.length),
-    usable: (it) => within(it, env.today, 183) && textAtLeast(80)(it),
-    layers: [() => (leaders.length ? [personPosts(env, "people_posts", leaders)] : []), () => (leaders.length ? [personPostsFallback(env, "people_posts", leaders)] : [])],
-  });
-  return { collector: c, needs: [posts], people, peopleNote: `${people.length} people found with ${found.tool}${found.error ? ` (error: ${found.error})` : ""}; posts read for the ${leaders.length} most senior` };
+  const recent = (it: EvidenceItem) => within(it, env.today, 183) && textAtLeast(80)(it);
+  const [posts, profiles, comments] = await Promise.all([
+    runNeed({ need: "people_posts", collector: c, minimum: 3 * Math.max(1, leaders.length), usable: recent, layers: [() => (leaders.length ? [personPosts(env, "people_posts", leaders)] : []), () => (leaders.length ? [personPostsFallback(env, "people_posts", leaders)] : [])] }),
+    runNeed({ need: "people_profiles", collector: c, minimum: leaders.length || 1, usable: textAtLeast(40), layers: [() => (leaders.length ? [personProfiles(env, "people_profiles", leaders)] : []), () => (leaders.length ? [personProfilesFallback(env, "people_profiles", leaders)] : [])] }),
+    runNeed({ need: "people_comments", collector: c, minimum: 1, usable: recent, keep: 15, layers: [() => (leaders.length ? [personComments(env, "people_comments", leaders.slice(0, 3))] : [])] }),
+  ]);
+  const note = `${people.length} of up to ${max} people found with ${found.tool}${found.error ? ` (error: ${found.error})` : ""} (team size ${t.employee_count ?? "unknown"}); posts and profiles read for the ${leaders.length} most senior, comments for the top 3; recruiters found: ${rec.people.length}${rec.error ? ` (error: ${rec.error})` : ""}`;
+  return { collector: c, needs: [posts, profiles, comments], people, recruiters: rec.people, peopleNote: note };
 }
 
 export function absences(outputs: CollectorOutput[]): string[] {

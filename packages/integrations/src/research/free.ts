@@ -71,33 +71,61 @@ export class FreeSources {
     });
   }
 
-  /** Recent SEC filings for a company name, or [] for private companies (no ticker match). */
+  /**
+   * Recent SEC filings for a company name. Public companies are found through the ticker list; private companies
+   * through EDGAR full-text search on Form D (undocumented endpoint used by efts.sec.gov search, 2026-10-28 test:
+   * Databricks, Inc., CIK 0001587468). Form D amounts (offering, sold, first sale) are read from the filing XML.
+   */
   async secFilings(companyName: string, ctx: CallContext, sinceIso: string): Promise<SecFiling[]> {
     return callVendor(this.rt, {
       vendor: "sec",
       operation: "filings",
-      request: { companyName, sinceIso },
+      request: { companyName, sinceIso, v: 2 },
       ctx,
       requiredKey: { name: "SEC_USER_AGENT", value: this.secUserAgent },
       cacheTtlHours: 24,
       live: async () => {
         const headers = { "user-agent": this.secUserAgent!, accept: "application/json" };
-        const tickers = JSON.parse((await getText(this.fetchImpl, "sec", "https://www.sec.gov/files/company_tickers.json", headers)).text) as Record<string, { cik_str: number; ticker: string; title: string }>;
         const want = normaliseName(companyName);
-        const hit = Object.values(tickers).find((t) => normaliseName(t.title) === want);
-        if (!hit) return { result: [], units: 1, costUsd: 0 };
-        const cik = String(hit.cik_str).padStart(10, "0");
+        const tickers = JSON.parse((await getText(this.fetchImpl, "sec", "https://www.sec.gov/files/company_tickers.json", headers)).text) as Record<string, { cik_str: number; ticker: string; title: string }>;
+        let cikNum: number | null = Object.values(tickers).find((t) => normaliseName(t.title) === want)?.cik_str ?? null;
+        let requests = 1;
+        if (cikNum === null) {
+          const fts = JSON.parse((await getText(this.fetchImpl, "sec", `https://efts.sec.gov/LATEST/search-index?q=${encodeURIComponent(`"${companyName}"`)}&forms=D`, headers)).text) as {
+            hits?: { hits?: { _source?: { display_names?: string[] } }[] };
+          };
+          requests++;
+          for (const h of fts.hits?.hits ?? []) {
+            for (const d of h._source?.display_names ?? []) {
+              const m = /^(.*?)\s*\(CIK (\d+)\)/.exec(d);
+              if (m && normaliseName(m[1]!) === want) cikNum = Number(m[2]);
+            }
+            if (cikNum !== null) break;
+          }
+        }
+        if (cikNum === null) return { result: [], units: requests, costUsd: 0 };
+        const cik = String(cikNum).padStart(10, "0");
         const sub = JSON.parse((await getText(this.fetchImpl, "sec", `https://data.sec.gov/submissions/CIK${cik}.json`, headers)).text) as {
           filings?: { recent?: { form: string[]; filingDate: string[]; accessionNumber: string[]; primaryDocument: string[]; primaryDocDescription?: string[] } };
         };
+        requests++;
         const r = sub.filings?.recent;
         const out: SecFiling[] = [];
-        for (let i = 0; r && i < r.form.length; i++) {
-          if (!["10-K", "10-Q", "8-K", "S-1", "20-F", "6-K", "424B4"].includes(r.form[i]!) || r.filingDate[i]! < sinceIso) continue;
+        for (let i = 0; r && i < r.form.length && out.length < 12; i++) {
+          if (!["10-K", "10-Q", "8-K", "S-1", "20-F", "6-K", "424B4", "D", "D/A"].includes(r.form[i]!) || r.filingDate[i]! < sinceIso) continue;
           const acc = r.accessionNumber[i]!.replaceAll("-", "");
-          out.push({ form: r.form[i]!, filed: r.filingDate[i]!, url: `https://www.sec.gov/Archives/edgar/data/${hit.cik_str}/${acc}/${r.primaryDocument[i]}`, description: r.primaryDocDescription?.[i] ?? null });
+          const url = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${acc}/${r.primaryDocument[i]}`;
+          let description = r.primaryDocDescription?.[i] ?? null;
+          if (r.form[i]!.startsWith("D") && /\.xml$/i.test(r.primaryDocument[i]!)) {
+            // primaryDocument is the styled view (xslFormDX01/primary_doc.xml); the raw XML sits one folder up.
+            const raw = `https://www.sec.gov/Archives/edgar/data/${cikNum}/${acc}/${r.primaryDocument[i]!.replace(/^xsl[^/]*\//, "")}`;
+            const xml = (await getText(this.fetchImpl, "sec", raw, headers).catch(() => null))?.text ?? "";
+            requests++;
+            description = formDSummary(xml) ?? description;
+          }
+          out.push({ form: r.form[i]!, filed: r.filingDate[i]!, url, description });
         }
-        return { result: out.slice(0, 12), units: 2, costUsd: 0 };
+        return { result: out, units: requests, costUsd: 0 };
       },
     });
   }
@@ -164,7 +192,19 @@ export function normaliseName(s: string): string {
   return s
     .toLowerCase()
     .replace(/[.,]/g, " ")
-    .replace(/\b(inc|incorporated|corp|corporation|co|ltd|llc|plc|holdings|group|the)\b/g, " ")
+    .replace(/\b(inc|incorporated|corp|corporation|co|ltd|llc|plc|the)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+/** Offering facts from a Form D XML: total offering, amount sold, first sale date, industry group. */
+export function formDSummary(xml: string): string | null {
+  const tag = (t: string) => new RegExp(`<${t}>\\s*([^<]+?)\\s*</${t}>`).exec(xml)?.[1] ?? null;
+  const offering = tag("totalOfferingAmount");
+  const sold = tag("totalAmountSold");
+  const first = /<dateOfFirstSale>\s*<value>\s*([^<]+?)\s*<\/value>/.exec(xml)?.[1] ?? null;
+  const industry = tag("industryGroupType");
+  const money = (v: string | null) => (v === null ? "?" : /^\d+$/.test(v) ? `$${Number(v).toLocaleString("en-US")}` : v);
+  if (!offering && !sold) return null;
+  return `Form D: total offering ${money(offering)}, amount sold ${money(sold)}${first ? `, first sale ${first}` : ""}${industry ? `, industry ${industry}` : ""}`;
 }

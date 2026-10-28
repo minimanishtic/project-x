@@ -67,7 +67,7 @@ export async function runResearchEngine(
   const t = discovery.target;
 
   log("collect: 4 collectors in parallel");
-  const [a, b, c, p] = await Promise.all([collectCompanySays(d, t, discovery.links), collectInvestsAndSells(d, t), collectBuyersSay(d, t), collectPeople(d, t)]);
+  const [a, b, c, p] = await Promise.all([collectCompanySays(d, t, discovery.links, discovery.linkedinPage), collectInvestsAndSells(d, t), collectBuyersSay(d, t), collectPeople(d, t)]);
   const collectors: CollectorOutput[] = [a, b, c, { collector: p.collector, needs: p.needs }];
   const absent = absences(collectors);
 
@@ -146,7 +146,7 @@ export async function runResearchEngine(
     discovery,
     collectors,
     peopleNote: p.peopleNote,
-    people: p.people.map((x) => ({ name: x.name, title: x.title, profile_url: x.profile_url })),
+    people: [...p.people, ...p.recruiters].map((x) => ({ name: x.name, title: x.title, profile_url: x.profile_url })),
     claims: all,
     droppedClaims: dropped,
     symptoms,

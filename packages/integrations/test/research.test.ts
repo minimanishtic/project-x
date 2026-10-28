@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { EvidenceItem } from "@app/schemas";
 import { FixtureStore, MemoryLedger } from "../src/base";
 import {
-  ApifyActorRunner, FreeSources, SpendGuard, capterraReviews, cleanMarkdown, dedupeKey, dropPersonalFields, g2Reviews, metaAds, normaliseName,
+  ApifyActorRunner, FreeSources, SpendGuard, capterraReviews, formDSummary, cleanMarkdown, dedupeKey, dropPersonalFields, g2Reviews, metaAds, normaliseName,
   reviewSiteUrls, runNeed, scrubText, siteLinks, socialLinks, toDay, type ToolCall, type ToolEnv,
 } from "../src/research";
 
@@ -217,5 +217,27 @@ describe("free sources", () => {
 
   it("needs SEC_USER_AGENT before calling EDGAR", async () => {
     await expect(new FreeSources(await rt(), undefined, vi.fn()).secFilings("Databricks", ctx, "2025-10-28")).rejects.toThrow(/SEC_USER_AGENT/);
+  });
+});
+
+describe("SEC Form D (private companies)", () => {
+  it("reads offering facts from the raw Form D XML", () => {
+    const xml = "<offeringData><industryGroup><industryGroupType>Other Technology</industryGroupType></industryGroup><typeOfFiling><dateOfFirstSale><value>2026-08-12</value></dateOfFirstSale></typeOfFiling><offeringSalesAmounts><totalOfferingAmount>5000000000</totalOfferingAmount><totalAmountSold>4999997255</totalAmountSold></offeringSalesAmounts></offeringData>";
+    expect(formDSummary(xml)).toBe("Form D: total offering $5,000,000,000, amount sold $4,999,997,255, first sale 2026-08-12, industry Other Technology");
+    expect(formDSummary("<html>styled view</html>")).toBeNull();
+  });
+
+  it("finds a private company through full-text search and keeps only an exact name match", async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.includes("company_tickers")) return json({ 0: { cik_str: 1, ticker: "SNOW", title: "Snowflake Inc." } });
+      if (url.includes("efts.sec.gov")) return json({ hits: { hits: [{ _source: { display_names: ["Databricks Holdings LLC  (CIK 0000000009)"] } }, { _source: { display_names: ["Databricks, Inc.  (CIK 0001587468)"] } }] } });
+      if (url.includes("CIK0001587468.json")) return json({ filings: { recent: { form: ["D", "D"], filingDate: ["2026-08-27", "2024-01-01"], accessionNumber: ["0001-26-1", "0001-24-1"], primaryDocument: ["xslFormDX01/primary_doc.xml", "xslFormDX01/primary_doc.xml"] } } });
+      if (url.endsWith("/000126 1/primary_doc.xml".replace(" ", ""))) return new Response("<totalOfferingAmount>100</totalOfferingAmount><totalAmountSold>100</totalAmountSold>", { status: 200 });
+      return new Response("<totalOfferingAmount>100</totalOfferingAmount><totalAmountSold>100</totalAmountSold>", { status: 200 });
+    });
+    const f = await new FreeSources(await rt(), "Test test@example.com", fetchImpl as never).secFilings("Databricks", ctx, "2025-10-28");
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ form: "D", filed: "2026-08-27", description: "Form D: total offering $100, amount sold $100" });
+    expect(fetchImpl.mock.calls.some(([u]) => String(u).endsWith("/000126 1/primary_doc.xml".replace(" ", "")))).toBe(true);
   });
 });

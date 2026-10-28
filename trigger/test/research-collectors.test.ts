@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApifyActorRunner, FreeSources, ToolEnv } from "@app/integrations/research";
 import type { CompanyTarget, EvidenceItem } from "@app/schemas";
-import { collectBuyersSay, mentions, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
+import { collectBuyersSay, collectCompanySays, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
 import { sourceType } from "../src/research/engine-run";
 
 const ctx = { userId: null, campaignId: null, step: "research" };
-const target: CompanyTarget = { name: "Vanta", domain: "vanta.com", linkedin_url: null, x_handle: null, youtube_url: null, facebook_url: null, g2_url: "https://www.g2.com/products/vanta/reviews", capterra_url: null, trustradius_url: null, careers_url: null };
+const target: CompanyTarget = { name: "Vanta", domain: "vanta.com", linkedin_url: null, linkedin_id: null, employee_count: null, x_handle: null, youtube_url: null, facebook_url: null, g2_url: "https://www.g2.com/products/vanta/reviews", capterra_url: null, trustradius_url: null, careers_url: null };
 
 describe("collector filters", () => {
   const it0: EvidenceItem = { need: "n", tool: "t", kind: "thread", url: "https://www.reddit.com/r/x/1", observed_at: "2025-01-01", fetched_at: "2026-10-28", title: "Vantage pricing", text: "about Vantage", meta: {} };
@@ -44,5 +44,35 @@ describe("buyers collector", () => {
     expect(g2.attempts.map((a) => a.tool)).toEqual(["factden/g2-reviews-scraper", "automation-lab/g2-scraper"]);
     expect(out.needs.find((n) => n.need === "capterra_reviews")!.absence).toBe("searched no tool (identifier not found): nothing found");
     expect(out.needs.find((n) => n.need === "hacker_news")!.absence).toBe("searched code:hn-algolia: nothing found");
+  });
+});
+
+describe("team sizing and LinkedIn ads layers", () => {
+  it("maps more people for bigger teams, within 2 to 15 (D190)", () => {
+    expect([null, 50, 500, 2000, 20000].map(peopleTarget)).toEqual([8, 5, 8, 12, 15]);
+  });
+
+  it("falls back from the company-URL ads tool to the numeric id, then to an exact advertiser-name search", async () => {
+    const run = vi.fn(async (actor: string) => {
+      if (actor === "scrapesage/linkedin-ad-library-scraper")
+        return {
+          items: [
+            { advertiserName: "Vanta", adUrl: "https://www.linkedin.com/ad-library/detail/1", bodyText: "Compliance doesn't have to slow you down." },
+            { advertiserName: "Vantage", adUrl: "https://www.linkedin.com/ad-library/detail/2", bodyText: "Retail media on Vantage" },
+          ],
+          costUsd: 0.01,
+          runId: "s",
+          status: "SUCCEEDED",
+        };
+      return { items: [], costUsd: 0, runId: "x", status: "SUCCEEDED" };
+    });
+    const env: ToolEnv = { apify: { run } as unknown as ApifyActorRunner, free: { wayback: vi.fn().mockResolvedValue(null), plainGet: vi.fn().mockResolvedValue(null) } as unknown as FreeSources, ctx, today: "2026-10-28" };
+    const t = { ...target, linkedin_url: "https://www.linkedin.com/company/vanta-security/", linkedin_id: "35462987" };
+    const out = await collectCompanySays({ env, jobs: {} as ResearchDeps["jobs"] }, t, []);
+    const ads = out.needs.find((n) => n.need === "linkedin_ads")!;
+    expect(ads.attempts.map((a) => a.tool)).toEqual(["silva95gustavo/linkedin-ad-library-scraper", "memo23/linkedin-ads-scraper", "scrapesage/linkedin-ad-library-scraper"]);
+    expect(ads.items.map((i) => i.url)).toEqual(["https://www.linkedin.com/ad-library/detail/1"]);
+    expect(run).toHaveBeenCalledWith("memo23/linkedin-ads-scraper", expect.objectContaining({ startUrls: ["https://www.linkedin.com/ad-library/search?companyIds=35462987"] }), expect.anything(), ctx);
+    expect(out.needs.find((n) => n.need === "linkedin_company_page")!.absence).toMatch(/harvestapi\/linkedin-company/);
   });
 });

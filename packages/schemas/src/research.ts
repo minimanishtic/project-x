@@ -56,6 +56,9 @@ export const CompanyTarget = z.object({
   name: z.string(),
   domain: z.string(),
   linkedin_url: z.string().nullable().default(null),
+  /** Numeric LinkedIn company id (LinkedIn ads fallback) and LinkedIn headcount (team sizing, D190). */
+  linkedin_id: z.string().nullable().default(null),
+  employee_count: z.number().int().nullable().default(null),
   x_handle: z.string().nullable().default(null),
   youtube_url: z.string().nullable().default(null),
   facebook_url: z.string().nullable().default(null),

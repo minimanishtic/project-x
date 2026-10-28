@@ -679,3 +679,184 @@ export function siteLinks(links: string[], domain: string, pattern: RegExp, limi
   }
   return [...out];
 }
+
+// ---------- LinkedIn company page (id, headcount, specialties) ----------
+
+export interface LinkedInCompany {
+  id: string | null;
+  employee_count: number | null;
+  item: EvidenceItem | null;
+  costUsd: number;
+}
+
+/** harvestapi/linkedin-company (tested 2026-10-28): numeric id (needed by the LinkedIn ads fallback), headcount, specialties. */
+export async function linkedinCompany(env: ToolEnv, companyUrl: string): Promise<LinkedInCompany> {
+  const tool = "harvestapi/linkedin-company";
+  try {
+    const r = await env.apify.run(tool, { companies: [companyUrl] }, { maxItems: 1 }, env.ctx);
+    const it = r.items[0];
+    if (!it) return { id: null, employee_count: null, item: null, costUsd: r.costUsd };
+    const count = typeof get(it, "employeeCount") === "number" ? (get(it, "employeeCount") as number) : null;
+    const specs = Array.isArray(get(it, "specialities")) ? (get(it, "specialities") as string[]).join(", ") : null;
+    const text = [
+      str(it, "tagline") && `Tagline: ${str(it, "tagline")}`,
+      count !== null && `Employees on LinkedIn: ${count} (range ${str(it, "employeeCountRange.start") ?? "?"} to ${str(it, "employeeCountRange.end") ?? "?"})`,
+      specs && `Specialties: ${specs}`,
+      str(it, "description") && `About: ${str(it, "description")}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return {
+      id: str(it, "id"),
+      employee_count: count,
+      item: evidence("linkedin_company_page", tool, "profile", env.today, { url: companyUrl, title: `${str(it, "name") ?? "Company"} on LinkedIn`, text }),
+      costUsd: r.costUsd,
+    };
+  } catch {
+    return { id: null, employee_count: null, item: null, costUsd: 0 };
+  }
+}
+
+/** Third LinkedIn ads layer: advertiser-name search. It matches names that contain the term, so code keeps exact names only (2026-10-28 test). */
+export function linkedinAdsByName(env: ToolEnv, need: string, companyName: string): ToolCall {
+  const tool = "scrapesage/linkedin-ad-library-scraper";
+  const want = companyName.trim().toLowerCase();
+  return {
+    tool,
+    run: () =>
+      actor(env, tool, { advertiserNames: [companyName], maxAds: 30, enrichAdDetails: false }, 30, (it) =>
+        (str(it, "advertiserName") ?? "").trim().toLowerCase() !== want
+          ? null
+          : evidence(need, tool, "ad", env.today, {
+              url: str(it, "adUrl") ?? "",
+              title: str(it, "headline"),
+              text: [str(it, "headline"), str(it, "bodyText")].filter(Boolean).join("\n"),
+              observed_at: toDay(str(it, "firstShownDate")),
+              meta: { cta: str(it, "ctaText"), landing_url: str(it, "destinationUrl") },
+            }),
+      ),
+  };
+}
+
+// ---------- People: profiles, recruiters, comments ----------
+
+function experienceLine(e: unknown): string | null {
+  if (Array.isArray(e)) return e.filter((x) => typeof x === "string").join(", ") || null;
+  if (e && typeof e === "object") {
+    const o = e as Item;
+    const parts = [str(o, "position", "title"), str(o, "companyName", "company"), str(o, "startDate", "start", "startDate.text"), str(o, "endDate", "end", "endDate.text")];
+    return parts.some(Boolean) ? `${parts[0] ?? "?"} at ${parts[1] ?? "?"} (${parts[2] ?? "?"} to ${parts[3] ?? "present"})` : null;
+  }
+  return null;
+}
+
+function profileItem(need: string, tool: string, today: string, p: Person, it: Item): EvidenceItem | null {
+  const exp = (get(it, "experience") as unknown[] | undefined) ?? [];
+  const text = [
+    str(it, "headline") && `Headline: ${str(it, "headline")}`,
+    str(it, "about") && `About: ${str(it, "about")}`,
+    exp.length ? `Recent roles: ${exp.slice(0, 3).map(experienceLine).filter(Boolean).join("; ")}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return evidence(need, tool, "profile", today, { url: p.profile_url, title: `${p.name}, ${p.title ?? "unknown title"}`, text, meta: { person: p.name, person_title: p.title } });
+}
+
+/** Leaders' profiles: headline, about and recent roles (how long in the seat, where they came from). */
+export function personProfiles(env: ToolEnv, need: string, people: Person[]): ToolCall {
+  const tool = "harvestapi/linkedin-profile-scraper";
+  const byUrl = (u: string | null) => people.find((p) => u && p.profile_url.replace(/\/+$/, "").toLowerCase() === u.replace(/\/+$/, "").toLowerCase()) ?? null;
+  return {
+    tool,
+    run: () =>
+      actor(
+        env,
+        tool,
+        { profileScraperMode: "Profile details no email ($4 per 1k)", queries: people.map((p) => p.profile_url) },
+        people.length,
+        (it) => {
+          const p = byUrl(str(it, "linkedinUrl", "url")) ?? people.find((x) => x.name === str(it, "name", "fullName")) ?? null;
+          return p ? profileItem(need, tool, env.today, p, it) : null;
+        },
+        false,
+      ),
+  };
+}
+
+export function personProfilesFallback(env: ToolEnv, need: string, people: Person[]): ToolCall {
+  const tool = "apimaestro/linkedin-profile-detail";
+  return {
+    tool,
+    run: async () => {
+      const out: ToolOutcome = { items: [], returned: 0, costUsd: 0 };
+      for (const p of people) {
+        const u = /linkedin\.com\/in\/([^/?#]+)/.exec(p.profile_url)?.[1];
+        if (!u) continue;
+        const r = await actor(env, tool, { username: u, includeEmail: false }, 1, (it) => profileItem(need, tool, env.today, p, it), false);
+        out.items.push(...r.items);
+        out.returned += r.returned;
+        out.costUsd += r.costUsd;
+      }
+      return out;
+    },
+  };
+}
+
+/** What leaders comment on: their own words plus the colleague post they answered (team changes, launches, events). */
+export function personComments(env: ToolEnv, need: string, people: Person[]): ToolCall {
+  const tool = "harvestapi/linkedin-profile-comments";
+  return {
+    tool,
+    run: async () => {
+      const out: ToolOutcome = { items: [], returned: 0, costUsd: 0 };
+      for (const p of people) {
+        const r = await actor(
+          env,
+          tool,
+          { profiles: [p.profile_url], maxItems: 5, postedLimit: "6months" },
+          5,
+          (it) => {
+            const post = str(it, "post.content");
+            const comment = str(it, "commentary");
+            if (!post || !comment) return null;
+            return evidence(need, tool, "post", env.today, {
+              url: str(it, "post.linkedinUrl", "linkedinUrl") ?? "",
+              title: `${p.name} commented on a post by ${str(it, "post.author.name") ?? "someone"}`,
+              text: `Comment by ${p.name}: ${comment}\nOn this post: ${post.slice(0, 1500)}`,
+              observed_at: toDay(str(it, "createdAt")),
+              meta: { person: p.name, person_title: p.title },
+            });
+          },
+          false,
+        );
+        out.items.push(...r.items);
+        out.returned += r.returned;
+        out.costUsd += r.costUsd;
+      }
+      return out;
+    },
+  };
+}
+
+/** Recruiters and HR at the company (LinkedIn function 12, Human Resources): found for outreach, not used as evidence. */
+export async function companyRecruiters(env: ToolEnv, companyUrl: string, max = 5): Promise<{ people: Person[]; costUsd: number; error: string | null }> {
+  try {
+    const r = await env.apify.run(
+      "harvestapi/linkedin-profile-search",
+      { profileScraperMode: "Short", currentCompanies: [companyUrl], functionIds: ["12"], currentJobTitles: ["Recruiter", "Talent Acquisition", "Technical Recruiter", "Head of Talent"], maxItems: max, takePages: 1 },
+      { maxItems: max },
+      env.ctx,
+    );
+    const people = r.items
+      .map((it): Person | null => {
+        const pos = ((get(it, "currentPositions") as Item[] | undefined) ?? [])[0];
+        const name = [str(it, "firstName"), str(it, "lastName")].filter(Boolean).join(" ");
+        const url = str(it, "linkedinUrl");
+        return name && url ? { name, title: pos ? str(pos, "title") : null, profile_url: url, started_on: null, location: str(it, "location.linkedinText") } : null;
+      })
+      .filter((p): p is Person => p !== null);
+    return { people, costUsd: r.costUsd, error: null };
+  } catch (e) {
+    return { people: [], costUsd: 0, error: e instanceof Error ? e.message : String(e) };
+  }
+}
