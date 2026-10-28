@@ -9,6 +9,25 @@ Code = our own code (deterministic, D187). LLM = Claude reads or judges. Page fe
 falls through to the next. Where a free or official source and an Apify search reach different material, both run together as layer 1 and code merges and de-duplicates the results (D193); where two actors read the same source (two G2 scrapers), the second runs only when the first fails or is empty; when every layer is empty the collector records "searched X, Y, Z: nothing found" (absence can
 itself be a symptom, KB §Q6 "missing from shortlist channels"). Nothing is invented to fill a gap.
 
+Top-up rule (D194): when layer 1 works but returns fewer usable items than the minimum below, layer 2 runs as well and
+code merges and de-duplicates the results (then layer 3 if still short). Usable means after code filters: date window,
+star filter, right company, enough text. Minimums (starting values, to tune after the sandbox run):
+
+| Data need | Minimum usable items |
+|---|---|
+| G2, Capterra, TrustRadius reviews | 10 per site, last 12 months |
+| LinkedIn, Google, Meta ads | 5 per library |
+| Press and discovery search | 5 dated sources |
+| Site sections | 5 pages |
+| Reddit | 5 relevant threads |
+| LinkedIn company posts | 5, last 6 months |
+| People at the company by title | 2 (team sizing sets the target, up to 15, D190) |
+| People's recent posts | 3 per person, last 6 months |
+| X posts | 10, last 6 months |
+| YouTube | 3, last 12 months |
+
+Single pages, Wayback, filings and Hacker News have no minimum: they either return the item or not.
+
 | Data need | Layer 1 | Layer 2 | Layer 3 | Test result and notes |
 |---|---|---|---|---|
 | Single pages and PDFs (homepage, pricing, product, docs, assets) | apify/web-fetch ($0.0015/page) | apify/website-content-crawler (cheerio, compute-priced) | code: plain HTTP GET (no bot-check workarounds) | Worked. PDF text returned (69k chars). Pricing pages need cleanup: repeated table image tags (528 lines on Vanta) |
