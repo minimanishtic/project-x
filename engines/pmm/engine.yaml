@@ -1,4 +1,4 @@
-# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.8.
+# PMM engine (product marketing / demand gen, US B2B SaaS), version 0.5.9.
 # 0.5.0 applies Manish's review of 2026-10-20 (checklist /admin/engines/review, D149; rulings D150, D151): items he approved
 # as written carry draft: false; items changed by his notes or by his decisions (including the signal weights rescaled
 # for funding +3) stay draft until he re-checks them on the checklist.
@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.8
+version: 0.5.9
 status: draft
 
 selection_rubric:
@@ -261,7 +261,7 @@ company_tiers:
     source: "KB §Q7 Part 1 (never claim what cannot be judged)"
 
 problem_playbook:
-  sources: [pricing_page_and_history, job_board_api_and_gtm_postings, filings_public_only, homepage_and_wayback_12_and_6_months, customer_case_studies, press_and_changelog, low_star_review_text, communities, company_vs_searches]
+  sources: [pricing_page_and_history, job_board_api_and_gtm_postings, filings_public_only, homepage_and_wayback_12_and_6_months, product_pages_and_docs, company_assets, ad_library_copy, customer_case_studies, press_and_changelog, low_star_review_text, communities, company_vs_searches]
   credible_if:
     - "Observed: one first-hand source (the company's own page, filing or posting) with URL and capture date, within its recency window"
     - "Inferred problem: at least 2 independent source types (company voice, customer voice, third party), each within its recency window"
@@ -437,8 +437,16 @@ cv_rules:
   format: []
 
 research_rules:
-  - text: "Run the read in order and stop at 60 minutes: pricing → job-board API and 2-3 GTM job descriptions → filings (public only) → homepage plus Wayback at 12 and 6 months → case studies → press and changelog → low-star reviews → communities → '[company] vs'."
-    source: "KB §Q5 Agent rules 1 [A field test + B]"
+  - text: "Run the read in order and stop at 60 minutes: pricing → job-board API and 2-3 GTM job descriptions → filings (public only) → homepage plus Wayback at 12 and 6 months → product and feature pages and docs → assets (datasheets, one-pagers, solution briefs, webinars, launch posts, public battlecards) → ad copy → case studies → press and changelog → low-star reviews → communities → '[company] vs'."
+    source: "KB §Q5 Agent rules 1 [A field test + B]; product pages, assets and ad copy: playbook Part 3 R6, R7 (D188)"
+  - text: "Read the company's assets (datasheets, one-pagers, solution briefs, webinars, ebooks, launch posts, public battlecards or comparison pages) as artifacts: what each says is an observed claim. Compare their segment, value and proof with the homepage and job descriptions."
+    source: "Playbook Part 3 R6 (founder ruling 2026-10-28, D188); KB §Q6 inconsistent story, claims vs proof [B]"
+  - text: "Read the company's ads in the LinkedIn, Google and Meta ad libraries (through Apify): what an ad says and the landing page it points to are observed claims. Never state an ad's reach, spend or results; impression bands are direction only. Match the advertiser to the company's domain, since keyword searches return similarly named brands."
+    source: "Playbook Part 3 R6 (founder ruling 2026-10-28, D188); KB §Q5 Source reliability (ad libraries, Q10 update) [C]"
+  - text: "Team size only from the company's own pages, filings (10-K employee count) or press, with its source and date; never LinkedIn headcount as a fact."
+    source: "Playbook Part 3 R7 (Courageous Careers guide p.14, D188); KB §Q5 Agent rules 4 [A/B]"
+  - text: "Industry or category trends only as dated context for why now (for example a regulation deadline), from a named, dated source; never as a fact about the company."
+    source: "Playbook Part 3 R7 (Courageous Careers guide p.17, D188); KB §Q7 [C]"
   - text: "Capture what buyers use instead, each as its own claim: competitors the company names, its comparison or '[company] vs' pages, and review or community text that names a tool the buyer switched from or compared. Never invent an alternative the sources do not name."
     source: "KB §Q5 Agent rules 1 ('[company] vs' step) [A field test + B]; PR §9 Positioning logic (Dunford); D186 (positioning points backed by claims)"
   - text: "Also read the company's own social posts (company LinkedIn page, X, YouTube) from the last 6 months and review text from the last 12 months for symptoms. Never personal LinkedIn profiles; a company's own post is an artifact to read, not evidence about the market."

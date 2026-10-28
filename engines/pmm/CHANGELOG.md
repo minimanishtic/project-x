@@ -1,5 +1,14 @@
 # PMM engine changelog
 
+## 0.5.9 (2026-10-28)
+- Research reads the company's assets and its ad copy (playbook Part 3 R6, D188): new research rules and problem
+  playbook sources (company_assets, ad_library_copy). Ads come from the LinkedIn, Google and Meta ad libraries through
+  Apify; what an ad says is observed, its reach or spend never stated.
+- Union with the Courageous Careers guide on shared steps (Part 3 R7): product and feature pages and docs join the read
+  order; team size only from company pages, filings or press; industry trends only as dated why-now context.
+- Not wired yet: research still uses web search only. The Apify ad-library and page-fetch tools come with the research
+  collectors (tool selection next).
+
 ## 0.5.8 (2026-10-28)
 - Manish's rulings on the checklist (D186):
   - Every brief gets a "first 90 days" section (next_90_days, 100 words or less): days 1-30, 31-60, 61-90, tied to
