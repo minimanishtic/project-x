@@ -172,6 +172,10 @@ describe("writer quality checks (D200)", async () => {
     expect(uncited[0]).toMatch(/is in claim c2, which the brief does not cite/);
   });
 
+  it("accepts grouped citations in brackets or parentheses", () => {
+    expect(checkSentenceCitations(out("The site promises ease, while 3-star reviewers describe a learning curve [c15, c166, c169]. Third parties name Snowflake (c130; c180).") as never)).toEqual([]);
+  });
+
   it("needs a claim id on every fact sentence with a number or quote", () => {
     const errs = checkSentenceCitations(out("1. The page lists 897 openings. These are single reviews and posts.\n2. A reviewer wrote “costs can add up fast” [c1].") as never);
     expect(errs).toHaveLength(1);

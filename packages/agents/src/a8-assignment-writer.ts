@@ -238,6 +238,9 @@ export function checkQuotes(i: A8Input, o: A8BriefOutput): string[] {
   return errors;
 }
 
+/** A claim reference, alone or grouped: [c1], [c1, c2], (c1; c2). Writers group them (Databricks run, 2026-10-29). */
+const CLAIM_REF = /[[(]\s*c\d+(?:\s*[,;]\s*c\d+)*\s*[\])]/;
+
 /** Sections that state company facts. Each sentence there with a quote or a number needs a claim id (D200). */
 const FACT_SECTIONS = ["why_now", "what_you_do_well", "what_i_see"] as const;
 
@@ -250,8 +253,8 @@ export function checkSentenceCitations(o: A8BriefOutput): string[] {
       .map((x) => x.trim())
       .filter(Boolean);
     for (const sentence of sentences) {
-      if (/^sources?:/i.test(sentence) || /\[c\d+\]/.test(sentence)) continue;
-      const bare = sentence.replace(/\[c\d+\]/g, "");
+      if (/^sources?:/i.test(sentence) || CLAIM_REF.test(sentence)) continue;
+      const bare = sentence.replace(new RegExp(CLAIM_REF.source, "g"), "");
       if (quotedSpans(bare).length || /\d/.test(bare)) errors.push(`${k}: this sentence states a fact with no claim id: "${sentence.slice(0, 140)}". Add the [c..] it comes from, or cut it`);
     }
   }
