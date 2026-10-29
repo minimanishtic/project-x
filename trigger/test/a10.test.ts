@@ -29,6 +29,6 @@ describe("A10 CV Tailor under fact-lock", () => {
     const bad = tailored("Lifted checkout conversion by 35% across 5M monthly users.");
     const llm = new ScriptedLlm({ A10: [bad, bad] });
     await expect(runAgent(A10CvTailor, input, { llm, engine, call })).rejects.toBeInstanceOf(AgentNeedsHumanError);
-    expect(llm.requests[1]!.user).toMatch(/numbers changed/);
+    expect(llm.requests[1]!.userTail).toMatch(/numbers changed/);
   });
 });
