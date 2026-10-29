@@ -5,6 +5,7 @@ import {
   A6ResearchAnalyst,
   A7ProblemFinder,
   A10CvTailor,
+  A16PickAndConfirm,
   A12OutreachWriter,
   AgentNeedsHumanError,
   assignmentWriterFor,
@@ -20,6 +21,8 @@ import {
   runAgent,
   runWithCritic,
   type AgentContext,
+  type A7Output,
+  type A8Input,
   type AgentResult,
   type LlmClient,
 } from "@app/agents";
@@ -45,6 +48,7 @@ import {
   type GateDecision,
   type Json,
   type RejectionRecord,
+  CachedResearch,
 } from "@app/schemas";
 import { gate, type GateNotifier, type TokenRuntime } from "./gate";
 import {
@@ -63,6 +67,8 @@ import { collectHiringLeads } from "./stages/discovery";
 import { runShortlist } from "./stages/shortlist";
 import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
 import { supabaseGateStore } from "./stores";
+import type { ResearchDeps } from "./research/collectors";
+import { evidenceLabel, runResearchEngine, sourceType, urlFinder } from "./research/engine-run";
 
 export interface WorkflowDeps {
   db: Db;
@@ -81,6 +87,11 @@ export interface WorkflowDeps {
   startCompanyPipeline(userCompanyId: string, userId: string): Promise<void>;
   /** Live sources and Claude (not the offline demo model): discovery uses job-board leads and must web-search. */
   liveSearch?: boolean;
+  /**
+   * Tool research (two-pass engine, D192 to D202): collectors, then A14 to A16. Absent (demo mode, tests without it):
+   * the older A6 web search and A7 path runs instead.
+   */
+  research?: (call: CallContext, asOf: string, findUrls: ResearchDeps["findUrls"]) => ResearchDeps;
 }
 
 type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed";
@@ -368,33 +379,20 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
   const release = !profile.concierge; // SPEC 4.3: concierge drafts go to admin QA first
 
   try {
-    // Research (cached brief, 14 days).
+    // Research (cached per company, 14 days), then problems for this CV.
     await setCompany(deps.db, userCompanyId, "researching");
-    const brief = await guard(deps, ctx, async () => {
-      const cached = await loadCachedBrief(deps.db, company.id);
-      if (cached.brief && isBriefFresh(cached.refreshedAt, deps.now())) return Brief.parse(cached.brief);
-      const r = await runAgent(
-        A6ResearchAnalyst,
-        { company: candidateOf(company), as_of: deps.now().toISOString().slice(0, 10), function: profile.function },
-        { ...actx, call: { ...actx.call, step: "research" } },
-      );
-      runs.push(r);
-      const b = finaliseBrief(r.output, company.domain, deps.now());
-      await saveBrief(deps.db, company.id, b, deps.now());
-      return b;
-    });
-    if (!brief) return "stopped";
+    const researched = await guard(deps, ctx, () => research(deps, actx, company, summary, profile.function, runs));
+    if (!researched) return "stopped";
+    const { brief, synthesis } = researched;
 
-    // Problems.
     const problems = await guard(deps, ctx, async () => {
-      const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, { ...actx, call: { ...actx.call, step: "problems" } });
-      runs.push(r);
-      if (r.output.insufficient_public_evidence) {
-        await audit(deps.db, userId, "stage.insufficient_evidence", "user_companies", userCompanyId, { missing: r.output.missing_evidence });
+      const out = researched.problems;
+      if (out.insufficient_public_evidence) {
+        await audit(deps.db, userId, "stage.insufficient_evidence", "user_companies", userCompanyId, { missing: out.missing_evidence });
         return [];
       }
       const saved = [];
-      for (const p of r.output.problems) {
+      for (const p of out.problems) {
         const evidence = brief.claims.filter((c) => p.evidence_claim_ids.includes(c.id));
         const ps = ok(
           await deps.db.from("problem_statements").insert({ company_id: company.id, function: profile.function, statement: p.statement, evidence_json: evidence as never }).select("id").single(),
@@ -417,7 +415,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     let chosen = problems[0]!;
     let approvedAssignment = false;
     for (let round = 1; round <= MAX_G3_ROUNDS && !approvedAssignment; round++) {
-      const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief, chosen, engine, profile, round, release, runs }));
+      const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief, synthesis, chosen, engine, profile, round, release, runs }));
       if (!done) return "stopped";
       await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId);
       await setCompany(deps.db, userCompanyId, "await_g3");
@@ -566,21 +564,33 @@ async function writeAssignment(
   deps: WorkflowDeps,
   actx: AgentContext,
   a: {
-    userId: string; userCompanyId: string; companyName: string; brief: Brief; chosen: { id: string; problem: { statement: string; evidence_claim_ids: string[]; matching_win_id: string; why_credible: string } };
+    userId: string; userCompanyId: string; companyName: string; brief: Brief; synthesis: A8Input["research"]; chosen: { id: string; problem: { statement: string; evidence_claim_ids: string[]; matching_win_id: string; why_credible: string } };
     engine: { id: string; config: EngineConfig; templates: Record<string, string> }; profile: Loaded["profile"]; round: number; release: boolean; runs: AgentResult<unknown>[];
   },
 ): Promise<true> {
   const win = a.profile.cv.roles.flatMap((r) => r.bullets).find((b) => b.id === a.chosen.problem.matching_win_id);
   const tpl = pickTemplate(a.engine.config, a.round - 1, { seniority: a.profile.cv.seniority, lanes: a.profile.preferences.target_lanes });
-  const input = {
+  const input: A8Input = {
     company_name: a.companyName, template_id: tpl.id, template: a.engine.templates[tpl.id] ?? "", problem: a.chosen.problem, brief: a.brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" },
     strength: strongestCompetency(a.engine.config, a.profile.cv), // D147
+    research: a.synthesis ?? null,
   };
   const critic = assignmentCritic({ ...actx, call: { ...actx.call, step: "critic" } }, input, a.runs);
   const writer = assignmentWriterFor(a.engine.config);
-  const r = await runWithCritic(writer.def, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
-  a.runs.push(r);
-  const body = writer.build(input, r.output);
+  let body;
+  let promptVersion = writer.def.promptVersion;
+  try {
+    const r = await runWithCritic(writer.def, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
+    a.runs.push(r);
+    promptVersion = r.promptVersion;
+    body = { ...writer.build(input, r.output), review: { mixed_quality: false, unresolved: [], notes: r.critic.notes ?? [] } };
+  } catch (e) {
+    // D202: a brief that fails review twice is kept as mixed quality with the unresolved points, for the user to judge;
+    // the pipeline goes on. Only a draft that the writer's own code checks rejected (no draft) stops the company.
+    if (!(e instanceof AgentNeedsHumanError) || e.agent !== writer.def.id || e.draft === undefined) throw e;
+    body = { ...writer.build(input, e.draft as never), review: { mixed_quality: true, unresolved: e.reasons, notes: [] } };
+    await audit(deps.db, a.userId, "assignment.mixed_quality", "user_companies", a.userCompanyId, { reasons: e.reasons });
+  }
   const { data: latest } = await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle();
   const version = (latest?.version ?? 0) + 1;
   // Idempotency key render:{doc_id}:{version} is the storage path.
@@ -589,10 +599,66 @@ async function writeAssignment(
   await deps.db.from("assignments").update({ status: "superseded" }).eq("user_company_id", a.userCompanyId).neq("status", "approved");
   const { error } = await deps.db.from("assignments").insert({
     user_company_id: a.userCompanyId, version, template_id: tpl.id, body_json: body as never, file_path: path,
-    status: a.release ? "ready" : "admin_review", released_to_user: a.release, prompt_version: r.promptVersion, engine_version_id: a.engine.id,
+    status: a.release ? "ready" : "admin_review", released_to_user: a.release, prompt_version: promptVersion, engine_version_id: a.engine.id,
   });
   if (error) throw new Error(`save assignment: ${error.message}`);
   return true;
+}
+
+async function research(
+  deps: WorkflowDeps,
+  actx: AgentContext,
+  company: { id: string; name: string; domain: string; stage: string | null; size: string | null; careers_url: string | null; markets: string[] },
+  summary: ReturnType<typeof profileSummary>,
+  fn: EngineFunction,
+  runs: AgentResult<unknown>[],
+): Promise<{ brief: Brief; synthesis: A8Input["research"]; problems: A7Output }> {
+  const step = (s: string): AgentContext => ({ ...actx, call: { ...actx.call, step: s } });
+  const now = deps.now();
+  const asOf = now.toISOString().slice(0, 10);
+  const cached = await loadCachedBrief(deps.db, company.id);
+  const fresh = cached.brief && isBriefFresh(cached.refreshedAt, now);
+
+  if (deps.research) {
+    const stored = fresh ? CachedResearch.safeParse((cached.brief as { research?: unknown }).research) : null;
+    let brief: Brief;
+    let synth: CachedResearch;
+    if (stored?.success) {
+      brief = Brief.parse(cached.brief);
+      synth = stored.data;
+    } else {
+      const tools = deps.research({ ...actx.call, step: "research:tools" }, asOf, urlFinder(step, company, asOf, runs));
+      const r = await runResearchEngine(tools, step, { name: company.name, domain: company.domain, profile: summary, now, sink: runs });
+      brief = r.brief;
+      synth = {
+        engine: "tools-v1",
+        symptoms: r.symptoms,
+        claim_labels: Object.fromEntries(r.claims.map((c) => [c.id, evidenceLabel(c, company.domain)])),
+        claim_types: Object.fromEntries(r.claims.map((c) => [c.id, sourceType(c, company.domain)])),
+        absences: r.absences,
+      };
+      await saveBrief(deps.db, company.id, { ...brief, research: synth }, now);
+      return { brief, synthesis: { symptoms: synth.symptoms, claim_labels: synth.claim_labels, absences: synth.absences }, problems: r.problems };
+    }
+    // Cached company research (D199, first step): a second user targeting this company within 14 days pays only for
+    // the pick against their CV, not for collection and reading.
+    const a16 = await runAgent(A16PickAndConfirm, { company: { name: company.name, domain: company.domain }, symptoms: synth.symptoms, brief, claim_types: synth.claim_types, profile: summary }, step("research:pick"));
+    runs.push(a16);
+    return { brief, synthesis: { symptoms: synth.symptoms, claim_labels: synth.claim_labels, absences: synth.absences }, problems: a16.output };
+  }
+
+  // Older path (demo mode): A6 web search, then A7.
+  let brief: Brief;
+  if (fresh) brief = Brief.parse(cached.brief);
+  else {
+    const r = await runAgent(A6ResearchAnalyst, { company: candidateOf(company), as_of: asOf, function: fn }, step("research"));
+    runs.push(r);
+    brief = finaliseBrief(r.output, company.domain, now);
+    await saveBrief(deps.db, company.id, brief, now);
+  }
+  const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, step("problems"));
+  runs.push(r);
+  return { brief, synthesis: null, problems: r.output };
 }
 
 async function applyG5(db: Db, userCompanyId: string, g5: Extract<GateDecision, { kind: "g5" }>): Promise<void> {

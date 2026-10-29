@@ -92,3 +92,16 @@ export const Symptom = z.object({
   confirm_queries: z.array(z.string()).max(3),
 });
 export type Symptom = z.infer<typeof Symptom>;
+
+/**
+ * The tool engine's synthesis, stored beside the brief on companies.brief_json (D199, first step), so the company's
+ * research is reused for 14 days and only the pick against a CV runs again. The web app reads the brief fields only.
+ */
+export const CachedResearch = z.object({
+  engine: z.literal("tools-v1"),
+  symptoms: z.array(Symptom),
+  claim_labels: z.record(z.string(), z.string()),
+  claim_types: z.record(z.string(), z.string()),
+  absences: z.array(z.string()),
+});
+export type CachedResearch = z.infer<typeof CachedResearch>;

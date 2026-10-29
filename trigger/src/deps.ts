@@ -9,6 +9,7 @@ import { DbLedger, DbResultCache, createServiceClient, dbSpendSource, type Db } 
 import { ApifyJobs, AtsFeeds, CareersPage } from "@app/integrations/jobs";
 import { createTracer } from "@app/integrations/langfuse";
 import { createOpsAlerter } from "@app/integrations/ops";
+import { ApifyActorRunner, FreeSources, SpendGuard } from "@app/integrations/research";
 import { ResendAdapter } from "@app/integrations/resend";
 import { gateNotifier } from "./notify";
 import { demoApollo, demoSources } from "./demo-sources";
@@ -48,6 +49,14 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
     // Demo mode (local only) stubs the job boards and Apollo too, so nothing needs a vendor key.
     liveSearch: !demo,
     sources: demo ? demoSources : { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
+    // Tool research (D192 to D202). Each company gets its own Apify spend cap; demo mode keeps the older path.
+    research: demo
+      ? undefined
+      : (call, today, findUrls) => ({
+          env: { apify: new ApifyActorRunner(rt, env.APIFY_TOKEN, new SpendGuard(Number(process.env.RESEARCH_APIFY_MAX_USD ?? "3"))), free: new FreeSources(rt, env.SEC_USER_AGENT), ctx: call, today },
+          jobs: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
+          findUrls,
+        }),
     apollo: demo ? demoApollo : new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
     storage: {
       async upload(path, bytes, contentType) {

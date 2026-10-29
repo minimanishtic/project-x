@@ -125,6 +125,11 @@ export const AssignmentBody = z
     citations: z.array(z.object({ claim_id: z.string(), source_url: z.url(), observed_at: z.string(), text: z.string() })),
     markdown: z.string(),
     word_count: z.number().int(),
+    /**
+     * Review result shown with the brief (D201, D202). mixed_quality: it did not pass the critic twice; unresolved holds
+     * the blocking reasons. notes: the critic's minor, optional points. Missing on briefs written before D202.
+     */
+    review: z.object({ mixed_quality: z.boolean(), unresolved: z.array(z.string()), notes: z.array(z.string()) }).optional(),
   })
   .superRefine((b, ctx) => {
     for (const s of ASSIGNMENT_LAYOUTS[b.layout].sections) {

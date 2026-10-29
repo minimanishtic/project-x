@@ -3,7 +3,7 @@
 // Orchestration only: agents stay pure, tools run through their adapters.
 import {
   A14EvidenceReader, A15SymptomLister, A16PickAndConfirm, A17UrlFinder, batchItems, briefFromClaims, claimsFromItems, runAgent,
-  type A7Output, type AgentContext, type ProfileSummary,
+  type A7Output, type AgentContext, type AgentResult, type ProfileSummary,
 } from "@app/agents";
 import { googleSearch, mergeItems, plainGet, runNeed, webFetch } from "@app/integrations/research";
 import type { Brief, Claim, CollectorId, EvidenceItem, Symptom } from "@app/schemas";
@@ -60,7 +60,7 @@ export function sourceType(c: { kind: string; source_url: string; need: string }
   return "third_party";
 }
 
-async function readCollector(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string, collector: CollectorId | "confirm", items: EvidenceItem[], absent: string[], now: Date, startId: number, focus: string | null = null): Promise<{ claims: TypedClaim[]; dropped: number }> {
+async function readCollector(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string, collector: CollectorId | "confirm", items: EvidenceItem[], absent: string[], now: Date, startId: number, focus: string | null = null, sink?: AgentResult<unknown>[]): Promise<{ claims: TypedClaim[]; dropped: number }> {
   const claims: TypedClaim[] = [];
   let dropped = 0;
   for (const [n, batch] of batchItems(items).entries()) {
@@ -69,6 +69,7 @@ async function readCollector(actx: (step: string) => AgentContext, company: { na
       { company, collector: collector === "confirm" ? "invests_and_sells" : collector, as_of: asOf, items: batch.items, offset: batch.offset, absences: n === 0 ? absent : [], focus },
       actx(`research:read:${collector}:${n + 1}`),
     );
+    sink?.push(a14);
     const r = claimsFromItems(a14.output.claims, items, now, startId + claims.length);
     claims.push(...r.claims.map((c) => ({ ...c, collector })));
     dropped += r.dropped;
@@ -79,7 +80,8 @@ async function readCollector(actx: (step: string) => AgentContext, company: { na
 export async function runResearchEngine(
   d: ResearchDeps,
   actx: (step: string) => AgentContext,
-  input: { name: string; domain: string; profile: ProfileSummary; now: Date; log?: (l: string) => void },
+  /** sink receives every agent run, for agent_runs in the pipeline. */
+  input: { name: string; domain: string; profile: ProfileSummary; now: Date; log?: (l: string) => void; sink?: AgentResult<unknown>[] },
 ): Promise<EngineRunResult> {
   const log = input.log ?? (() => {});
   const asOf = input.now.toISOString().slice(0, 10);
@@ -101,7 +103,7 @@ export async function runResearchEngine(
     // Search results are leads; their fetched pages are read instead (D192).
     const items = col.needs.flatMap((n) => n.items).filter((i) => i.kind !== "search_result" || i.need === "reddit");
     if (!items.length) continue;
-    const r = await readCollector(actx, company, asOf, col.collector, items, absent.filter((x) => col.needs.some((n) => x.startsWith(`${n.need}:`))), input.now, claims.length + 1);
+    const r = await readCollector(actx, company, asOf, col.collector, items, absent.filter((x) => col.needs.some((n) => x.startsWith(`${n.need}:`))), input.now, claims.length + 1, null, input.sink);
     claims.push(...r.claims);
     dropped += r.dropped;
   }
@@ -109,6 +111,7 @@ export async function runResearchEngine(
   log(`symptoms from ${claims.length} claims`);
   const typed = claims.map((cl) => ({ id: cl.id, section: cl.section, text: cl.text, observed_at: cl.observed_at, source_type: sourceType(cl, input.domain), source_url: cl.source_url }));
   const a15 = await runAgent(A15SymptomLister, { company, as_of: asOf, claims: typed, absences: absent }, actx("research:symptoms"));
+  input.sink?.push(a15);
   const symptoms = a15.output.symptoms;
 
   log("confirm: targeted searches for the top 3 symptoms");
@@ -152,7 +155,7 @@ export async function runResearchEngine(
     collectors.push({ collector: "invests_and_sells", needs: [found, pages] });
     if (confirmItems.length) {
       const focus = `confirming or refuting these symptoms: ${symptoms.slice(0, 3).map((s) => s.statement).join(" | ")}. Report what the items show, including evidence against.`;
-      const r = await readCollector(actx, company, asOf, "confirm", confirmItems, [], input.now, claims.length + 1, focus);
+      const r = await readCollector(actx, company, asOf, "confirm", confirmItems, [], input.now, claims.length + 1, focus, input.sink);
       confirmClaims = r.claims;
       dropped += r.dropped;
     }
@@ -164,6 +167,7 @@ export async function runResearchEngine(
 
   log("pick and confirm");
   const a16 = await runAgent(A16PickAndConfirm, { company, symptoms, brief, claim_types: claimTypes, profile: input.profile }, actx("research:pick"));
+  input.sink?.push(a16);
 
   return {
     discovery,
@@ -181,11 +185,12 @@ export async function runResearchEngine(
 }
 
 /** Claude web search used only to find URLs (A17, D192). */
-export function urlFinder(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string) {
+export function urlFinder(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string, sink?: AgentResult<unknown>[]) {
   let n = 0;
   return async (queries: string[]) => {
     n++;
     const r = await runAgent(A17UrlFinder, { company, as_of: asOf, queries }, actx(`research:url-finder:${n}`));
+    sink?.push(r);
     return r.output.results;
   };
 }

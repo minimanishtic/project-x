@@ -240,5 +240,69 @@ describe("campaign workflow (headless, demo model)", () => {
     const c = await pgc.query(`select counters_json from campaigns where id=$1`, [campaignId]);
     expect(c.rows[0].counters_json.replacements_offered).toBe(1);
   }, 60_000);
+  it("reuses a company's cached tool research for a new CV (only the pick runs) and keeps a twice-rejected brief as mixed quality (D199, D202)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("toolresearch", true);
+    const demo = new DemoLlm();
+    const winId = SYNTHETIC_CV.roles[0]!.bullets[0]!.id;
+    const agents: string[] = [];
+    const llm = {
+      structured: (async (req: Parameters<DemoLlm["structured"]>[0]) => {
+        agents.push(req.agent);
+        const answer = (output: unknown) => ({ output, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false });
+        if (req.agent === "A16") {
+          return answer({ problems: [{ statement: "[TEST] Proof on the pricing page is thin.", evidence_claim_ids: ["c1", "c2"], matching_win_id: winId, why_credible: "[TEST] Two source types." }], insufficient_public_evidence: false, missing_evidence: null });
+        }
+        // The critic blocks every draft, so the brief fails review twice.
+        if (req.agent === "A13" && req.promptVersion.startsWith("a13")) {
+          return answer({ pass: false, score: 4, reasons: ["[facts] a figure is not in the cited claims"], findings: [{ id: "facts", severity: "blocking", reason: "a figure is not in the cited claims" }] });
+        }
+        return demo.structured(req);
+      }) as DemoLlm["structured"],
+    };
+    const research = vi.fn(() => {
+      throw new Error("collection must not run when the company research is cached");
+    });
+    const d = deps(tokens, { llm, research });
+    const run = runCampaign(d, campaignId);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id, company_id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0];
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    // Another user researched this company yesterday with the tool engine.
+    const claim = (id: string, section: string, text: string, url: string) => ({ id, section, text, source_url: url, observed_at: "2026-10-01", source_title: null });
+    const cached = {
+      company_domain: "cached.example", company_tier: "startup", verdict: "worth_it", verdict_summary: "", limited_sources: false, dropped_claims: 0, generated_at: "2026-10-03T00:00:00Z",
+      claims: [claim("c1", "product_signals", "The pricing page lists no customer names.", "https://cached.example/pricing"), claim("c2", "product_signals", "A G2 reviewer asked for proof of ROI.", "https://www.g2.com/products/cached/reviews/1")],
+      research: {
+        engine: "tools-v1",
+        symptoms: [{ statement: "Proof is thin at evaluation.", claim_ids: ["c1", "c2"], source_types: ["company_site", "customer_voice"], evidence_level: "inferred", innocent_alternative: "Proof lives in sales decks.", confirm_queries: [] }],
+        claim_labels: { c1: "company page: first-hand", c2: "one buyer review (customer_voice): can start a hypothesis, never proves one alone" },
+        claim_types: { c1: "company_site", c2: "customer_voice" },
+        absences: ["filings: searched code:sec-edgar: nothing found"],
+      },
+    };
+    await pgc.query(`update companies set brief_json=$2, brief_refreshed_at=$3 where id=$1`, [first.company_id, cached, "2026-10-03T00:00:00Z"]);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first.id, reason: id === first.id ? undefined : "other" })) });
+    await run;
+    await waitingGate("g3", campaignId, first.id);
+
+    expect(research).not.toHaveBeenCalled();
+    expect(agents).not.toContain("A6");
+    expect(agents).not.toContain("A7");
+    expect(agents.filter((a) => a === "A16")).toHaveLength(1);
+    const ps = await pgc.query(`select statement from problem_statements ps join user_problem_fits f on f.problem_statement_id = ps.id where f.user_company_id=$1`, [first.id]);
+    expect(ps.rows.map((r) => r.statement)).toEqual(["[TEST] Proof on the pricing page is thin."]);
+    // The brief failed review twice: kept, shown as mixed quality with the unresolved reason, and the pipeline went on to Gate 3.
+    const a = await pgc.query(`select status, body_json from assignments where user_company_id=$1`, [first.id]);
+    expect(a.rows[0].status).toBe("ready");
+    expect(a.rows[0].body_json.review.mixed_quality).toBe(true);
+    expect(a.rows[0].body_json.review.unresolved.join(" ")).toContain("a figure is not in the cited claims");
+    expect((await pgc.query(`select status from user_companies where id=$1`, [first.id])).rows[0].status).toBe("await_g3");
+    expect((await pgc.query(`select count(*)::int n from audit_log where action='assignment.mixed_quality' and entity_id=$1`, [first.id])).rows[0].n).toBe(1);
+    // The cached research is kept for the next user.
+    expect((await pgc.query(`select brief_json->'research'->>'engine' e from companies where id=$1`, [first.company_id])).rows[0].e).toBe("tools-v1");
+  }, 60_000);
 });
 

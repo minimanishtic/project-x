@@ -13,6 +13,11 @@ import { ProblemDecision } from "../../gate-actions";
 
 export const dynamic = "force-dynamic";
 
+/** A review point without the internal rule id and retry prefix ("[facts] ...", "critic failed twice: ..."). */
+function reviewPoint(r: string): string {
+  return r.replace(/^critic failed twice:\s*/, "").replace(/^(Minor \(optional\): )?\[[a-z_]+\]\s*/, "");
+}
+
 export default async function CompanyWorkspace({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireUser(`/app/company/${id}`);
@@ -46,7 +51,19 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
         {!assignment && <p className="mt-2 text-sm text-neutral-700">{uc.status === "researching" ? "Running: researching and writing." : "Our team is reviewing it. You will get an email when it is ready."}</p>}
         {assignment && (
           <div className="mt-2 space-y-3">
+            {body?.review?.mixed_quality && (
+              <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+                <p className="font-medium">Mixed quality: this brief did not pass our review twice. Check these points before you use it.</p>
+                <ul className="mt-1 list-disc pl-5">{body.review.unresolved.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
+              </div>
+            )}
             <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body?.markdown}</pre>
+            {!!body?.review?.notes.length && (
+              <div className="text-sm">
+                <h3 className="font-medium">Worth checking before you send (optional)</h3>
+                <ul className="mt-1 list-disc pl-5 text-neutral-700">{body.review.notes.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
+              </div>
+            )}
             {pdf ? <a className="text-sm underline" href={pdf}>Download PDF</a> : <p className="text-sm text-blue-800">Running: updating the PDF.</p>}
             {body?.note && (
               <div>
