@@ -103,3 +103,14 @@ describe("collection fixes from the Databricks run (2026-10-28)", () => {
     expect(jobSeekerThread(th("What if Databricks showed the cost next to every job?", "r/databricks"))).toBe(false);
   });
 });
+
+describe("evidence labels (D198)", () => {
+  it("says how far each kind of source can carry", async () => {
+    const { evidenceLabel } = await import("../src/research/engine-run");
+    const c = (kind: string, url: string, need: string) => ({ kind, source_url: url, need, observed_at: "2026-10-28", date_source: "fetched" });
+    expect(evidenceLabel(c("review", "https://www.g2.com/r/1", "g2_reviews"), "databricks.com")).toMatch(/^one buyer review/);
+    expect(evidenceLabel(c("post", "https://www.linkedin.com/posts/x", "people_posts"), "databricks.com")).toMatch(/not what the company does/);
+    expect(evidenceLabel(c("page", "https://www.databricks.com/product/platform", "homepage"), "databricks.com")).toBe("company page as captured on 2026-10-28: first-hand");
+    expect(evidenceLabel(c("ad", "https://www.linkedin.com/ad-library/detail/1", "linkedin_ads"), "databricks.com")).toMatch(/low confidence/);
+  });
+});

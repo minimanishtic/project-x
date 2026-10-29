@@ -63,6 +63,8 @@ class Gate {
 
 export class ApifyActorRunner {
   private readonly gate: Gate;
+  /** Ids of live runs started by this runner, for settling their final cost at the end (settledCostUsd). */
+  readonly runIds: string[] = [];
   constructor(
     private readonly rt: AdapterRuntime,
     private readonly token: string | undefined, // NEEDS-KEY: APIFY_TOKEN
@@ -131,7 +133,25 @@ export class ApifyActorRunner {
     if (run.status !== "SUCCEEDED" && items.length === 0) {
       throw new VendorError(`apify ${actor} ${String(run.status)}`, "apify", "terminal");
     }
+    if (typeof run.id === "string") this.runIds.push(run.id);
     return { items, costUsd, runId: typeof run.id === "string" ? run.id : null, status: String(run.status) };
+  }
+
+  /**
+   * Final billed cost of every run this runner started, read again from Apify once charges have posted. The in-run
+   * figure can be low (Databricks sandbox, 2026-10-28: $0.73 seen during the run, $1.31 settled).
+   */
+  async settledCostUsd(): Promise<{ usd: number; runs: number; unread: number }> {
+    let usd = 0;
+    let unread = 0;
+    for (const id of this.runIds) {
+      try {
+        usd += runCostUsd(await this.json(`https://api.apify.com/v2/actor-runs/${id}`, { method: "GET" }));
+      } catch {
+        unread++;
+      }
+    }
+    return { usd, runs: this.runIds.length, unread };
   }
 
   private async json(url: string, init: { method: string; body?: string }): Promise<Record<string, unknown>> {

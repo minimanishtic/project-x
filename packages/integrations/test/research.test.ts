@@ -281,3 +281,17 @@ describe("fixes from the Databricks collection run (2026-10-28)", () => {
     expect(dedupeKey(item("https://a.test/p?utm_source=x", "x", { kind: "page" }))).toBe(dedupeKey(item("https://a.test/p", "x", { kind: "page" })));
   });
 });
+
+describe("settled Apify cost", () => {
+  it("re-reads every run it started and sums the final charges", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ data: { id: "r1", status: "SUCCEEDED", usageTotalUsd: 0, defaultDatasetId: "d" } }))
+      .mockResolvedValueOnce(json({ data: { id: "r1", status: "SUCCEEDED", usageTotalUsd: 0, defaultDatasetId: "d" } }))
+      .mockResolvedValueOnce(json([{ a: 1 }]))
+      .mockResolvedValueOnce(json({ data: { id: "r1", status: "SUCCEEDED", eventUsage: { item: { eventTotalUsd: 0.07 } } } }));
+    const runner = new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {});
+    await runner.run("x/y", {}, { maxItems: 1 }, ctx);
+    expect(await runner.settledCostUsd()).toEqual({ usd: 0.07, runs: 1, unread: 0 });
+  });
+});

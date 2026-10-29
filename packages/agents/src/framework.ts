@@ -58,7 +58,8 @@ export interface AgentResult<O> {
 }
 
 export class AgentNeedsHumanError extends Error {
-  constructor(public readonly agent: AgentId, public readonly reasons: string[]) {
+  /** draft: the last output when a critic failed it twice, kept for human review (QA queue, sandbox reports). */
+  constructor(public readonly agent: AgentId, public readonly reasons: string[], public readonly draft?: unknown) {
     super(`${agent} needs human review: ${reasons.join("; ")}`);
     this.name = "AgentNeedsHumanError";
   }
@@ -162,6 +163,6 @@ export async function runWithCritic<I, O>(
   const second = await runAgent(def, input, actx, v1.reasons);
   const v2 = await critic(second.output);
   const costUsd = first.costUsd + second.costUsd + (v1.costUsd ?? 0) + (v2.costUsd ?? 0);
-  if (!v2.pass) throw new AgentNeedsHumanError(def.id, [`critic failed twice: ${v2.reasons.join("; ")}`]);
+  if (!v2.pass) throw new AgentNeedsHumanError(def.id, [`critic failed twice: ${v2.reasons.join("; ")}`], second.output);
   return { ...second, costUsd, attempts: first.attempts + second.attempts, critic: v2, criticPassedFirst: false };
 }

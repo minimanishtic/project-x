@@ -91,3 +91,54 @@ describe("agent checks", () => {
     expect(sys14).toContain(engine.research_rules[0]!.text);
   });
 });
+
+describe("writer and critic realigned to the research (D198)", async () => {
+  const { A8BriefWriter, orderClaims, runWithCritic, AgentNeedsHumanError, ScriptedLlm } = await import("../src");
+  const claims = Array.from({ length: 300 }, (_, k) => ({ id: `c${k + 1}`, section: "product" as const, text: `claim ${k + 1} ${"x".repeat(380)}`, source_url: `https://a.test/${k + 1}`, observed_at: "2026-10-01", source_title: null }));
+  const brief = { company_domain: "a.test", company_tier: "unclear" as const, verdict: "unverified" as const, verdict_summary: "", claims, limited_sources: false, dropped_claims: 0, generated_at: "2026-10-28T00:00:00Z" };
+  const base = {
+    company_name: "Acme",
+    template_id: engine.assignment_templates[0]!.id,
+    template: "{{headline}}",
+    problem: { statement: "p", evidence_claim_ids: ["c250", "c299"], matching_win_id: "w1", why_credible: "x" },
+    brief,
+    matching_win: { id: "w1", text: "Grew pipeline 30%" },
+  };
+  const research = {
+    symptoms: [{ statement: "story differs by page", claim_ids: ["c120"], source_types: ["company_site"], evidence_level: "observed" as const, innocent_alternative: "layered portfolio", confirm_queries: [] }],
+    claim_labels: { c250: "one buyer review (customer_voice): can start a hypothesis, never proves one alone" },
+    absences: ["trustradius_reviews: searched x: nothing found"],
+  };
+
+  it("puts the problem's evidence first, then the symptoms' claims, and keeps the old order without research", () => {
+    expect(orderClaims({ ...base, research }).slice(0, 3).map((c) => c.id)).toEqual(["c250", "c299", "c120"]);
+    expect(orderClaims(base)[0]!.id).toBe("c1");
+  });
+
+  it("sees every claim of a large research run, with labels and the synthesis", () => {
+    const user = A8BriefWriter.user({ ...base, research }, engine);
+    expect(user.length).toBeGreaterThan(110_000);
+    expect(user.length).toBeLessThan(A8BriefWriter.budget.maxUserChars);
+    expect(user).toContain('"evidence":"one buyer review');
+    expect(user).toContain("Research synthesis");
+    expect(user).toContain("an absence can be a finding");
+    expect(A8BriefWriter.system({ ...base, research }, engine)).toContain("never turn it into a statement about");
+  });
+
+  it("gives the critic the same claims, order and labels", async () => {
+    const { assignmentEvidence, CriticEvidence } = await import("../src");
+    const ev = CriticEvidence.parse(assignmentEvidence({ ...base, research }));
+    expect(ev.claims.slice(0, 2).map((c) => c.id)).toEqual(["c250", "c299"]);
+    expect(ev.claims[0]!.evidence).toMatch(/^one buyer review/);
+    expect(ev.claims[1]!.evidence).toBeUndefined();
+  });
+
+  it("keeps the last draft when the critic fails twice", async () => {
+    const { z } = await import("zod");
+    const def = { id: "A8" as const, name: "t", promptVersion: "t", tier: "mid" as const, input: z.any(), output: z.object({ v: z.number() }), budget: { maxOutputTokens: 10, maxUserChars: 100 }, system: () => "s", user: () => "u" };
+    const llm = new ScriptedLlm({ A8: [{ v: 1 }, { v: 2 }] });
+    const err = await runWithCritic(def, {}, { llm, engine, call: { userId: null, campaignId: null, step: "s" } }, async () => ({ pass: false, reasons: ["overstated"] })).catch((e) => e);
+    expect(err).toBeInstanceOf(AgentNeedsHumanError);
+    expect(err.draft).toEqual({ v: 2 });
+  });
+});

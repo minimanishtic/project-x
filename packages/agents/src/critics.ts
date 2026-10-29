@@ -1,22 +1,28 @@
 // Ready-made critics for the two draft kinds. They build the evidence, the rendering and the code checks from the
 // agent's own input, so every caller (workflow, evals, live run) gives the critic the same, complete context.
 import type { AgentContext, AgentResult, CriticVerdict } from "./framework";
-import { assignmentWriterFor, templateGuidance, type A8Input } from "./a8-assignment-writer";
+import { assignmentWriterFor, orderClaims, templateGuidance, type A8Input } from "./a8-assignment-writer";
 import { checkOutreach, finaliseEmails, type A12Input, type A12Output } from "./a12-outreach-writer";
 import { criticFor } from "./a13-critic";
 
 type Critic = (draft: unknown) => Promise<CriticVerdict & { costUsd: number }>;
 
 /** The critic sees the assignment as built for the engine's layout (D113); the kb_brief note is shown after it. */
+/** What the assignment critic checks the draft against: the same claims, order and evidence labels the writer saw. */
+export function assignmentEvidence(input: A8Input) {
+  return {
+    company: input.company_name, problem: input.problem.statement, matching_win: input.matching_win.text,
+    claims: orderClaims(input).map((c) => ({ ...c, ...(input.research?.claim_labels[c.id] ? { evidence: input.research.claim_labels[c.id] } : {}) })),
+    template_id: input.template_id, template_guidance: templateGuidance(input.template) || null, // D185
+  };
+}
+
 export function assignmentCritic(actx: AgentContext, input: A8Input, sink?: AgentResult<unknown>[]): Critic {
   const w = assignmentWriterFor(actx.engine);
   return criticFor(
     actx,
     "assignment",
-    {
-      company: input.company_name, problem: input.problem.statement, claims: input.brief.claims, matching_win: input.matching_win.text,
-      template_id: input.template_id, template_guidance: templateGuidance(input.template) || null, // D185
-    },
+    assignmentEvidence(input),
     (d) => {
       const body = w.build(input, d);
       return body.note ? `${body.markdown}\n\n--- note sent with the brief ---\n${body.note}` : body.markdown;

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { extractNumbers } from "@app/core";
 import {
-  ASSIGNMENT_LAYOUTS, AssignmentBody, AssignmentSlots, BRIEF_HEADED_SECTIONS, Brief, BriefHeadings, BriefHypothesis, BriefSections, ProblemCandidate, countWords, sectionWords,
+  ASSIGNMENT_LAYOUTS, AssignmentBody, AssignmentSlots, BRIEF_HEADED_SECTIONS, Brief, BriefHeadings, BriefHypothesis, BriefSections, ProblemCandidate, Symptom, countWords, sectionWords,
   type AssignmentSettings, type BriefCheck, type CanonicalCv, type EngineConfig, type Seniority,
 } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
@@ -26,6 +26,18 @@ export const A8Input = z.object({
   matching_win: z.object({ id: z.string(), text: z.string() }),
   /** The candidate's clearest core skill from CV evidence (D147); null or absent: no steer. */
   strength: z.object({ id: z.string(), label: z.string(), asset_examples: z.array(z.string()) }).nullable().optional(),
+  /**
+   * Research synthesis from the tool collectors (D195): symptoms with innocent alternatives, a label per claim saying
+   * what kind of source it is and how far it can carry, and what was searched with nothing found. Absent on the old path.
+   */
+  research: z
+    .object({
+      symptoms: z.array(Symptom),
+      claim_labels: z.record(z.string(), z.string()),
+      absences: z.array(z.string()),
+    })
+    .nullable()
+    .optional(),
 });
 export type A8Input = z.infer<typeof A8Input>;
 
@@ -70,14 +82,32 @@ export const A8BriefOutput = z.object({
 });
 export type A8BriefOutput = z.infer<typeof A8BriefOutput>;
 
-const userPrompt = (i: A8Input) =>
-  [
+/** Evidence for the chosen problem first, then claims behind the listed symptoms, then the rest (research path only). */
+export function orderClaims(i: A8Input): A8Input["brief"]["claims"] {
+  if (!i.research) return i.brief.claims;
+  const rank = new Map<string, number>();
+  i.problem.evidence_claim_ids.forEach((id) => rank.set(id, 0));
+  i.research.symptoms.forEach((sym, n) => sym.claim_ids.forEach((id) => !rank.has(id) && rank.set(id, 1 + n)));
+  return [...i.brief.claims].sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99));
+}
+
+const userPrompt = (i: A8Input) => {
+  const labels = i.research?.claim_labels ?? {};
+  const claims = orderClaims(i).map((c) => (labels[c.id] ? { ...c, evidence: labels[c.id] } : c));
+  return [
     `Company: ${i.company_name}. Template (${i.template_id}):\n${i.template}`,
     `Problem: ${JSON.stringify(i.problem)}`,
     `Candidate win (${i.matching_win.id}): ${i.matching_win.text}`,
     ...(i.strength ? [`Candidate's clearest core skill (from CV evidence): ${i.strength.label}. For the sample asset, among assets that close the gap, prefer one of: ${i.strength.asset_examples.join("; ")}.`] : []),
-    quoted("brief_claims", JSON.stringify(i.brief.claims)),
+    ...(i.research
+      ? [
+          `Research synthesis. Symptoms seen from outside, strongest first, each with its innocent alternative: ${JSON.stringify(i.research.symptoms.map((x) => ({ statement: x.statement, evidence_level: x.evidence_level, claim_ids: x.claim_ids, innocent_alternative: x.innocent_alternative })))}`,
+          i.research.absences.length ? `Searched with nothing found (an absence can be a finding): ${i.research.absences.join("; ")}` : "",
+        ].filter(Boolean)
+      : []),
+    quoted("brief_claims", JSON.stringify(claims)),
   ].join("\n\n");
+};
 
 export const A8AssignmentWriter: AgentDef<A8Input, A8Output> = {
   id: "A8",
@@ -106,12 +136,14 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v5",
+  promptVersion: "a8-brief-v6",
   tier: "top",
   effort: "high",
   input: A8Input,
   output: A8BriefOutput,
-  budget: { maxOutputTokens: 8000, maxUserChars: 60_000 },
+  // The writer must see every claim: the Databricks sandbox (2026-10-28) had 125k characters of claims and a 60k limit cut
+  // the buyer reviews and leaders' posts before the writer saw them.
+  budget: { maxOutputTokens: 8000, maxUserChars: 300_000 },
   system: (i, engine) => {
     const s = assignmentSettings(engine);
     const checklist = briefChecklist(engine, i.template_id);
@@ -140,6 +172,12 @@ Sections:
 Rules:
 - All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
 - Company facts come only from the cited claims.
+- When a claim carries an "evidence" label, write within it: a single review, thread, post or job posting supports only
+  what it literally says, so quote it or attribute it ("one G2 reviewer wrote ..."), never turn it into a statement about
+  the company's teams or internals. Ad library samples are low confidence.
+- When a research synthesis is given, build on it: lead with the strongest symptom behind the problem, use its innocent
+  alternative in the hypotheses, and prefer specifics only this research could surface: exact wording from the company's
+  pages, ads and postings with their capture dates, buyers' own words, and what was searched for and not found.
 - If a clearest core skill is given, the sample asset still has to close the gap; among assets that do, prefer the listed types.
 - List the claim ids you relied on in citation_claim_ids.
 ${checklist.length ? `

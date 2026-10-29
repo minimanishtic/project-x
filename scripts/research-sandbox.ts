@@ -1,16 +1,16 @@
 // Sandbox run of the research engine on one company, engine output only (no outreach, no app, no database).
 //   DEV_MAX_LLM_USD=5 FIXTURE_MODE=record pnpm research:sandbox --name Databricks --domain databricks.com \
-//     --cv fixtures/cv/pmm-senior.pdf --prefs fixtures/cv/pmm-preferences.json [--apify-max 3] [--collect-only] [--compare-old]
+//     --cv fixtures/cv/pmm-senior.pdf --prefs fixtures/cv/pmm-preferences.json [--apify-max 3] [--collect-only] [--compare-old] [--resume <report folder>]
 // --compare-old also runs today's research path (A6 Claude web search, A7) on the same company and CV, writes its brief
-// with the same writer and critic, and writes 06-comparison.md.
+// with the same writer and critic, and writes 06-comparison.md. --resume reuses a saved research run (no collection).
 // Paid: Claude (stops at DEV_MAX_LLM_USD) and Apify (stops starting runs at --apify-max, measured from each run's
 // usageTotalUsd). Output: evals/reports/sandbox-<timestamp>/ (git-ignored). People found at the company are written to
 // the report only (local, private; D190).
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import {
-  A1ProfileParser, A6ResearchAnalyst, A7ProblemFinder, finaliseBrief, assignmentCritic, assignmentWriterFor, compileFilters, pickTemplate, profileSummary, renderItems, runAgent, runWithCritic,
-  toCanonicalCv, withFacts, type A7Output, type AgentContext,
+  A1ProfileParser, A6ResearchAnalyst, A7ProblemFinder, A15SymptomLister, A16PickAndConfirm, AgentNeedsHumanError, briefFromClaims, finaliseBrief, assignmentCritic, assignmentWriterFor, compileFilters, pickTemplate, profileSummary, renderItems, runAgent, runWithCritic,
+  toCanonicalCv, withFacts, type A7Output, type A8Input, type AgentContext,
 } from "@app/agents";
 import { serverEnv } from "@app/core/env";
 import { DOCX_MIME, PDF_MIME, extractCvText, renderAssignmentPdf } from "@app/docs";
@@ -23,7 +23,7 @@ import { evalLlm } from "../evals/src/llm";
 import { MeteredLlm } from "../evals/src/live";
 import { collectBuyersSay, collectCompanySays, collectInvestsAndSells, collectPeople, discoverTarget, type CollectorOutput, type ResearchDeps } from "../trigger/src/research/collectors";
 import { comparisonMarkdown } from "../trigger/src/research/compare";
-import { runResearchEngine, urlFinder, type EngineRunResult } from "../trigger/src/research/engine-run";
+import { evidenceLabel, runResearchEngine, sourceType, urlFinder, type EngineRunResult, type TypedClaim } from "../trigger/src/research/engine-run";
 
 const arg = (n: string) => {
   const i = process.argv.indexOf(`--${n}`);
@@ -123,8 +123,9 @@ async function main() {
   const loaded = loadEngine(LAUNCH_FUNCTION);
   const engine = loaded.config;
   const actx = (step: string): AgentContext => ({ llm, engine, call: { userId: null, campaignId: null, step } });
+  const apify = new ApifyActorRunner(rt, env.APIFY_TOKEN, guard);
   const deps: ResearchDeps = {
-    env: { apify: new ApifyActorRunner(rt, env.APIFY_TOKEN, guard), free: new FreeSources(rt, env.SEC_USER_AGENT), ctx: { userId: null, campaignId: null, step: "research:tools" }, today: asOf },
+    env: { apify, free: new FreeSources(rt, env.SEC_USER_AGENT), ctx: { userId: null, campaignId: null, step: "research:tools" }, today: asOf },
     jobs: { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, counter) },
     findUrls: urlFinder(actx, { name, domain }, asOf),
   };
@@ -153,34 +154,73 @@ async function main() {
     const filters = compileFilters({ preferences, rejections: [] }, null, engine);
     const profile = profileSummary(cv, filters);
 
-    const r = await runResearchEngine(deps, actx, { name, domain, profile, now, log });
-    out("01-collection.md", collectionMarkdown(r.collectors));
-    out("01-collection.json", JSON.stringify({ target: r.discovery.target, collectors: r.collectors }, null, 1));
-    out("02-engine-output.md", engineMarkdown(name, r));
+    // --resume <folder>: reuse a saved research run (no collection, no reading). 02-engine.json holds everything; an
+    // older run with only 02-claims.json has its symptoms and pick redone from the saved claims.
+    const resume = arg("resume");
+    let r: Pick<EngineRunResult, "claims" | "symptoms" | "brief" | "problems" | "absences">;
+    if (resume) {
+      const dir = resume.startsWith("/") ? resume : join(process.cwd(), resume);
+      out("00-resumed-from.txt", `${dir}\n`);
+      if (existsSync(join(dir, "02-engine.json"))) {
+        r = JSON.parse(readFileSync(join(dir, "02-engine.json"), "utf8")) as typeof r;
+        log(`resumed from ${dir}: ${r.claims.length} claims, ${r.symptoms.length} symptoms`);
+      } else {
+        const claims = JSON.parse(readFileSync(join(dir, "02-claims.json"), "utf8")) as TypedClaim[];
+        log(`resumed from ${dir}: ${claims.length} claims; redoing symptoms and pick from them`);
+        const typed = claims.map((cl) => ({ id: cl.id, section: cl.section, text: cl.text, observed_at: cl.observed_at, source_type: sourceType(cl, domain), source_url: cl.source_url }));
+        // Absences are read back from the saved report's "Searched with nothing found" list.
+        const md = existsSync(join(dir, "02-engine-output.md")) ? readFileSync(join(dir, "02-engine-output.md"), "utf8") : "";
+        const section = /## Searched with nothing found\n\n([\s\S]*?)\n\n##/.exec(md)?.[1] ?? "";
+        const absent = section.split("\n").map((l) => l.replace(/^- /, "").trim()).filter((l) => l && l !== "none");
+        const a15 = await runAgent(A15SymptomLister, { company: { name, domain }, as_of: asOf, claims: typed, absences: absent }, actx("research:symptoms"));
+        const brief = briefFromClaims(domain, claims, 0, now);
+        const types = Object.fromEntries(claims.map((cl) => [cl.id, sourceType(cl, domain)]));
+        const a16 = await runAgent(A16PickAndConfirm, { company: { name, domain }, symptoms: a15.output.symptoms, brief, claim_types: types, profile }, actx("research:pick"));
+        r = { claims, symptoms: a15.output.symptoms, brief, problems: a16.output, absences: absent };
+      }
+    } else {
+      const full = await runResearchEngine(deps, actx, { name, domain, profile, now, log });
+      out("01-collection.md", collectionMarkdown(full.collectors));
+      out("01-collection.json", JSON.stringify({ target: full.discovery.target, collectors: full.collectors }, null, 1));
+      out("02-engine-output.md", engineMarkdown(name, full));
+      out("03-people.md", [`# People found at ${name} (private; D190)`, "", full.peopleNote, "", ...full.people.map((p) => `- ${p.name}, ${p.title ?? "?"}: ${p.profile_url}`)].join("\n"));
+      r = full;
+    }
     out("02-claims.json", JSON.stringify(r.claims, null, 1));
-    out("03-people.md", [`# People found at ${name} (private; D190)`, "", r.peopleNote, "", ...r.people.map((p) => `- ${p.name}, ${p.title ?? "?"}: ${p.profile_url}`)].join("\n"));
+    out("02-engine.json", JSON.stringify({ claims: r.claims, symptoms: r.symptoms, brief: r.brief, problems: r.problems, absences: r.absences }, null, 1));
+    const research = { symptoms: r.symptoms, claim_labels: Object.fromEntries(r.claims.map((c) => [c.id, evidenceLabel(c, domain)])), absences: r.absences };
 
     // Same writer, critic, template and CV for both paths, so only the research differs.
     const tpl = pickTemplate(engine, 0, { seniority: cv.seniority, lanes: preferences.target_lanes });
-    const writeBrief = async (problems: A7Output, brief: Brief, stepName: string, file: string) => {
-      if (problems.insufficient_public_evidence || !problems.problems[0]) return { md: null, words: null, criticFirst: null };
+    const writeBrief = async (problems: A7Output, brief: Brief, stepName: string, file: string, withResearch: A8Input["research"] = null) => {
+      if (problems.insufficient_public_evidence || !problems.problems[0]) return { md: null, words: null, criticFirst: null as boolean | null };
       const chosen = problems.problems[0];
       const win = cv.roles.flatMap((x) => x.bullets).find((b) => b.id === chosen.matching_win_id);
-      const a8in = { company_name: name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" } };
+      const a8in: A8Input = { company_name: name, template_id: tpl.id, template: loaded.templates[tpl.id]!, problem: chosen, brief, matching_win: { id: win?.id ?? "none", text: win?.text ?? "" }, research: withResearch };
       const step = actx(stepName);
       const writer = assignmentWriterFor(engine);
-      const a8 = await runWithCritic(writer.def, a8in, step, assignmentCritic(step, a8in));
+      let a8;
+      try {
+        a8 = await runWithCritic(writer.def, a8in, step, assignmentCritic(step, a8in));
+      } catch (e) {
+        // A double critic failure keeps the last draft and the reasons for review; the run goes on (D198).
+        if (!(e instanceof AgentNeedsHumanError) || e.draft === undefined) throw e;
+        const body = writer.build(a8in, e.draft as never);
+        out(`${file}-REJECTED.md`, `> Critic failed this draft twice. Reasons:\n> ${e.reasons.join("\n> ")}\n\n${body.markdown}${body.note ? `\n\n---\n\n**Note**\n\n${body.note}` : ""}`);
+        log(`${file}: critic failed twice; draft and reasons saved to ${file}-REJECTED.md`);
+        return { md: body.markdown, words: body.word_count, criticFirst: false as boolean | null, rejected: true };
+      }
       const body = writer.build(a8in, a8.output);
       const md = body.note ? `${body.markdown}\n\n---\n\n**Note sent with the brief**\n\n${body.note}\n` : body.markdown;
       out(`${file}.md`, md);
       out(`${file}.pdf`, await renderAssignmentPdf(body, { candidateName: cv.name, companyName: name }));
       log(`${file}: ${body.word_count} words, critic passed first time: ${a8.criticPassedFirst ? "yes" : "no"}`);
-      return { md, words: body.word_count, criticFirst: a8.criticPassedFirst };
+      return { md, words: body.word_count, criticFirst: a8.criticPassedFirst as boolean | null, rejected: false };
     };
     const stepCost = (prefix: string) => [...llm.rows.values()].filter((x) => x.step.startsWith(prefix)).reduce((t, x) => t + x.usd, 0);
 
     log("new path: brief draft (A8 writer + critic)");
-    const newBrief = await writeBrief(r.problems, r.brief, "5-assignment", "04-brief");
+    const newBrief = await writeBrief(r.problems, r.brief, "5-assignment", "04-brief", research);
 
     if (flag("compare-old")) {
       // The old path as it runs in the pipeline today (trigger/src/workflow.ts): A6 with Claude web search, then A7.
@@ -204,9 +244,14 @@ async function main() {
       );
     }
   } finally {
+    const settled = await apify.settledCostUsd().catch(() => null);
     const rows = [...llm.rows.values()].map((x) => `${x.step},${x.agent},${x.model},${x.calls},${x.input_tokens},${x.output_tokens},${x.web_searches},${x.usd.toFixed(4)}`);
-    out("90-cost.csv", ["step,agent,model,calls,input_tokens,output_tokens,web_searches,usd", ...rows, `apify-research,,,,,,,${guard.spentUsd.toFixed(4)}`].join("\n"));
+    out(
+      "90-cost.csv",
+      ["step,agent,model,calls,input_tokens,output_tokens,web_searches,usd", ...rows, `apify-research-settled,,,${settled?.runs ?? ""},,,,${settled ? settled.usd.toFixed(4) : "unread"}`, `apify-job-boards-estimate,,,,,,,${Math.max(0, ledger.entries.filter((e) => e.vendor === "apify" && !e.isFixture).reduce((t, e) => t + e.costUsd, 0) - guard.spentUsd).toFixed(4)}`].join("\n"),
+    );
     log(costs());
+    if (settled) log(`Apify research settled after the run: $${settled.usd.toFixed(4)} over ${settled.runs} runs${settled.unread ? ` (${settled.unread} could not be read)` : ""}`);
     log(`output: ${outDir}`);
   }
 }
