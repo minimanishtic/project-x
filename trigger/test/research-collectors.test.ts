@@ -114,3 +114,12 @@ describe("evidence labels (D198)", () => {
     expect(evidenceLabel(c("ad", "https://www.linkedin.com/ad-library/detail/1", "linkedin_ads"), "databricks.com")).toMatch(/low confidence/);
   });
 });
+
+describe("leader posts count as the company's own statement (D201)", () => {
+  it("labels leaders' posts first-hand and other employees' posts as one person's view", async () => {
+    const { evidenceLabel } = await import("../src/research/engine-run");
+    const post = (title: string) => ({ kind: "post", source_url: "https://www.linkedin.com/posts/x", need: "people_posts", observed_at: "2026-10-14", date_source: "source", source_title: title });
+    expect(evidenceLabel(post("Josh Howard, Sr. Director, Product Marketing @ Databricks"), "databricks.com")).toMatch(/^first-hand statement by a company leader/);
+    expect(evidenceLabel(post("Sam Lee, Solutions Engineer"), "databricks.com")).toMatch(/^one public post by a company employee/);
+  });
+});

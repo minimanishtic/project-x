@@ -26,10 +26,20 @@ export const A13Input = z.object({
   evidence: CriticEvidence,
 });
 export type A13Input = z.infer<typeof A13Input>;
+export const CriticFinding = z.object({
+  /** Checklist id, or "facts" or "win". */
+  id: z.string(),
+  severity: z.enum(["blocking", "minor"]),
+  reason: z.string(),
+});
+export type CriticFinding = z.infer<typeof CriticFinding>;
+
 export const A13Output = z.object({
   pass: z.boolean(),
   score: z.number().min(0).max(10),
   reasons: z.array(z.string()),
+  /** D201: every problem, graded. Code decides the pass from these for assignments. */
+  findings: z.array(CriticFinding).default([]),
 });
 export type A13Output = z.infer<typeof A13Output>;
 
@@ -58,11 +68,18 @@ const RUBRIC: Record<A13Input["kind"], (engine: Parameters<AgentDef<A13Input, A1
     const checklist = briefChecklist(engine, ev.template_id);
     return `${intro}
 ${shared}${ev.template_id ? `\nBrief type: ${ev.template_id}.${ev.template_guidance ? ` What the writer was asked for this brief type: ${ev.template_guidance}` : ""}` : ""}
-The writer was given this checklist. Fail the brief if any item is not met. An item that starts with "Where" or "For ... roles" applies only when that holds.
+The writer was given this checklist. Check the brief against every item. An item that starts with "Where" or "For ... roles" applies only when that holds.
 ${checklist.map((x) => `- [${x.id}] ${x.text}`).join("\n")}
-Also fail it if it states something the evidence does not support, or overstates the candidate's win.
-Fail it only for these reasons. Start each reason with the id it concerns in brackets, for example [sameness], or [facts] for a fact problem. A suggestion that is not a failure starts with "Suggestion:".
-In each reason, quote the exact sentence or table row that fails and say what would fix it, so the writer can change only that.
+Also check facts [facts] and the candidate's win [win].
+A fact is supported when a cited claim carries it. The writer's own words around a cited fact (what it means, why it
+matters, who it is for) are judgement: weak judgement is minor, not a fact failure. A claim that reports what a company's
+own leader said publicly counts as the company's own statement when attributed to them.
+List every problem in findings, each with its id, a severity and the reason:
+- blocking: a fact, number or quote that is not in the cited claims or is changed; the candidate's win overstated; a
+  checklist item that is clearly not met.${checklist.some((x) => !x.blocking) ? `\n  Never blocking: ${checklist.filter((x) => !x.blocking).map((x) => `[${x.id}]`).join(", ")}. Problems there are minor.` : ""}
+- minor: wording or framing around a sourced fact, headings, emphasis, an item only partly met, and suggestions.
+In each reason, quote the exact sentence or table row and say what would fix it. Put the same reasons, each starting
+with its id in brackets, in reasons. Set pass to true only when there is no blocking finding.
 Score 0 to 10 for how useful and credible a hiring manager would find it.`;
   },
   email: (engine) => `You review a cold email a job seeker will send to a hiring manager. The signature is added by code and is included in the draft you see.
@@ -77,7 +94,7 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v8",
+  promptVersion: "a13-v9",
   tier: "small",
   input: A13Input,
   output: A13Output,
@@ -111,6 +128,20 @@ export function criticFor(
     const def = kind === "assignment" ? { ...A13Critic, tier: "mid" as const } : A13Critic;
     const r = await runAgent(def, { kind, draft: render(draft), evidence: ev }, actx);
     sink?.push(r);
+    if (kind === "assignment" && r.output.findings.length) {
+      // D201: code decides. Items the engine marks non-blocking can never fail the brief, whatever the model says.
+      const soft = new Set(actx.engine.assignment_critic_rules.filter((x) => !x.blocking).map((x) => x.id));
+      const blocking = r.output.findings.filter((f) => f.severity === "blocking" && !soft.has(f.id));
+      const minor = r.output.findings.filter((f) => !blocking.includes(f));
+      const fmt = (f: CriticFinding) => `[${f.id}] ${f.reason}`;
+      return {
+        pass: blocking.length === 0 && r.output.score >= 6,
+        reasons: blocking.length ? [...blocking.map(fmt), ...minor.map((f) => `Minor (optional): ${fmt(f)}`)] : [],
+        notes: minor.map(fmt),
+        score: r.output.score,
+        costUsd: r.costUsd,
+      };
+    }
     return { pass: r.output.pass && r.output.score >= 6, reasons: r.output.reasons, score: r.output.score, costUsd: r.costUsd };
   };
 }

@@ -205,12 +205,18 @@ async function main() {
       } catch (e) {
         // A double critic failure keeps the last draft and the reasons for review; the run goes on (D198).
         if (!(e instanceof AgentNeedsHumanError) || e.draft === undefined) throw e;
+        // D201: a brief that fails twice is delivered as mixed quality with the reasons; the pipeline moves on to the next company.
         const body = writer.build(a8in, e.draft as never);
-        out(`${file}-REJECTED.md`, `> Critic failed this draft twice. Reasons:\n> ${e.reasons.join("\n> ")}\n\n${body.markdown}${body.note ? `\n\n---\n\n**Note**\n\n${body.note}` : ""}`);
-        log(`${file}: critic failed twice; draft and reasons saved to ${file}-REJECTED.md`);
+        const cited = body.citations.length;
+        out(
+          `${file}-MIXED-QUALITY.md`,
+          `> Mixed quality: this brief did not pass review twice. It cites ${cited} sourced claims; the points below were not resolved. Review it before you use it.\n> ${e.reasons.join("\n> ")}\n\n${body.markdown}${body.note ? `\n\n---\n\n**Note**\n\n${body.note}` : ""}`,
+        );
+        log(`${file}: did not pass twice; saved as mixed quality (${file}-MIXED-QUALITY.md)`);
         return { md: body.markdown, words: body.word_count, criticFirst: false as boolean | null, rejected: true };
       }
       const body = writer.build(a8in, a8.output);
+      if (a8.critic.notes?.length) out(`${file}-notes.md`, `# Notes from review (minor, optional)\n\n- ${a8.critic.notes.join("\n- ")}\n`);
       const md = body.note ? `${body.markdown}\n\n---\n\n**Note sent with the brief**\n\n${body.note}\n` : body.markdown;
       out(`${file}.md`, md);
       out(`${file}.pdf`, await renderAssignmentPdf(body, { candidateName: cv.name, companyName: name }));

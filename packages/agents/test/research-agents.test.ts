@@ -200,6 +200,51 @@ describe("writer quality checks (D200)", async () => {
   it("asks the critic to quote the failing sentence", async () => {
     const { A13Critic } = await import("../src");
     const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { company: "A", problem: "p", claims: [{ id: "c1", text: "t", source_url: "https://a.test", observed_at: "2026-10-01" }], matching_win: "w", template_id: "t", template_guidance: null } } as never, engine);
-    expect(sys).toContain("quote the exact sentence or table row that fails");
+    expect(sys).toContain("quote the exact sentence or table row and say what would fix it");
+  });
+});
+
+describe("graded critic (D201)", async () => {
+  const { criticFor, ScriptedLlm, A13Critic } = await import("../src");
+  const ev = { company: "A", problem: "p", claims: [{ id: "c1", text: "t", source_url: "https://a.test", observed_at: "2026-10-01" }], matching_win: "w", template_id: engine.assignment_templates[0]!.id, template_guidance: null };
+  const run = async (findings: unknown[], score = 8) => {
+    const llm = new ScriptedLlm({ A13: [{ pass: false, score, reasons: [], findings }] });
+    return criticFor({ llm, engine, call: { userId: null, campaignId: null, step: "s" } }, "assignment", ev, () => "draft")("d");
+  };
+
+  it("passes with only minor findings and keeps them as notes", async () => {
+    const v = await run([{ id: "facts", severity: "minor", reason: 'Heading "a number executives can check" overstates; say "from your own benchmark".' }]);
+    expect(v.pass).toBe(true);
+    expect(v.reasons).toEqual([]);
+    expect(v.notes![0]).toMatch(/^\[facts\] Heading/);
+  });
+
+  it("fails on a blocking finding and sends minor ones along as optional", async () => {
+    const v = await run([{ id: "facts", severity: "blocking", reason: "quote not in source" }, { id: "sameness", severity: "minor", reason: "tone" }]);
+    expect(v.pass).toBe(false);
+    expect(v.reasons).toEqual(["[facts] quote not in source", "Minor (optional): [sameness] tone"]);
+  });
+
+  it("never fails on an item the engine marks non-blocking", async () => {
+    expect(engine.assignment_critic_rules.find((x) => x.id === "no_internal_claims")!.blocking).toBe(false);
+    const v = await run([{ id: "no_internal_claims", severity: "blocking", reason: "small fix claim" }]);
+    expect(v.pass).toBe(true);
+    expect(v.notes).toEqual(["[no_internal_claims] small fix claim"]);
+  });
+
+  it("still fails a low score", async () => {
+    expect((await run([], 4)).pass).toBe(false);
+  });
+
+  it("tells the critic how to grade and which items never block", () => {
+    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: ev } as never, engine);
+    expect(sys).toContain("Never blocking: [no_internal_claims]");
+    expect(sys).toContain("weak judgement is minor, not a fact failure");
+    expect(sys).toContain("counts as the company's own statement when attributed");
+  });
+
+  it("asks the writer for the logic behind inferences about internals", () => {
+    const item = engine.assignment_critic_rules.find((x) => x.id === "no_internal_claims")!;
+    expect(item.how).toContain("How I got here:");
   });
 });

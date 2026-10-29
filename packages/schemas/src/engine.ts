@@ -65,6 +65,8 @@ export const BriefCheck = GuidanceItem.extend({
   id: z.string().regex(/^[a-z0-9_]+$/),
   how: z.string().min(1),
   templates: z.array(z.string()).default([]),
+  /** D201: false means a miss on this item is a note for the user, never a reason to fail the brief. */
+  blocking: z.boolean().default(true),
 });
 export type BriefCheck = z.infer<typeof BriefCheck>;
 

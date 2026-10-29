@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.5.11 (2026-10-29, D201)
+- `no_internal_claims` is no longer blocking. Inferences about a company's internals are allowed when marked as inference with a "How I got here:" line naming the claims and the logic; no invented internal numbers; pricing levels stay a question (D110).
+- Checklist items carry `blocking` (default true). The critic grades each reason blocking or minor; code passes a brief with no blocking reasons and a score of 6 or more. Minor reasons become notes for the user.
+
 ## 0.5.10 (2026-10-28)
 - Research reads the public LinkedIn profiles and recent posts of 2 to 15 people who shape the role (playbook Part 3
   R8, D190, superseding D15). A post is an observed claim about what the person said; a company problem drawn from

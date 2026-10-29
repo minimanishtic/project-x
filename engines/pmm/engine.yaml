@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.10
+version: 0.5.11
 status: draft
 
 selection_rubric:
@@ -493,9 +493,10 @@ assignment_critic_rules:
     how: "The headline and every heading state that section's point for this company. The first sentence of each section carries the point; detail follows."
     source: "KB §Q11 Part 1 rubric 6; §Q8 Sections and length [A/B]"
   - id: no_internal_claims
-    text: "No claims about internal metrics, intent, loss reasons, prices paid, org or budget."
-    how: "Raise pricing only as a question, never as a finding. Anything internal (metrics, intent, loss reasons, prices paid, org, budget) goes into questions, never into a statement."
-    source: "KB §Q11 Part 1 rubric 7; §Q7 Agent rules 1 [A]; D110"
+    text: "Statements about the company's internals (metrics, intent, loss reasons, org, budget, timing) are either questions or marked inferences that show how they were reached."
+    how: "Connecting public signals into a view of the company's internals is allowed: say it is your inference and add one short line starting 'How I got here:' that names the claims it connects and the logic. Never state an internal number no source gives. Pricing levels stay a question (D110)."
+    source: "KB §Q11 Part 1 rubric 7; §Q7 Agent rules 1 [A]; D110; loosened to inference with stated logic, not blocking: Manish, 2026-10-29 (D201)"
+    blocking: false
   - id: sameness
     text: "Nothing a competitor could paste in unchanged (sameness check)."
     how: "Every section names something true only of this company: its product, customers, claims or channels. If a competitor's name could replace this company's and the sentence still holds, rewrite it with a cited specific or cut it."

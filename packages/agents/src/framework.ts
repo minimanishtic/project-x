@@ -163,6 +163,8 @@ export interface CriticVerdict {
   pass: boolean;
   reasons: string[];
   score?: number;
+  /** D201: minor findings that do not fail the draft; shown to the user as edit notes. */
+  notes?: string[];
 }
 
 /**

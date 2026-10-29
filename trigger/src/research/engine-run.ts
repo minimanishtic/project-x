@@ -26,14 +26,22 @@ export interface EngineRunResult {
 }
 
 /** What kind of source a claim is and how far it can carry (code). The writer and critic both see it. */
-export function evidenceLabel(c: { kind: string; source_url: string; need: string; observed_at: string; date_source: string }, domain: string): string {
+/** Titles whose public statements speak for the company (D201): leaders, and anyone in marketing or product. */
+export const LEADER_TITLE = /\b(chief|ceo|cmo|cto|cpo|coo|founder|president|vp|vice president|head of|director|marketing|product)\b/i;
+
+export function evidenceLabel(c: { kind: string; source_url: string; need: string; observed_at: string; date_source: string; source_title?: string | null }, domain: string): string {
   const t = sourceType(c, domain);
   if (c.kind === "review") return `one buyer review (${t}): can start a hypothesis, never proves one alone`;
   if (c.kind === "thread") return `one community thread (${t}): can start a hypothesis, never proves one alone`;
   if (c.kind === "ad") return "ad library sample, captured " + c.observed_at + ": low confidence, partial";
   if (c.kind === "job") return c.source_url.includes("greenhouse") || c.need === "jobs" ? "company job posting or job count: the company's own words about hiring" : "job listing";
   if (c.kind === "filing") return "SEC filing: first-hand";
-  if (c.need === "people_posts" || c.need === "people_comments") return "one public post by a company employee: says what that person said, not what the company does";
+  if (c.need === "people_posts" || c.need === "people_comments") {
+    // source_title is "Name, Title" for people's items.
+    return LEADER_TITLE.test(c.source_title ?? "")
+      ? "first-hand statement by a company leader: use it as the company's own claim, attributed to them by name and title"
+      : "one public post by a company employee: says what that person said, not what the company does";
+  }
   if (c.need === "people_profiles") return "public profile of a company employee";
   if (t === "company_site") return c.date_source === "fetched" ? `company page as captured on ${c.observed_at}: first-hand` : "company page: first-hand";
   if (t === "company_social") return "company's own social post: first-hand";
