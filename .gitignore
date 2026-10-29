@@ -40,6 +40,7 @@ fixtures/razorpay/.captured/
 # Research tool recordings from paid sandbox runs: raw actor output, which can hold personal data of reviewers and of
 # people at target companies (D190). Local only; tests use small hand-made inputs instead.
 fixtures/apify/
+fixtures/web/
 fixtures/careers_page/
 fixtures/hn_algolia/
 fixtures/sec/
