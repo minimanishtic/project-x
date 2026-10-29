@@ -58,6 +58,8 @@ export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
   let items: EvidenceItem[] = [];
   const attempts: NeedAttempt[] = [];
   const searched: string[] = [];
+  let returnedAll = 0;
+  let newestRejected: string | null = null;
   for (const [n, build] of spec.layers.entries()) {
     const tools = build(items);
     if (tools.length === 0) continue;
@@ -76,6 +78,8 @@ export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
         return;
       }
       const good = o.items.filter(usable);
+      returnedAll += o.returned;
+      for (const it of o.items) if (it.observed_at && !good.includes(it) && (!newestRejected || it.observed_at > newestRejected)) newestRejected = it.observed_at;
       attempts.push({
         tool,
         layer: n + 1,
@@ -96,6 +100,10 @@ export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
     minimum: spec.minimum,
     items,
     attempts,
-    absence: items.length === 0 ? `searched ${[...new Set(searched)].join(", ") || "no tool (identifier not found)"}: nothing found` : null,
+    // "Returned but none usable" is a finding in itself (Gong's X account: newest post 2024-09-19, 2026-10-29 run).
+    absence:
+      items.length === 0
+        ? `searched ${[...new Set(searched)].join(", ") || "no tool (identifier not found)"}: ${returnedAll === 0 ? "nothing found" : `${returnedAll} returned, none usable${newestRejected ? `; newest dated ${newestRejected}` : ""}`}`
+        : null,
   };
 }

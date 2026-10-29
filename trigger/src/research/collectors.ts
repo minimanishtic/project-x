@@ -7,7 +7,7 @@ import { detectAts } from "@app/integrations/jobs";
 import {
   capterraReviews, companyPeople, crawl, g2Reviews, g2ReviewsFallback, g2ReviewsThird, googleAds, googleAdsFallback, googleSearch,
   hackerNews, homepage, linkedinAds, linkedinAdsById, linkedinAdsByName, linkedinCompany, linkedinCompanyPosts, linkedinCompanyPostsFallback, metaAds, metaAdsByPage, personPosts,
-  personPostsFallback, personComments, personProfiles, personProfilesFallback, companyRecruiters, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
+  personPostsFallback, personComments, personProfiles, personProfilesFallback, companyRecruiters, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, socialFromSearch, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
   wayback, webFetch, xPosts, xPostsFallback, youtube, youtubeFallback,
   type NeedSpec, type Person, type ToolCall, type ToolEnv,
 } from "@app/integrations/research";
@@ -49,12 +49,15 @@ export async function discoverTarget(d: ResearchDeps, name: string, domain: stri
   const home = await homepage(d.env, domain);
   const links = home?.links ?? [];
   const social = socialLinks(links);
-  const search = await googleSearch(d.env, "identifiers", [`site:g2.com/products ${name}`, `site:capterra.com/p ${name}`, `site:trustradius.com/products ${name}`]).run().catch(() => ({ items: [], returned: 0, costUsd: 0 }));
+  // Accounts the homepage does not link are searched for in the same search run.
+  const extra = [...(social.youtube_url ? [] : [`site:youtube.com ${name} ${domain}`]), ...(social.x_handle ? [] : [`site:x.com ${name} ${domain}`])];
+  const search = await googleSearch(d.env, "identifiers", [`site:g2.com/products ${name}`, `site:capterra.com/p ${name}`, `site:trustradius.com/products ${name}`, ...extra]).run().catch(() => ({ items: [], returned: 0, costUsd: 0 }));
   const sites = reviewSiteUrls(search.items, name);
+  const found = socialFromSearch(search.items, name);
   const careers = siteLinks(links, domain, /\/(careers|jobs|join)/i, 1)[0] ?? null;
   const li = social.linkedin_url ? await linkedinCompany(d.env, social.linkedin_url) : { id: null, employee_count: null, item: null, costUsd: 0 };
   return {
-    target: { name, domain, ...social, ...sites, careers_url: careers, linkedin_id: li.id, employee_count: li.employee_count },
+    target: { name, domain, ...social, x_handle: social.x_handle ?? found.x_handle, youtube_url: social.youtube_url ?? found.youtube_url, ...sites, careers_url: careers, linkedin_id: li.id, employee_count: li.employee_count },
     links,
     linkedinPage: li.item,
     costUsd: (home?.costUsd ?? 0) + search.costUsd + li.costUsd,

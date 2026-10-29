@@ -1,6 +1,8 @@
 // Free official sources for research (D192): Wayback, SEC EDGAR, Hacker News, and a plain GET for the last page layer.
 // Docs (accessed 2026-10-28):
 //   Wayback availability: https://archive.org/help/wayback_api.php  GET https://archive.org/wayback/available?url=&timestamp=YYYYMMDD
+//   Wayback CDX: https://github.com/internetarchive/wayback/tree/master/wayback-cdx-server
+//     GET https://web.archive.org/cdx/search/cdx?url=&from=&to=&output=json&filter=statuscode:200&filter=mimetype:text/html
 //   EDGAR: https://www.sec.gov/search-filings/edgar-application-programming-interfaces
 //     GET https://www.sec.gov/files/company_tickers.json ; GET https://data.sec.gov/submissions/CIK##########.json
 //     Fair access: at most 10 requests per second and a User-Agent naming the requester with a contact address.
@@ -52,16 +54,32 @@ export class FreeSources {
     private readonly fetchImpl: Fetch = fetch,
   ) {}
 
-  /** Closest Wayback snapshot to a date, or null. */
+  /**
+   * Closest Wayback snapshot to a date, or null. The CDX index first: the availability endpoint answered 429 to every
+   * request from one IP for a whole run while CDX answered normally (Gong run, 2026-10-29). Availability is the fallback.
+   */
   async wayback(url: string, date: string, ctx: CallContext): Promise<WaybackSnapshot | null> {
     const stamp = date.replaceAll("-", "").slice(0, 8);
     return callVendor(this.rt, {
       vendor: "wayback",
       operation: "available",
-      request: { url, stamp },
+      request: { url, stamp, v: 2 },
       ctx,
       cacheTtlHours: 24 * 7,
       live: async () => {
+        const snap = (ts: string, original = url) => ({ url: `https://web.archive.org/web/${ts}/${original}`, timestamp: ts, raw_url: `https://web.archive.org/web/${ts}id_/${original}` });
+        const target = Date.parse(date);
+        const from = new Date(target - 60 * 86_400_000).toISOString().slice(0, 10).replaceAll("-", "");
+        const to = new Date(target + 60 * 86_400_000).toISOString().slice(0, 10).replaceAll("-", "");
+        try {
+          const r = await getText(this.fetchImpl, "wayback", `https://web.archive.org/cdx/search/cdx?url=${encodeURIComponent(url)}&from=${from}&to=${to}&output=json&filter=statuscode:200&filter=mimetype:text/html&limit=200`);
+          const rows = (r.text.trim() ? (JSON.parse(r.text) as string[][]) : []).slice(1);
+          const at = (ts: string) => Date.parse(`${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`);
+          const best = rows.filter((x) => x[1] && x[2]).sort((a, b) => Math.abs(at(a[1]!) - target) - Math.abs(at(b[1]!) - target))[0];
+          if (best) return { result: snap(best[1]!, best[2]!), units: 1, costUsd: 0 };
+        } catch {
+          /* availability endpoint below */
+        }
         const r = await getText(this.fetchImpl, "wayback", `https://archive.org/wayback/available?url=${encodeURIComponent(url)}&timestamp=${stamp}`);
         const body = JSON.parse(r.text) as { archived_snapshots?: { closest?: { url?: string; timestamp?: string; available?: boolean } } };
         const c = body.archived_snapshots?.closest;

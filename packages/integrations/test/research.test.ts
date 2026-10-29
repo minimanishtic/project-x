@@ -6,7 +6,7 @@ import type { EvidenceItem } from "@app/schemas";
 import { FixtureStore, MemoryLedger } from "../src/base";
 import {
   ApifyActorRunner, FreeSources, SpendGuard, capterraReviews, formDSummary, cleanMarkdown, dedupeKey, dropPersonalFields, g2Reviews, metaAds, normaliseName,
-  reviewSiteUrls, runNeed, scrubText, siteLinks, socialLinks, toDay, type ToolCall, type ToolEnv,
+  reviewSiteUrls, runNeed, scrubText, siteLinks, socialFromSearch, socialLinks, toDay, type ToolCall, type ToolEnv,
 } from "../src/research";
 
 const ctx = { userId: null, campaignId: null, step: "research" };
@@ -109,7 +109,18 @@ describe("runNeed layers (D192 to D194)", () => {
       layers: [() => [tool("a", [item("https://r.test/1", "short")])], () => [tool("b", [], true)]],
     });
     expect(r.attempts.map((a) => a.status)).toEqual(["thin", "failed"]);
-    expect(r.absence).toBe("searched a, b: nothing found");
+    expect(r.absence).toBe("searched a, b: 1 returned, none usable; newest dated 2026-10-01");
+  });
+
+  it("dates the newest rejected item, so a dormant account reads as a finding", async () => {
+    const r = await runNeed({
+      need: "x_posts",
+      collector: "company_says",
+      minimum: 10,
+      usable: (i) => (i.observed_at ?? "") >= "2026-05-01",
+      layers: [() => [tool("x", [item("https://x.test/1", undefined, { observed_at: "2024-09-19" }), item("https://x.test/2", undefined, { observed_at: "2022-03-18" })])]],
+    });
+    expect(r.absence).toBe("searched x: 2 returned, none usable; newest dated 2024-09-19");
   });
 
   it("says when no tool could run because an identifier was missing", async () => {
@@ -180,6 +191,20 @@ describe("identifiers from links and search (code)", () => {
     expect(s).toEqual({ linkedin_url: "https://www.linkedin.com/company/vanta-security/", x_handle: "TrustVanta", youtube_url: "https://www.youtube.com/channel/UCv7", facebook_url: "https://www.facebook.com/TrustVanta/" });
   });
 
+  it("finds unlinked X and YouTube accounts in search results, skipping staff and namesakes", () => {
+    const results = [
+      { url: "https://x.com/LindaMLian", title: "Linda Lian (@LindaMLian) / X" },
+      { url: "https://x.com/CommonRoomHQ/status/1894475035676442752", title: "Post" },
+      { url: "https://x.com/CommonRoomHQ", title: "Common Room (@CommonRoomHQ)" },
+      { url: "https://www.youtube.com/watch?v=1ozebGn-aBQ", title: "Common Room- Product Demo" },
+      { url: "https://music.youtube.com/@commonroomviewspodcast", title: "The 'Common Room Views' Podcast" },
+      { url: "https://www.youtube.com/@CommonRoomHQ", title: "Common Room by Zoom" },
+    ];
+    expect(socialFromSearch(results, "Common Room")).toEqual({ x_handle: "CommonRoomHQ", youtube_url: "https://www.youtube.com/@CommonRoomHQ" });
+    expect(socialFromSearch([{ url: "https://www.youtube.com/channel/UCYWrNEL35ocP3vDM7B77Spw/videos", title: "Gong.io" }], "Gong").youtube_url).toBe("https://www.youtube.com/channel/UCYWrNEL35ocP3vDM7B77Spw");
+    expect(socialFromSearch([{ url: "https://www.youtube.com/@factadventures-ex4wy", title: "SpaceAtlas" }], "Gong")).toEqual({ x_handle: null, youtube_url: null });
+  });
+
   it("picks review-site product pages that match the company name", () => {
     const r = reviewSiteUrls(
       [{ url: "https://www.g2.com/products/vantage/reviews" }, { url: "https://www.g2.com/products/vanta/reviews" }, { url: "https://www.capterra.com/p/211459/Vanta/" }, { url: "https://www.trustradius.com/products/vanta/reviews" }],
@@ -200,8 +225,15 @@ describe("identifiers from links and search (code)", () => {
 });
 
 describe("free sources", () => {
-  it("returns the closest Wayback snapshot with a raw page URL", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(json({ archived_snapshots: { closest: { available: true, url: "http://web.archive.org/web/20251028000000/https://vanta.com/", timestamp: "20251028000000" } } }));
+  it("picks the CDX capture closest to the date", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json([["urlkey", "timestamp", "original"], ["com,vanta)/", "20250901120000", "https://www.vanta.com/"], ["com,vanta)/", "20251025080000", "https://www.vanta.com/"]]));
+    const snap = await new FreeSources(await rt(), undefined, fetchImpl).wayback("https://vanta.com/", "2025-10-28", ctx);
+    expect(String(fetchImpl.mock.calls[0]![0])).toContain("web.archive.org/cdx/search/cdx?url=https%3A%2F%2Fvanta.com%2F&from=20250829&to=20251227");
+    expect(snap).toEqual({ url: "https://web.archive.org/web/20251025080000/https://www.vanta.com/", timestamp: "20251025080000", raw_url: "https://web.archive.org/web/20251025080000id_/https://www.vanta.com/" });
+  });
+
+  it("falls back to the availability endpoint when CDX fails", async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 404 })).mockResolvedValue(json({ archived_snapshots: { closest: { available: true, url: "http://web.archive.org/web/20251028000000/https://vanta.com/", timestamp: "20251028000000" } } }));
     const snap = await new FreeSources(await rt(), undefined, fetchImpl).wayback("https://vanta.com/", "2025-10-28", ctx);
     expect(snap).toEqual({ url: "http://web.archive.org/web/20251028000000/https://vanta.com/", timestamp: "20251028000000", raw_url: "https://web.archive.org/web/20251028000000id_/https://vanta.com/" });
   });

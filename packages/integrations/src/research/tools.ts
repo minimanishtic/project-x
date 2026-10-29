@@ -652,6 +652,21 @@ export function socialLinks(links: string[]): SocialLinks {
   };
 }
 
+/**
+ * Social accounts the homepage does not link (Gong's YouTube, Common Room's X; 2026-10-29 runs), from
+ * "site:youtube.com" and "site:x.com" search results. A handle must contain the company name, or the result title
+ * must, so staff profiles and namesakes are skipped.
+ */
+export function socialFromSearch(results: { url: string; title?: string | null }[], companyName: string): Pick<SocialLinks, "x_handle" | "youtube_url"> {
+  const word = companyName.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const norm = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  const pick = (re: RegExp, handle: (m: RegExpExecArray) => string) =>
+    results.map((r) => ({ r, m: re.exec(r.url) })).find(({ r, m }) => m && (norm(handle(m)).includes(word) || norm(r.title).startsWith(word)))?.m ?? null;
+  const x = pick(/^https?:\/\/(www\.)?(x|twitter)\.com\/(?!intent|share|home|search|i\/)([A-Za-z0-9_]{1,15})\/?(\?|$)/i, (m) => m[3]!);
+  const yt = pick(/^https?:\/\/(www\.)?youtube\.com\/(channel\/[^/?#]+|@[^/?#]+|c\/[^/?#]+|user\/[^/?#]+)\/?([a-z]+\/?)?(\?|$)/i, (m) => m[2]!);
+  return { x_handle: x ? x[3]! : null, youtube_url: yt ? `https://www.youtube.com/${yt[2]}` : null };
+}
+
 /** Review-site product pages from search results ("site:g2.com/products <name>" and similar). */
 export function reviewSiteUrls(results: { url: string }[], companyName: string): { g2_url: string | null; capterra_url: string | null; trustradius_url: string | null } {
   const word = companyName.toLowerCase().replace(/[^a-z0-9]+/g, "");
