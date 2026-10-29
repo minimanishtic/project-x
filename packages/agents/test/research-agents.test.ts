@@ -187,7 +187,8 @@ describe("writer quality checks (D200)", async () => {
     const llm = new ScriptedLlm({ A8: [{ v: 1 }, { v: 2 }] });
     let calls = 0;
     await runWithCritic(def, {}, { llm, engine, call: { userId: null, campaignId: null, step: "s" } }, async () => (calls++ === 0 ? { pass: false, reasons: ['[facts] "x" is not in the evidence'] } : { pass: true, reasons: [] }));
-    const second = llm.requests[1]!.user;
+    expect(llm.requests[1]!.user).toBe(llm.requests[0]!.user); // stable input, read from the prompt cache (D203)
+    const second = llm.requests[1]!.userTail!;
     expect(second).toContain('<previous_draft>\n{"v":1}');
     expect(second).toContain("Keep every other sentence exactly as it is");
     expect(second).toContain('[facts] "x" is not in the evidence');
@@ -197,7 +198,7 @@ describe("writer quality checks (D200)", async () => {
     const def = { id: "A8" as const, name: "t", promptVersion: "t", tier: "mid" as const, input: z.any(), output: z.object({ v: z.number() }), budget: { maxOutputTokens: 10, maxUserChars: 1000 }, system: () => "s", user: () => "u", check: () => ["bad quote"] };
     const llm = new ScriptedLlm({ A8: [{ v: 1 }, { v: 2 }] });
     const err = await runAgent(def, {}, { llm, engine, call: { userId: null, campaignId: null, step: "s" } }).catch((e) => e);
-    expect(llm.requests[1]!.user).toContain('<previous_draft>\n{"v":1}');
+    expect(llm.requests[1]!.userTail).toContain('<previous_draft>\n{"v":1}');
     expect(err.draft).toEqual({ v: 2 });
   });
 

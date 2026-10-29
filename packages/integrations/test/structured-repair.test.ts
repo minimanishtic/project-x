@@ -90,8 +90,11 @@ describe("ClaudeAdapter structured output (D179)", () => {
     const res = await new ClaudeAdapter(r, "key", undefined, c).structured(req);
     expect(res.output.summary).toBe("fixed");
     expect(parse).toHaveBeenCalledTimes(2);
-    const second = parse.mock.calls[1]![0] as { messages: { content: string }[] };
-    expect(second.messages[0]!.content).toMatch(/failed validation[\s\S]*summary/);
+    const second = parse.mock.calls[1]![0] as { messages: { content: { text: string }[] }[] };
+    const first = parse.mock.calls[0]![0] as { messages: { content: { text: string }[] }[] };
+    // Same input block (read from the prompt cache), correction in a tail block (D203).
+    expect(second.messages[0]!.content[0]!.text).toBe(first.messages[0]!.content[0]!.text);
+    expect(second.messages[0]!.content[1]!.text).toMatch(/failed validation[\s\S]*summary/);
     expect(r.ledger.entries).toHaveLength(2); // both calls were paid and logged
   });
 

@@ -51,7 +51,8 @@ export const MODEL_TIERS: Record<ModelTier, ModelSpec> = {
   mid: {
     id: "claude-sonnet-5-5",
     label: "Claude Sonnet 5.5",
-    price: { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.2 },
+    // Cache reads are 0.05x input on Sonnet 5.5 and Opus 5.5 (https://platform.claude.com/docs/en/build-with-claude/prompt-caching, read 2026-10-29).
+    price: { input: 2, output: 10, cacheWrite5m: 2.5, cacheWrite1h: 4, cacheRead: 0.1 },
     thinking: "adaptive",
     defaultEffort: "high",
     maxOutputTokens: 128_000,

@@ -23,7 +23,7 @@ describe("model routing", () => {
       cache_read_input_tokens: 500_000,
       server_tool_use: { web_search_requests: 3 },
     });
-    // 2 + 1 (output 0.1M x 10) + 0.5 (0.2M x 2.5) + 0.1 (0.5M x 0.2) + 0.03
-    expect(usd).toBeCloseTo(3.63, 6);
+    // 2 + 1 (output 0.1M x 10) + 0.5 (0.2M x 2.5) + 0.05 (0.5M x 0.1, cache read 0.05x input) + 0.03
+    expect(usd).toBeCloseTo(3.58, 6);
   });
 });

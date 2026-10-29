@@ -92,8 +92,9 @@ export async function runAgent<I, O>(
     : "";
   const fullUser = def.user(input, actx.engine);
   const inputCutChars = Math.max(0, fullUser.length - def.budget.maxUserChars);
-  const baseUser = fitToBudget(fullUser, def.budget.maxUserChars) + feedback;
-  let user = baseUser;
+  // The stable input stays identical across attempts and revisions; feedback goes in a separate tail block (D203).
+  const baseUser = fitToBudget(fullUser, def.budget.maxUserChars);
+  let tail = feedback.trim();
   let cost = 0;
   let searches = 0;
   const searchErrors: string[] = [];
@@ -104,7 +105,8 @@ export async function runAgent<I, O>(
       agent: def.id,
       promptVersion: def.promptVersion,
       system,
-      user,
+      user: baseUser,
+      userTail: tail || undefined,
       schema: def.output,
       maxTokens: def.budget.maxOutputTokens,
       effort: def.effort,
@@ -135,7 +137,8 @@ export async function runAgent<I, O>(
     }
     if (attempt === 2) throw new AgentNeedsHumanError(def.id, errors, res.output);
     // Code checks failed: revise the same draft, so the parts that passed stay as they were (D200).
-    user = `${baseUser}\n\n${reviseBlock(res.output, errors, "Your previous answer failed these code checks.")}`;
+    // Revise the latest draft against everything still open: the reviewer's reasons (if any) and the failed code checks.
+    tail = reviseBlock(res.output, [...reviewerFeedback, ...errors], reviewerFeedback.length ? "A reviewer rejected an earlier draft and this draft failed code checks." : "Your previous answer failed these code checks.");
   }
   throw new AgentNeedsHumanError(def.id, [`unreachable after ${last ? "result" : "no result"}`]);
 }

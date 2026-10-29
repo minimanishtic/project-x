@@ -23,6 +23,11 @@ export interface StructuredRequest<S extends z.ZodType> {
   system: string;
   /** Volatile content last (company context, fetched pages as quoted data). */
   user: string;
+  /**
+   * Reviewer feedback or a revise request added on a retry. Sent as its own block after `user`, so a retry reads the
+   * unchanged system prompt and `user` from the prompt cache (D203).
+   */
+  userTail?: string;
   schema: S;
   maxTokens: number;
   effort?: Effort;
@@ -162,8 +167,9 @@ export class ClaudeAdapter {
     // Replayed fixtures are never corrected: a stored answer that no longer validates is schema drift and must fail loudly.
     if (!checked.ok && this.rt.mode !== "replay") {
       // One corrective retry for what cannot be repaired by cutting or clamping (missing field, wrong type, too short).
-      const user = `${req.user}\n\nYour previous answer failed validation:\n${checked.issues.map((i) => `- ${i}`).join("\n")}\nReturn the complete answer again with these fields fixed.`;
-      const second = await this.fetchResilient(spec, req, user, format);
+      // The correction goes in the tail block, so the system prompt and input are read from the prompt cache (D203).
+      const correction = `Your previous answer failed validation:\n${checked.issues.map((i) => `- ${i}`).join("\n")}\nReturn the complete answer again with these fields fixed.`;
+      const second = await this.fetchResilient(spec, { ...req, userTail: [req.userTail, correction].filter(Boolean).join("\n\n") }, req.user, format);
       paid += second.paidUsd;
       raw = { ...second, usage: addUsage(raw.usage, second.usage) };
       checked = repairStructured(req.schema, raw.output);
@@ -257,7 +263,15 @@ export class ClaudeAdapter {
       // Automatic prompt caching of the stable prefix.
       cache_control: { type: "ephemeral" as const },
       system: req.system,
-      messages: [{ role: "user" as const, content: req.user }],
+      // The user message is always text blocks: the stable input, then any retry feedback. Top-level automatic caching
+      // marks the last block; on a retry the cache walks back one block and reads everything up to the stable input.
+      // https://platform.claude.com/docs/en/build-with-claude/prompt-caching (automatic caching, prefix lookback)
+      messages: [
+        {
+          role: "user" as const,
+          content: [{ type: "text" as const, text: req.user }, ...(req.userTail ? [{ type: "text" as const, text: req.userTail }] : [])],
+        },
+      ],
       ...(tools.length ? { tools } : {}),
       ...(spec.thinking === "adaptive" ? { thinking: { type: "adaptive" as const } } : {}),
       output_config: {

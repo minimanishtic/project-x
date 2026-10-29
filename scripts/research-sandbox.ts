@@ -251,10 +251,10 @@ async function main() {
     }
   } finally {
     const settled = await apify.settledCostUsd().catch(() => null);
-    const rows = [...llm.rows.values()].map((x) => `${x.step},${x.agent},${x.model},${x.calls},${x.input_tokens},${x.output_tokens},${x.web_searches},${x.usd.toFixed(4)}`);
+    const rows = [...llm.rows.values()].map((x) => `${x.step},${x.agent},${x.model},${x.calls},${x.input_tokens},${x.output_tokens},${x.web_searches},${x.usd.toFixed(4)},${x.cache_read_tokens ?? 0}`);
     out(
       "90-cost.csv",
-      ["step,agent,model,calls,input_tokens,output_tokens,web_searches,usd", ...rows, `apify-research-settled,,,${settled?.runs ?? ""},,,,${settled ? settled.usd.toFixed(4) : "unread"}`, `apify-job-boards-estimate,,,,,,,${Math.max(0, ledger.entries.filter((e) => e.vendor === "apify" && !e.isFixture).reduce((t, e) => t + e.costUsd, 0) - guard.spentUsd).toFixed(4)}`].join("\n"),
+      ["step,agent,model,calls,input_tokens,output_tokens,web_searches,usd,cache_read_tokens", ...rows, `apify-research-settled,,,${settled?.runs ?? ""},,,,${settled ? settled.usd.toFixed(4) : "unread"}`, `apify-job-boards-estimate,,,,,,,${Math.max(0, ledger.entries.filter((e) => e.vendor === "apify" && !e.isFixture).reduce((t, e) => t + e.costUsd, 0) - guard.spentUsd).toFixed(4)}`].join("\n"),
     );
     log(costs());
     if (settled) log(`Apify research settled after the run: $${settled.usd.toFixed(4)} over ${settled.runs} runs${settled.unread ? ` (${settled.unread} could not be read)` : ""}`);

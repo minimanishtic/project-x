@@ -31,7 +31,7 @@ describe("runAgent", () => {
     const llm = new ScriptedLlm({ A2: [{ words: 5 }, { words: 2 }] });
     const r = await runAgent(Echo, { text: "hello world" }, { llm, engine, call });
     expect(r.attempts).toBe(2);
-    expect(llm.requests[1]!.user).toContain("expected 2 words, got 5");
+    expect(llm.requests[1]!.userTail).toContain("expected 2 words, got 5");
   });
 
   it("routes to a human after two failed checks", async () => {
@@ -59,7 +59,7 @@ describe("runWithCritic", () => {
     const verdicts = [{ pass: false, reasons: ["too generic"] }, { pass: true, reasons: [] }];
     const r = await runWithCritic(Echo, { text: "hello world" }, { llm, engine, call }, async () => verdicts.shift()!);
     expect(r.critic.pass).toBe(true);
-    expect(llm.requests[1]!.user).toContain("too generic");
+    expect(llm.requests[1]!.userTail).toContain("too generic");
   });
 
   it("sends to the admin queue when the critic fails twice", async () => {

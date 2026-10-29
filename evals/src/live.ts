@@ -67,6 +67,8 @@ export interface StepCost {
   output_tokens: number;
   web_searches: number;
   usd: number;
+  /** Input tokens read from the prompt cache (included in input_tokens), D203. */
+  cache_read_tokens?: number;
 }
 
 /** Wraps the Claude client and records tokens, searches and cost per step and agent. */
@@ -82,6 +84,7 @@ export class MeteredLlm implements LlmClient {
     row.calls++;
     row.input_tokens += (r.usage.input_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0);
     row.output_tokens += r.usage.output_tokens ?? 0;
+    row.cache_read_tokens = (row.cache_read_tokens ?? 0) + (r.usage.cache_read_input_tokens ?? 0);
     row.web_searches += r.usage.server_tool_use?.web_search_requests ?? 0;
     row.usd += r.costUsd;
     this.rows.set(key, row);
