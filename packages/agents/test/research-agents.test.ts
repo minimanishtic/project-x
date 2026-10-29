@@ -142,3 +142,64 @@ describe("writer and critic realigned to the research (D198)", async () => {
     expect(err.draft).toEqual({ v: 2 });
   });
 });
+
+describe("writer quality checks (D200)", async () => {
+  const { checkQuotes, checkSentenceCitations, quotedSpans, runAgent, runWithCritic, ScriptedLlm } = await import("../src");
+  const { z } = await import("zod");
+  const claim = (id: string, text: string) => ({ id, section: "product_signals" as const, text, source_url: `https://a.test/${id}`, observed_at: "2026-10-01", source_title: null });
+  const brief = { company_domain: "a.test", company_tier: "unclear" as const, verdict: "unverified" as const, verdict_summary: "", claims: [claim("c1", 'A G2 reviewer titled a review "Great tech, but costs can add up fast".'), claim("c2", "The page shows a 'Last chance to register' banner.")], limited_sources: false, dropped_claims: 0, generated_at: "" };
+  const input = { company_name: "Acme", template_id: "t", template: "", problem: { statement: "p", evidence_claim_ids: ["c1"], matching_win_id: "w", why_credible: "x" }, brief, matching_win: { id: "w", text: "win" } };
+  const out = (what_i_see: string, ids = ["c1"]) => ({
+    sections: { headline: "h", why_now: "Now.", what_you_do_well: "Well.", what_i_see, sample_asset: "Card: Will only engineers be able to use it?", next_90_days: "Days 1-30: test.", questions: "1. Q?", who_i_am: "Me." },
+    headings: {} as never,
+    hypotheses: [{ hypothesis: "h", basis: "b", innocent_alternative: "i", confidence: "likely", test_30_day: "t" }],
+    note: "n",
+    citation_claim_ids: ids,
+  });
+
+  it("finds quoted passages of three or more words", () => {
+    expect(quotedSpans('He wrote “costs can add up fast” and "ok".')).toEqual(["costs can add up fast"]);
+  });
+
+  it("passes exact quotes from cited claims, curly or straight", () => {
+    expect(checkQuotes(input as never, out("A reviewer wrote “costs can add up fast” [c1].") as never)).toEqual([]);
+  });
+
+  it("fails a made-up quote and a quote from a claim the brief does not cite", () => {
+    const made = checkQuotes(input as never, out('Teams ask "Will only engineers be able to use it?" [c1].') as never);
+    expect(made[0]).toMatch(/not word for word in any claim/);
+    const uncited = checkQuotes(input as never, out('The banner says "Last chance to register" [c1].') as never);
+    expect(uncited[0]).toMatch(/is in claim c2, which the brief does not cite/);
+  });
+
+  it("needs a claim id on every fact sentence with a number or quote", () => {
+    const errs = checkSentenceCitations(out("1. The page lists 897 openings. These are single reviews and posts.\n2. A reviewer wrote “costs can add up fast” [c1].") as never);
+    expect(errs).toHaveLength(1);
+    expect(errs[0]).toMatch(/897 openings/);
+  });
+
+  it("revises the rejected draft in place after a critic failure", async () => {
+    const def = { id: "A8" as const, name: "t", promptVersion: "t", tier: "mid" as const, input: z.any(), output: z.object({ v: z.number() }), budget: { maxOutputTokens: 10, maxUserChars: 1000 }, system: () => "s", user: () => "u" };
+    const llm = new ScriptedLlm({ A8: [{ v: 1 }, { v: 2 }] });
+    let calls = 0;
+    await runWithCritic(def, {}, { llm, engine, call: { userId: null, campaignId: null, step: "s" } }, async () => (calls++ === 0 ? { pass: false, reasons: ['[facts] "x" is not in the evidence'] } : { pass: true, reasons: [] }));
+    const second = llm.requests[1]!.user;
+    expect(second).toContain('<previous_draft>\n{"v":1}');
+    expect(second).toContain("Keep every other sentence exactly as it is");
+    expect(second).toContain('[facts] "x" is not in the evidence');
+  });
+
+  it("revises in place after a code-check failure, and keeps the draft if it fails twice", async () => {
+    const def = { id: "A8" as const, name: "t", promptVersion: "t", tier: "mid" as const, input: z.any(), output: z.object({ v: z.number() }), budget: { maxOutputTokens: 10, maxUserChars: 1000 }, system: () => "s", user: () => "u", check: () => ["bad quote"] };
+    const llm = new ScriptedLlm({ A8: [{ v: 1 }, { v: 2 }] });
+    const err = await runAgent(def, {}, { llm, engine, call: { userId: null, campaignId: null, step: "s" } }).catch((e) => e);
+    expect(llm.requests[1]!.user).toContain('<previous_draft>\n{"v":1}');
+    expect(err.draft).toEqual({ v: 2 });
+  });
+
+  it("asks the critic to quote the failing sentence", async () => {
+    const { A13Critic } = await import("../src");
+    const sys = A13Critic.system({ kind: "assignment", draft: "d", evidence: { company: "A", problem: "p", claims: [{ id: "c1", text: "t", source_url: "https://a.test", observed_at: "2026-10-01" }], matching_win: "w", template_id: "t", template_guidance: null } } as never, engine);
+    expect(sys).toContain("quote the exact sentence or table row that fails");
+  });
+});

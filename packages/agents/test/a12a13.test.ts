@@ -92,7 +92,7 @@ describe("A13 critic gate", () => {
     const r = await runWithCritic({ ...A12OutreachWriter, check: undefined }, input, actx, critic);
     expect(r.critic.pass).toBe(true);
     expect(llm.requests.filter((q) => q.agent === "A13")).toHaveLength(1);
-    expect(llm.requests[1]!.user).toContain("reviewer_feedback");
+    expect(llm.requests[1]!.user).toContain("<revise>");
   });
 
   const evidence = { company: "Acme", problem: "Signup has 6 steps.", claims, matching_win: input.matching_win };

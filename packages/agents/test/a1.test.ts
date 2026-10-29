@@ -78,6 +78,6 @@ describe("A1 Profile Parser", () => {
     bad.roles[0]!.bullets[0]!.text = "Lifted conversion by 40% for 9M users.";
     const llm = new ScriptedLlm({ A1: [bad, bad] });
     await expect(runAgent(A1ProfileParser, { cvText: CV }, { llm, engine, call })).rejects.toBeInstanceOf(AgentNeedsHumanError);
-    expect(llm.requests[1]!.user).toContain("previous_attempt_problems");
+    expect(llm.requests[1]!.user).toContain("failed these code checks");
   });
 });

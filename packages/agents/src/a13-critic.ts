@@ -62,6 +62,7 @@ The writer was given this checklist. Fail the brief if any item is not met. An i
 ${checklist.map((x) => `- [${x.id}] ${x.text}`).join("\n")}
 Also fail it if it states something the evidence does not support, or overstates the candidate's win.
 Fail it only for these reasons. Start each reason with the id it concerns in brackets, for example [sameness], or [facts] for a fact problem. A suggestion that is not a failure starts with "Suggestion:".
+In each reason, quote the exact sentence or table row that fails and say what would fix it, so the writer can change only that.
 Score 0 to 10 for how useful and credible a hiring manager would find it.`;
   },
   email: (engine) => `You review a cold email a job seeker will send to a hiring manager. The signature is added by code and is included in the draft you see.
@@ -76,7 +77,7 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v7",
+  promptVersion: "a13-v8",
   tier: "small",
   input: A13Input,
   output: A13Output,

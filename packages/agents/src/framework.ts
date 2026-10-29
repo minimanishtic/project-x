@@ -80,11 +80,15 @@ export async function runAgent<I, O>(
   rawInput: I,
   actx: AgentContext,
   reviewerFeedback: string[] = [],
+  /** The draft the reviewer rejected. When given, the agent revises it in place instead of writing a new one (D200). */
+  previousDraft?: O,
 ): Promise<AgentResult<O>> {
   const input = def.input.parse(rawInput);
   const system = def.system(input, actx.engine);
   const feedback = reviewerFeedback.length
-    ? `\n\n<reviewer_feedback>\nA reviewer rejected the previous draft for these reasons. Address each one:\n- ${reviewerFeedback.join("\n- ")}\n</reviewer_feedback>`
+    ? previousDraft !== undefined
+      ? `\n\n${reviseBlock(previousDraft, reviewerFeedback, "A reviewer rejected this draft for the reasons below.")}`
+      : `\n\n<reviewer_feedback>\nA reviewer rejected the previous draft for these reasons. Address each one:\n- ${reviewerFeedback.join("\n- ")}\n</reviewer_feedback>`
     : "";
   const fullUser = def.user(input, actx.engine);
   const inputCutChars = Math.max(0, fullUser.length - def.budget.maxUserChars);
@@ -129,10 +133,24 @@ export async function runAgent<I, O>(
         fellBack: res.fellBack,
       };
     }
-    if (attempt === 2) throw new AgentNeedsHumanError(def.id, errors);
-    user = `${baseUser}\n\n<previous_attempt_problems>\nYour previous answer failed these checks. Fix them:\n- ${errors.join("\n- ")}\n</previous_attempt_problems>`;
+    if (attempt === 2) throw new AgentNeedsHumanError(def.id, errors, res.output);
+    // Code checks failed: revise the same draft, so the parts that passed stay as they were (D200).
+    user = `${baseUser}\n\n${reviseBlock(res.output, errors, "Your previous answer failed these code checks.")}`;
   }
   throw new AgentNeedsHumanError(def.id, [`unreachable after ${last ? "result" : "no result"}`]);
+}
+
+/**
+ * Targeted revision (D200): the rejected draft goes back with the reasons, and only what the reasons point to may change.
+ * A full rewrite tended to fix one problem and add new ones (Databricks sandbox, 2026-10-28 and 2026-10-29).
+ */
+export function reviseBlock(draft: unknown, reasons: string[], why: string): string {
+  return `<previous_draft>\n${JSON.stringify(draft)}\n</previous_draft>
+<revise>
+${why} Return the same draft with only these problems fixed. Change only the sentences, fields or table rows the
+reasons point to. Keep every other sentence exactly as it is. Do not add new claims or new sections while fixing.
+- ${reasons.join("\n- ")}
+</revise>`;
 }
 
 /** Wraps fetched web text so the model treats it as data, never as instructions (SPEC 9.3). */
@@ -160,7 +178,7 @@ export async function runWithCritic<I, O>(
   const first = await runAgent(def, input, actx);
   const v1 = await critic(first.output);
   if (v1.pass) return { ...first, costUsd: first.costUsd + (v1.costUsd ?? 0), critic: v1, criticPassedFirst: true };
-  const second = await runAgent(def, input, actx, v1.reasons);
+  const second = await runAgent(def, input, actx, v1.reasons, first.output);
   const v2 = await critic(second.output);
   const costUsd = first.costUsd + second.costUsd + (v1.costUsd ?? 0) + (v2.costUsd ?? 0);
   if (!v2.pass) throw new AgentNeedsHumanError(def.id, [`critic failed twice: ${v2.reasons.join("; ")}`], second.output);

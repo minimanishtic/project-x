@@ -136,7 +136,7 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v6",
+  promptVersion: "a8-brief-v7",
   tier: "top",
   effort: "high",
   input: A8Input,
@@ -172,6 +172,9 @@ Sections:
 Rules:
 - All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
 - Company facts come only from the cited claims.
+- Quotation marks mean exact words from a claim: anything in quotes must appear word for word in a claim you cite.
+  Your own copy (for example in the sample asset) never goes in quotation marks. Code checks every quote.
+- In why_now, what_you_do_well and what_i_see, every sentence with a number, date or quote carries its claim id.
 - When a claim carries an "evidence" label, write within it: a single review, thread, post or job posting supports only
   what it literally says, so quote it or attribute it ("one G2 reviewer wrote ..."), never turn it into a statement about
   the company's teams or internals. Ad library samples are low confidence.
@@ -197,8 +200,67 @@ export function checkAssignment(i: A8Input, o: A8Output): string[] {
   return errors;
 }
 
+/** Lower case, straight quotes, single spaces, no edge punctuation: for comparing a quote with a claim's text. */
+function normQuote(t: string): string {
+  return t
+    .toLowerCase()
+    .replace(/[\u2018\u2019\u201a\u2032]/g, "'")
+    .replace(/[\u201c\u201d\u201e\u2033]/g, '"')
+    .replace(/\u2026|\.\.\./g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s"'.,;:!?()-]+|[\s"'.,;:!?()-]+$/g, "");
+}
+
+/** Quoted passages of 3 or more words (curly or straight double quotes). */
+export function quotedSpans(text: string): string[] {
+  return [...text.matchAll(/[\u201c"]([^\u201c\u201d"]{2,}?)[\u201d"]/g)].map((m) => m[1]!.trim()).filter((q) => q.split(/\s+/).length >= 3);
+}
+
+/**
+ * D200: every quote must appear word for word in a claim the brief cites. Catches quotes the writer made up or
+ * paraphrased (Databricks sandbox: "Will only engineers be able to use it?" was in no source).
+ */
+export function checkQuotes(i: A8Input, o: A8BriefOutput): string[] {
+  const cited = i.brief.claims.filter((c) => o.citation_claim_ids.includes(c.id)).map((c) => normQuote(c.text));
+  const all = i.brief.claims.map((c) => ({ id: c.id, text: normQuote(c.text) }));
+  const text = [...Object.values(o.sections), ...Object.values(o.headings), ...o.hypotheses.flatMap((h) => Object.values(h)), o.note].join("\n");
+  const errors: string[] = [];
+  for (const q of new Set(quotedSpans(text))) {
+    const n = normQuote(q);
+    if (cited.some((c) => c.includes(n))) continue;
+    const elsewhere = all.find((c) => c.text.includes(n));
+    errors.push(
+      elsewhere
+        ? `the quote "${q}" is in claim ${elsewhere.id}, which the brief does not cite: cite it or drop the quote`
+        : `the quote "${q}" is not word for word in any claim: quote the source exactly, or remove the quotation marks and say it in your own words as yours`,
+    );
+  }
+  return errors;
+}
+
+/** Sections that state company facts. Each sentence there with a quote or a number needs a claim id (D200). */
+const FACT_SECTIONS = ["why_now", "what_you_do_well", "what_i_see"] as const;
+
+export function checkSentenceCitations(o: A8BriefOutput): string[] {
+  const errors: string[] = [];
+  for (const k of FACT_SECTIONS) {
+    const sentences = o.sections[k]
+      .split(/\n+/)
+      .flatMap((line) => line.replace(/^\s*(\d+[.)]|[-*])\s+/, "").split(/(?<=[.!?])\s+(?=[A-Z0-9"\u201c])/))
+      .map((x) => x.trim())
+      .filter(Boolean);
+    for (const sentence of sentences) {
+      if (/^sources?:/i.test(sentence) || /\[c\d+\]/.test(sentence)) continue;
+      const bare = sentence.replace(/\[c\d+\]/g, "");
+      if (quotedSpans(bare).length || /\d/.test(bare)) errors.push(`${k}: this sentence states a fact with no claim id: "${sentence.slice(0, 140)}". Add the [c..] it comes from, or cut it`);
+    }
+  }
+  return errors;
+}
+
 export function checkBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings): string[] {
   const errors = checkCitations(i, o.citation_claim_ids);
+  errors.push(...checkQuotes(i, o), ...checkSentenceCitations(o));
   errors.push(...checkWinNumbers(i, "who_i_am", o.sections.who_i_am));
   const words = sectionWords("kb_brief", briefSlots(o));
   if (words > s.max_words) errors.push(`${words} words; keep the brief to ${s.max_words} or fewer`);
