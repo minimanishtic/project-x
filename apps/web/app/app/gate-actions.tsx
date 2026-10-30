@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ErrorText, usePost } from "@/components/client";
+import { Card } from "@/components/ui";
 
 export function ConfirmProfile({ gateId }: { gateId: string }) {
   const { post, busy, error } = usePost();
@@ -20,38 +21,44 @@ const REASONS = [
   ["not_interested", "Not interested"], ["already_applied", "Already applied"], ["other", "Other"],
 ] as const;
 
-/** Each row names the company it decides on (V8 finding: "Company 3" could not be matched to a card). */
-export function ShortlistDecision({ gateId, items }: { gateId: string; items: { id: string; name: string; fit: number | null; open: boolean }[] }) {
+/**
+ * Each company's decision sits in its own card, under the evidence it is judged on (Manish, V8 2026-10-30: one list of
+ * buttons at the end, away from the cards, was hard to use). The submit bar stays at the bottom of the screen.
+ */
+export function ShortlistDecision({ gateId, items }: { gateId: string; items: { id: string; name: string; body: ReactNode }[] }) {
   const ids = items.map((c) => c.id);
   const { post, busy, error } = usePost();
   const [rejected, setRejected] = useState<Record<string, string>>({});
+  const skipped = Object.keys(rejected).length;
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-neutral-700">Approve the companies you want. For any you skip, pick a reason: it shapes next month's list.</p>
-      <div className="flex gap-2 text-xs">
-        <button type="button" onClick={() => setRejected({})} className="rounded border border-neutral-300 px-2 py-1">Approve all</button>
-        <button type="button" onClick={() => setRejected(Object.fromEntries(ids.map((id) => [id, "not_interested"])))} className="rounded border border-neutral-300 px-2 py-1">Skip all</button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-neutral-700">Approve the companies you want. For any you skip, pick a reason: it shapes next month&apos;s list.</span>
+        <button type="button" onClick={() => setRejected({})} className="rounded border border-neutral-300 px-2 py-1 text-xs">Approve all</button>
+        <button type="button" onClick={() => setRejected(Object.fromEntries(ids.map((id) => [id, "not_interested"])))} className="rounded border border-neutral-300 px-2 py-1 text-xs">Skip all</button>
       </div>
-      <ul className="space-y-2">
-        {ids.map((id) => (
-          <li key={id} className="flex flex-wrap items-center gap-2 text-sm">
-            <a href={`#uc-${id}`} className="font-medium underline">{items[ids.indexOf(id)]!.name}</a>
-            <span className="text-xs text-neutral-600">Fit {items[ids.indexOf(id)]!.fit ?? "?"}{items[ids.indexOf(id)]!.open ? " · Open role" : ""}</span>
-            <button type="button" onClick={() => setRejected(({ [id]: _, ...rest }) => rest)} className={`rounded px-2 py-1 ${!rejected[id] ? "bg-green-700 text-white" : "border border-neutral-300"}`}>Approve</button>
+      {items.map((c) => (
+        <Card key={c.id} className={rejected[c.id] ? "opacity-60" : ""}>
+          {c.body}
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3 text-sm" aria-label={`Decision for ${c.name}`}>
+            <button type="button" onClick={() => setRejected(({ [c.id]: _, ...rest }) => rest)} className={`rounded px-3 py-1 ${!rejected[c.id] ? "bg-green-700 text-white" : "border border-neutral-300"}`}>Approve</button>
+            <span className="text-xs text-neutral-500">or skip:</span>
             {REASONS.map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setRejected((r) => ({ ...r, [id]: v }))} className={`rounded px-2 py-1 text-xs ${rejected[id] === v ? "bg-neutral-800 text-white" : "border border-neutral-300"}`}>{l}</button>
+              <button key={v} type="button" onClick={() => setRejected((r) => ({ ...r, [c.id]: v }))} className={`rounded px-2 py-1 text-xs ${rejected[c.id] === v ? "bg-neutral-800 text-white" : "border border-neutral-300"}`}>{l}</button>
             ))}
-          </li>
-        ))}
-      </ul>
-      <ErrorText error={error} />
-      <button
-        disabled={busy}
-        onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g2", companies: ids.map((id) => (rejected[id] ? { userCompanyId: id, approve: false, reason: rejected[id] } : { userCompanyId: id, approve: true })) })}
-        className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
-      >
-        {busy ? "Saving..." : `Approve ${ids.length - Object.keys(rejected).length} and skip ${Object.keys(rejected).length}`}
-      </button>
+          </div>
+        </Card>
+      ))}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3 shadow">
+        <button
+          disabled={busy}
+          onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g2", companies: ids.map((id) => (rejected[id] ? { userCompanyId: id, approve: false, reason: rejected[id] } : { userCompanyId: id, approve: true })) })}
+          className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
+        >
+          {busy ? "Saving..." : `Approve ${ids.length - skipped} and skip ${skipped}`}
+        </button>
+        <ErrorText error={error} />
+      </div>
     </div>
   );
 }
