@@ -1,28 +1,32 @@
 {
-  "updated_at": "2026-10-26T15:10:00Z",
-  "updated_by_session": "2026-10-23 to 2026-10-26: C3, C9, local demo run, pipeline review fixes (D161 to D172), staging infra and deploy (D173 to D175) (Claude Code)",
+  "updated_at": "2026-10-30T18:00:00Z",
+  "updated_by_session": "2026-10-29 to 2026-10-30: research engine in the pipeline (D204), V8 on staging (D205 to D207), pricing discussion (Q57, Q58) (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (journal commit on top of c8761f2); not pushed since fc06ff4",
-  "phase": "v1 critical path (BUILD_PLAN; D135, D136), PMM only (D143). C3 (D162), C9 fictional CV approved (D163), free local demo run (docs/audits/2026-10-23-pmm-demo-run.md) and the pipeline review fixes (D164 to D172, PMM engine 0.5.6) are done. Staging is live (D173 to D175): https://project-x-staging-rose.vercel.app on Vercel, Trigger.dev Production version 20261026.1, Supabase project jhgplzqribwkdljmieli (us-east-2). Runbook checks passed: unsigned webhook 400, warm and cold timing PASS, and a test-mode checkout activated sub_TsZSATKcrQdklW through real Razorpay webhooks. Next: V8, the paid live run on staging (cost approved D161, about $6 to $8, cap $10), on Manish's go.",
+  "last_commit": "see git log (journal commit on top of ff7cd94); not pushed since fc06ff4 (about 70 commits)",
+  "phase": "v1 critical path, PMM only (D143). The tool research engine runs in the pipeline (D204). V8 ran on staging 2026-10-30 and is paused at the contacts step: Rillet and Mixpanel briefs approved, then Apollo HTTP 403 (plan). Pricing and tiers open (Q57); how to finish V8 open (Q58). Full handoff: docs/handoffs/2026-10-30-v8-pricing.md. Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261030.4, Supabase jhgplzqribwkdljmieli.",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.6: engines/pmm; every checklist item and open value reviewed by Manish (D149 to D156); title words per focus (D170); selectable in onboarding as the only function (C3, D162); not released (V8, V9)",
+    "pmm_b2b_saas": "draft 0.5.11 (D201): engines/pmm; tool research engine (A14 to A17) in the pipeline (D204); not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
     "product_pm": "draft, hidden from onboarding by C3 (D162): engines/product v0.1.0",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "V8: Manish's go for the paid live run on staging with the fictional CV (fixtures/cv/pmm-senior.txt) through the deployed app. DEV_MAX_LLM_USD=10 set on Trigger.dev prod and Vercel 2026-10-26 (local .env.local stays 5); confirm the first V8 run uses 10, or redeploy Trigger.dev first",
-    "V8 run: watch Trigger.dev runs, Langfuse costs and Sentry; report cost per step against the $10 cap",
-    "Brand and domain (D7, Q41, D169): blocks Gate 5 for real users, live payments, the Resend domain and the Razorpay merchant name (checkout shows 'Promere')",
-    "Push build/v1 to GitHub after Manish's go (22 commits since fc06ff4)",
-    "Tidy: Sentry startup warning (beforeSendTransaction/ignoreTransactions ignored without tracing); Trigger.dev CLI 4.7.2 to 4.8.1; set_updated_at search_path migration"
+    "Manish decides Q57 (tiers, allowance vs credits, Batch API) and Q58 (finish V8 with LinkedIn contacts from research, recommended)",
+    "If Q58 option 2: build contacts from the research people collector (LinkedIn links, notes and DMs, no Apollo), pnpm verify, deploy, rerun Rillet and Mixpanel from the contacts step (about $0.50 to $1; run research-diagnostic first)",
+    "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3, Apollo stop label)",
+    "Deploy ff7cd94 (shortlist UI, D207) to Vercel staging",
+    "Batch API for research and writing (Q57) once pricing is agreed",
+    "D199 repository tables and reuse-layer design; funnel widening (D202)",
+    "Push build/v1 to GitHub after Manish's go"
   ],
   "blockers": [
-    "Brand and domain (D7, Q41, D169) gate real users at Gate 5, live payments, Resend domain and the live webhook",
-    "Razorpay ticket 21372582 (Q42): successful renewal still not observed"
+    "Apollo API plan: contacts step returns HTTP 403 'credits or plan' (Q57, Q58)",
+    "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments",
+    "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
-    "Go for V8 (paid live run on staging, about $6 to $8, cap $10; cost approved in D161)",
+    "Q57 pricing and tiers",
+    "Q58 how to finish V8",
     "Brand and domain decision (D7, Q41)",
     "Go to push build/v1 to GitHub",
     "Legal copy; Resend domain; Apollo plan check",
@@ -34,26 +38,25 @@
     "Q17 pycache in the Gods-i clone"
   ],
   "spend_usd": {
-    "llm_total": 5.2147,
+    "llm_total": null,
     "vendors_total": 0.0,
     "last_paid_run": {
-      "date": "2026-10-05",
-      "what": "pnpm parse-cv: one A1 call on ~/Downloads/CV_2026 Manish Dwivedi).pdf",
-      "cost": 0.0202,
-      "report_path": "evals/reports/cv-parse-2026-10-05-11-42/01-cv-parsed.md"
-    }
+      "date": "2026-10-30",
+      "what": "V8 on staging: Rillet and Mixpanel research, briefs, roles",
+      "cost": 11.54,
+      "report_path": "docs/handoffs/2026-10-30-v8-pricing.md"
+    },
+    "note": "Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console showed $48.50 left on 2026-10-30. Earlier V8 attempts 2026-10-27 about $11.45 (D183). Running total not recomputed."
   },
   "unknowns": [
-    "Billed amounts in the Anthropic and Apify consoles were not checked; llm_total = Test 1 ($5.1945, evals/reports/live-2026-10-05-10-54/90-cost-per-step.csv) + CV parse ($0.0202) + one 14-token key check, computed from token usage at list prices",
-    "LLM spend in the claude.ai strategy sessions and in Claude Code research subagents is not tracked in the repo",
-    "PMM engine quality is unmeasured live: evals and the demo run used the offline demo model only",
-    "First live PMM run cost estimate ($6 to $8) is extrapolated from Test 1, not measured",
-    "Langfuse tracing and Sentry error reports on staging are configured but no trace or error has been seen in their dashboards yet",
-    "Trigger.dev import API silently drops TRIGGER_SECRET_KEY; the worker runs without it (20/20 runs completed), but only razorpay-event and gmail-send-dispatch have run on staging so far",
+    "Real company overlap between users (drives the reuse hit rate in Q57); measure from the first 10 to 20 users",
+    "CV tailoring and outreach cost per company not measured live",
+    "Apollo plan price needed for API access not verified",
+    "Infrastructure monthly cost at list prices not checked",
+    "Why the role check found 0 PMM roles for every company in V8",
     "Whether a profile row is created on signup by a database trigger was not checked",
     "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested",
-    "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run",
-    "Whether a Trigger.dev env var change reaches runs without a redeploy (DEV_MAX_LLM_USD 5 -> 10 on 2026-10-26); CAMPAIGN_BUDGET_USD on staging copied from .env.local, value not checked"
+    "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
     "Brand and domain decision (D7, Q41)",
@@ -61,8 +64,10 @@
     "sub_TnMqF1Gs3HK6Q7 (local, 2026-10-13): kept open while Razorpay replicates the renewal issue; cancel after they reply",
     "sub_TsZSATKcrQdklW (staging, 2026-10-26): test mode, monthly; keep for Q42, cancel when Q42 closes",
     "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update .env.local, Vercel and Trigger.dev",
-    "Accounts added 2026-10-26: Langfuse (US, project Project X), Sentry (org minimanishtic-labs, project javascript-nextjs, 14-day trial then free plan); keys in .env.staging.local only",
     "Untracked 'Project X.code-workspace': left alone",
-    "Pro plan for the production Supabase project before the first paying user (D160)"
+    "Pro plan for the production Supabase project before the first paying user (D160)",
+    "Local Docker runs Supabase for pnpm verify; may be stopped between sessions (pnpm db:start)",
+    "Apify monthly usage limit $140 (raised 2026-10-30)",
+    "DEV_MAX_LLM_USD=15 on Trigger.dev prod (V8)"
   ]
 }
