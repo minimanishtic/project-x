@@ -41,11 +41,12 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
   // D179: saved results let a retried or restarted run reuse paid calls.
   const rt = { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db), cache: new DbResultCache(db) };
   const demo = process.env.LLM_MODE === "demo" && env.APP_ENV === "local";
+  const ops = createOpsAlerter({ webhookUrl: env.N8N_ALERT_WEBHOOK_URL, appEnv: env.APP_ENV });
   return {
     db,
     llm: llmFor(env, db, rt),
     tokens,
-    notify: gateNotifier(db, new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST }), env.NEXT_PUBLIC_APP_URL),
+    notify: gateNotifier(db, new ResendAdapter(rt, { apiKey: env.RESEND_API_KEY, from: env.NOTIFY_FROM_EMAIL, appEnv: env.APP_ENV, allowlist: env.EMAIL_ALLOWLIST }), env.NEXT_PUBLIC_APP_URL, ops),
     // Demo mode (local only) stubs the job boards and Apollo too, so nothing needs a vendor key.
     liveSearch: !demo,
     sources: demo ? demoSources : { ats: new AtsFeeds(rt), careers: new CareersPage(rt), apify: new ApifyJobs(rt, env.APIFY_TOKEN, dbRunCounter(db)) },
@@ -65,7 +66,7 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
       },
     },
     tracer: createTracer(env),
-    ops: createOpsAlerter({ webhookUrl: env.N8N_ALERT_WEBHOOK_URL, appEnv: env.APP_ENV }),
+    ops,
     appEnv: env.APP_ENV,
     appUrl: env.NEXT_PUBLIC_APP_URL,
     now: () => new Date(),

@@ -7,6 +7,7 @@
 import { idempotencyKey } from "@app/core";
 import { PRODUCT_NAME } from "@app/core/config";
 import type { Db } from "@app/integrations/db";
+import type { OpsAlerter } from "@app/integrations/ops";
 import type { ResendAdapter } from "@app/integrations/resend";
 import { COMPANY_GATES, type GateKind } from "@app/schemas";
 import type { GateNotifier } from "./gate";
@@ -35,7 +36,12 @@ async function emailOf(db: Db, userId: string): Promise<string | null> {
   return data?.email ?? null;
 }
 
-export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string): GateNotifier {
+/**
+ * The gate itself is shown in the app (/app review queue), so its email is best effort: a refused or failed send is
+ * recorded and alerted, and the campaign goes on (V8, 2026-10-30: Resend refused the Gate 1 email with 403 and the
+ * whole campaign run failed).
+ */
+export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string, ops?: OpsAlerter): GateNotifier {
   return {
     async gateReady({ campaignId, kind, userCompanyId }) {
       const { data: c } = await db.from("campaigns").select("user_id").eq("id", campaignId).single();
@@ -51,10 +57,16 @@ export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string): Gat
       if (COMPANY_GATES.includes(kind)) return; // D165: company gates wait in the review queue, no email of their own
       const to = await emailOf(db, c.user_id);
       if (!to) return;
-      await resend.send(
-        { to, subject: `${PRODUCT_NAME}: ${WHAT[kind]}`, text: `${WHAT[kind]}.\n\nOpen ${appUrl}/app to review.\n\n${NEVER_SENDS}`, idempotencyKey: `gate-ready:${campaignId}:${kind}:${userCompanyId ?? "campaign"}` },
-        { userId: c.user_id, campaignId, step: "notify" },
-      );
+      try {
+        await resend.send(
+          { to, subject: `${PRODUCT_NAME}: ${WHAT[kind]}`, text: `${WHAT[kind]}.\n\nOpen ${appUrl}/app to review.\n\n${NEVER_SENDS}`, idempotencyKey: `gate-ready:${campaignId}:${kind}:${userCompanyId ?? "campaign"}` },
+          { userId: c.user_id, campaignId, step: "notify" },
+        );
+      } catch (e) {
+        const error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+        await db.from("audit_log").insert({ actor_id: null, subject_user_id: c.user_id, action: "notify.failed", entity: "campaigns", entity_id: campaignId, after_json: { kind, error } });
+        await ops?.send({ level: "warning", kind: "notify_failed", title: `Gate ${kind} email failed; the gate is open in the app`, details: { campaignId, error } });
+      }
     },
   };
 }

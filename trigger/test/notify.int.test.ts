@@ -67,6 +67,16 @@ describe("gate notifications", () => {
     expect(a.sent[0]).toMatchObject({ to: email, subject: "Project X: Your shortlist is ready to review", key: `gate-ready:${campaignId}:g2:campaign` });
   });
 
+  it("keeps the campaign going when the gate email is refused: records it and alerts (V8, 2026-10-30)", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ message: "You can only send testing emails to your own email address" }), { status: 403 }));
+    const resend = new ResendAdapter(rt(), { apiKey: "re_test", from: "x <x@example.test>", appEnv: "local", allowlist: [email.toLowerCase()] }, () => {}, fetchImpl as never);
+    const ops = { send: vi.fn(async () => ({ delivered: false })) };
+    await expect(gateNotifier(db, resend, "http://x", ops).gateReady({ campaignId, kind: "g1", userCompanyId: null })).resolves.toBeUndefined();
+    expect(ops.send).toHaveBeenCalledWith(expect.objectContaining({ kind: "notify_failed" }));
+    const row = await pgc.query(`select after_json from audit_log where action='notify.failed' and entity_id=$1 order by created_at desc limit 1`, [campaignId]);
+    expect(row.rows[0].after_json).toMatchObject({ kind: "g1", error: "resend HTTP 403" });
+  });
+
   it("sends one reminder per user after 24 h listing every waiting step, at most one a day, no 72 h reminder (D165)", async () => {
     // The scan is global (other suites and e2e runs leave pending gates), so assert only on this user's mail.
     const a = adapter();
