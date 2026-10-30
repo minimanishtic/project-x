@@ -304,5 +304,31 @@ describe("campaign workflow (headless, demo model)", () => {
     // The cached research is kept for the next user.
     expect((await pgc.query(`select brief_json->'research'->>'engine' e from companies where id=$1`, [first.company_id])).rows[0].e).toBe("tools-v1");
   }, 60_000);
+
+  it("stops a company before any Claude spend when the Apify account has no room left this month (V8, 2026-10-30)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("apifyfull", true);
+    const demo = new DemoLlm();
+    const agents: string[] = [];
+    const llm = { structured: (async (req: Parameters<DemoLlm["structured"]>[0]) => (agents.push(req.agent), demo.structured(req))) as DemoLlm["structured"] };
+    const apify = { accountHeadroomUsd: vi.fn(async () => -0.07), capUsd: 3, blocked: null };
+    const research = vi.fn(() => ({ env: { apify, free: {}, ctx: { userId: null, campaignId: null, step: "t" }, today: "2026-10-04" }, jobs: {} }) as never);
+    const d = deps(tokens, { llm, research });
+    const run = runCampaign(d, campaignId);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id, company_id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0];
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await pgc.query(`update companies set brief_json=null, brief_refreshed_at=null where id=$1`, [first.company_id]);
+    const before = agents.length;
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first.id, reason: id === first.id ? undefined : "other" })) });
+    await run;
+    expect(await Promise.all(d.pipelines)).toEqual(["stopped"]);
+    expect(agents.slice(before)).toEqual([]); // no Claude call for this company
+    expect((await pgc.query(`select status from user_companies where id=$1`, [first.id])).rows[0].status).toBe("failed");
+    const a = await pgc.query(`select after_json from audit_log where action='stage.vendor_error' and entity_id=$1`, [first.id]);
+    expect(a.rows[0].after_json.error).toMatch(/apify monthly usage limit: \$-0.07 left, research needs up to \$3/);
+  }, 60_000);
 });
 

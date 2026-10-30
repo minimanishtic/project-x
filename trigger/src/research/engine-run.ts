@@ -5,6 +5,7 @@ import {
   A14EvidenceReader, A15SymptomLister, A16PickAndConfirm, A17UrlFinder, batchItems, briefFromClaims, claimsFromItems, runAgent,
   type A7Output, type AgentContext, type AgentResult, type ProfileSummary,
 } from "@app/agents";
+import { VendorError } from "@app/integrations/base";
 import { googleSearch, mergeItems, plainGet, runNeed, webFetch } from "@app/integrations/research";
 import type { Brief, Claim, CollectorId, EvidenceItem, Symptom } from "@app/schemas";
 import { absences, collectBuyersSay, collectCompanySays, collectInvestsAndSells, collectPeople, discoverTarget, mentions, type CollectorOutput, type Discovery, type ResearchDeps } from "./collectors";
@@ -94,6 +95,8 @@ export async function runResearchEngine(
   log("collect: 4 collectors in parallel");
   const [a, b, c, p] = await Promise.all([collectCompanySays(d, t, discovery.links, discovery.linkedinPage), collectInvestsAndSells(d, t), collectBuyersSay(d, t), collectPeople(d, t)]);
   const collectors: CollectorOutput[] = [a, b, c, { collector: p.collector, needs: p.needs }];
+  // Apify refused runs for the whole account: stop before any reading, rather than write from free sources alone.
+  if (d.env.apify.blocked) throw new VendorError(`research stopped: apify account blocked (${d.env.apify.blocked})`, "apify", "terminal", 403);
   const absent = absences(collectors);
 
   log("read: evidence reader per collector");

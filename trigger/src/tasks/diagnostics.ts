@@ -48,6 +48,12 @@ export const researchDiagnostic = task({
       const body = (await res.json()) as { data?: { username?: string; plan?: { id?: string } } };
       return `account ${body.data?.username ?? "?"}, plan ${body.data?.plan?.id ?? "?"}`;
     });
+    await add("Apify monthly usage limit has room for one research run", async () => {
+      const room = await r.env.apify.accountHeadroomUsd();
+      if (room === null) throw new Error("limits not readable");
+      if (room < r.env.apify.capUsd) throw new Error(`$${room.toFixed(2)} left, research needs up to $${r.env.apify.capUsd}`);
+      return `$${room.toFixed(2)} left this month`;
+    });
     await add("Apify actor run: apify/web-fetch on example.com", async () => {
       const o = await webFetch(r.env, "diagnostic", "https://example.com/").run();
       if (o.skipped) throw new Error(`skipped: ${o.skipped}`);

@@ -53,6 +53,24 @@ describe("ApifyActorRunner", () => {
     expect(startInit.method).toBe("POST");
   });
 
+  it("treats an account-wide refusal as blocking: the run fails and later runs fail without calling Apify (V8)", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ error: { type: "platform-feature-disabled", message: "Monthly usage hard limit exceeded" } }, 403));
+    const runner = new ApifyActorRunner(await rt(), "tok", new SpendGuard(3), fetchImpl, async () => {});
+    await expect(runner.run("apify/web-fetch", {}, { maxItems: 1 }, ctx)).rejects.toThrow(/account blocked: platform-feature-disabled: Monthly usage hard limit exceeded/);
+    expect(runner.blocked).toMatch(/hard limit/);
+    const calls = fetchImpl.mock.calls.length;
+    await expect(runner.run("apify/google-search-scraper", { q: 1 }, { maxItems: 1 }, ctx)).rejects.toThrow(/account blocked/);
+    expect(fetchImpl.mock.calls.length).toBe(calls);
+  });
+
+  it("reads the room left under the account's monthly limit", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({ data: { limits: { maxMonthlyUsageUsd: 129 }, current: { monthlyUsageUsd: 129.07 } } }));
+    const runner = new ApifyActorRunner(await rt(), "tok", new SpendGuard(3), fetchImpl);
+    expect(await runner.accountHeadroomUsd()).toBeCloseTo(-0.07);
+    expect(String(fetchImpl.mock.calls[0]![0])).toBe("https://api.apify.com/v2/users/me/limits");
+    expect(runner.capUsd).toBe(3);
+  });
+
   it("starts nothing once the research spend cap is reached", async () => {
     const fetchImpl = vi.fn();
     const guard = new SpendGuard(0.5);

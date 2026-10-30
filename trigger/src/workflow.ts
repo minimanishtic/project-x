@@ -628,6 +628,11 @@ async function research(
       synth = stored.data;
     } else {
       const tools = deps.research({ ...actx.call, step: "research:tools" }, asOf, urlFinder(step, company, asOf, runs));
+      // Preflight: a full Apify account stops here, before any Claude spend (V8, 2026-10-30).
+      const room = await tools.env.apify.accountHeadroomUsd();
+      if (room !== null && room < tools.env.apify.capUsd) {
+        throw new VendorError(`apify monthly usage limit: $${room.toFixed(2)} left, research needs up to $${tools.env.apify.capUsd}`, "apify", "terminal");
+      }
       const r = await runResearchEngine(tools, step, { name: company.name, domain: company.domain, profile: summary, now, sink: runs });
       brief = r.brief;
       synth = {

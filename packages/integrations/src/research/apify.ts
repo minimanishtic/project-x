@@ -65,6 +65,11 @@ export class ApifyActorRunner {
   private readonly gate: Gate;
   /** Ids of live runs started by this runner, for settling their final cost at the end (settledCostUsd). */
   readonly runIds: string[] = [];
+  /**
+   * Set when Apify refuses to start runs for the whole account (V8, 2026-10-30: "platform-feature-disabled: Monthly
+   * usage hard limit exceeded"). Every later run fails at once, and research stops instead of quietly falling back.
+   */
+  blocked: string | null = null;
   constructor(
     private readonly rt: AdapterRuntime,
     private readonly token: string | undefined, // NEEDS-KEY: APIFY_TOKEN
@@ -77,6 +82,7 @@ export class ApifyActorRunner {
   }
 
   async run(actor: string, input: Record<string, unknown>, opts: ActorRunOptions, ctx: CallContext): Promise<ActorRunResult> {
+    if (this.blocked) throw new VendorError(`apify account blocked: ${this.blocked}`, "apify", "terminal", 403);
     if (!this.guard.canSpend()) return { items: [], costUsd: 0, runId: null, status: "SKIPPED_BUDGET" };
     const res = await callVendor(this.rt, {
       vendor: "apify",
@@ -160,9 +166,35 @@ export class ApifyActorRunner {
       headers: { "content-type": "application/json", authorization: `Bearer ${this.token}` },
       signal: AbortSignal.timeout(90_000),
     });
-    if (!res.ok) throw new VendorError(`apify HTTP ${res.status}`, "apify", classifyHttpStatus(res.status), res.status);
+    if (!res.ok) {
+      // Account-wide refusals (usage limit, disabled feature, bad token) stop every run, not just this one.
+      const err = ((await res.json().catch(() => ({}))) as { error?: { type?: string; message?: string } }).error;
+      if (res.status === 401 || (res.status === 403 && (err?.type === "platform-feature-disabled" || /limit/i.test(err?.message ?? "")))) {
+        this.blocked = `${err?.type ?? `HTTP ${res.status}`}: ${err?.message ?? ""}`.trim();
+        throw new VendorError(`apify account blocked: ${this.blocked}`, "apify", "terminal", res.status);
+      }
+      throw new VendorError(`apify HTTP ${res.status}`, "apify", classifyHttpStatus(res.status), res.status);
+    }
     const body = (await res.json()) as { data?: Record<string, unknown> };
     return body.data ?? {};
+  }
+
+  /** This runner's research spend cap (SpendGuard), USD. */
+  get capUsd(): number {
+    return this.guard.capUsd;
+  }
+
+  /**
+   * Room left under the account's monthly usage limit, in USD, or null when it cannot be read. Checked before a
+   * research run so a full account stops the run before any Claude spend.
+   * Docs: https://docs.apify.com/api/v2/users-me-limits-get  GET /v2/users/me/limits
+   */
+  async accountHeadroomUsd(): Promise<number | null> {
+    if (!this.token) throw new NeedsKeyError("APIFY_TOKEN");
+    const d = (await this.json("https://api.apify.com/v2/users/me/limits", { method: "GET" })) as { limits?: { maxMonthlyUsageUsd?: number }; current?: { monthlyUsageUsd?: number } };
+    const max = d.limits?.maxMonthlyUsageUsd;
+    const used = d.current?.monthlyUsageUsd;
+    return typeof max === "number" && typeof used === "number" ? max - used : null;
   }
 }
 
