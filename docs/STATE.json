@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-11-19T21:56:46Z",
+  "updated_at": "2026-11-19T22:17:01Z",
   "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D212), L1 to L8 built, staging deployed; rerun waits for the Apify token (Q61) (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log (journal commit on top of 77356a0); not pushed since fc06ff4 (about 83 commits)",
-  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L8 are built, verified and deployed to staging. V8 is still paused at the contacts step for Rillet and Mixpanel: the rerun was not started because the Apify token on the staging worker is rejected (Q61). Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261119.1, Supabase jhgplzqribwkdljmieli (20 migrations).",
+  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L8 are built, verified and deployed to staging. V8 is still paused at the contacts step for Rillet and Mixpanel: the Apify token is fixed (diagnostic 11 of 11); the Rillet rerun restarted at contacts and found 8 people, then stopped because the Claude key on the staging worker is rejected, HTTP 401 (Q61); Mixpanel not started. Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261119.1, Supabase jhgplzqribwkdljmieli (20 migrations).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.12 (D211): engines/pmm; linkedin_outreach block and template added, every new item DRAFT; not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -11,9 +11,10 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish sets a valid APIFY_TOKEN on the staging worker (Q61): Trigger.dev, Project X, Production, Environment variables",
-    "Run research-diagnostic on staging and require 11 of 11",
+    "Manish sets a valid ANTHROPIC_API_KEY on the staging worker (Q61): Trigger.dev, Project X, Production, Environment variables; a dashboard edit applies to new runs without a redeploy",
+    "Rerun Rillet first (its 8 people are saved, so a failed start costs nothing), then Mixpanel",
     "Rerun Rillet (user_company 25932026-9f5c-43a9-bd0b-9fa0ac015004) and Mixpanel (eb884ddd-14ca-4852-871b-66125758686e): task company-pipeline with payload {\"userCompanyId\": \"<id>\"} from Trigger.dev's test page, or the admin 'Retry this company' button; it restarts at the contacts step (about $0.50 to $1, approved by Manish 2026-11-20)",
+    "Add a free check of the Claude key to research-diagnostic (it makes no Claude call today, so it missed the rejected key)",
     "Manish reviews Gate 5 as the V8 test user: the LinkedIn messages and the other people list; then tick L9 and V8",
     "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3)",
     "Manish decides Q57 (tiers, allowance vs credits, Batch API) and confirms Q62 (300-character edits of the connection note)",
@@ -21,12 +22,12 @@
     "Push build/v1 to GitHub after Manish's go"
   ],
   "blockers": [
-    "Apify token on the staging worker is rejected, HTTP 401 (Q61): blocks the V8 rerun and any research run on staging",
+    "Claude key on the staging worker is rejected, HTTP 401 invalid x-api-key (Q61): blocks the V8 rerun and every agent on staging",
     "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments",
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
-    "Q61 valid APIFY_TOKEN on the staging worker",
+    "Q61 valid ANTHROPIC_API_KEY on the staging worker; say whether other keys were rotated too (Resend, Langfuse, Sentry, Razorpay test)",
     "Review of Gate 5 on staging after the rerun",
     "Q57 pricing and tiers",
     "Q62 confirm 300-character edits of the connection note",
@@ -51,11 +52,10 @@
       "cost": 11.54,
       "report_path": "docs/handoffs/2026-10-30-v8-pricing.md"
     },
-    "note": "No spend on 2026-11-20: tests and evals use the demo model, and the diagnostic's Apify calls were refused. Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console showed $48.50 left on 2026-10-30 (not re-checked). Running total not recomputed."
+    "note": "2026-11-20: Apify about $0.10 (Rillet people lookup) plus diagnostics under $0.01; Claude $0 (the key was rejected). Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console showed $48.50 left on 2026-10-30 (not re-checked). Running total not recomputed."
   },
   "unknowns": [
-    "Why the Apify token on the staging worker stopped working between 2026-10-30 and 2026-11-20",
-    "Whether a changed Trigger.dev environment variable applies to new runs without a redeploy (not verified)",
+    "Why the Apify and Claude keys on the staging worker stopped working between 2026-10-30 and 2026-11-20, and whether other keys there are stale too",
     "LinkedIn's own figures for the note limit (200 or 300 characters) and the monthly cap on notes for free accounts: taken from vendor help pages, not verified",
     "LinkedIn message cost per company (A11, A18, A13) not measured live",
     "The Gate 5 and pipeline screens for LinkedIn messages are not checked on staging yet",
