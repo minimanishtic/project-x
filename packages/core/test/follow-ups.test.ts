@@ -16,6 +16,12 @@ describe("follow-up due dates (D168)", () => {
     expect(nextFollowUp("follow_up_1", new Date("2026-11-02T09:00:00Z"), t)).toEqual({ kind: "follow_up_2", dueAt: new Date("2026-11-09T09:00:00Z") });
   });
 
+  it("linkedin (D211): the message is ready as soon as the connection note is marked sent; the follow-up waits the engine gap", () => {
+    const sent = new Date("2026-10-23T15:00:00Z");
+    expect(nextFollowUp("initial", sent, t, "linkedin")).toEqual({ kind: "follow_up_1", dueAt: sent });
+    expect(nextFollowUp("follow_up_1", new Date("2026-11-02T09:00:00Z"), t, "linkedin")).toEqual({ kind: "follow_up_2", dueAt: new Date("2026-11-09T09:00:00Z") });
+  });
+
   it("nothing follows follow-up 2", () => {
     expect(nextFollowUp("follow_up_2", new Date(), t)).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ScriptedLlm } from "@app/agents";
 import { loadEngine } from "@app/engines";
-import { mapLinkedInContacts, type LinkedInPerson } from "../src/stages/linkedin-contacts";
+import { contactSourceFor, mapLinkedInContacts, type LinkedInPerson } from "../src/stages/linkedin-contacts";
 
 const pmm = loadEngine("pmm").config; // contact_mix: one lead plus the recruiter (D119)
 const product = loadEngine("product").config; // contact_mix: any
@@ -65,5 +65,16 @@ describe("LinkedIn contacts stage (D211)", () => {
   it("gives a contact with no title on LinkedIn the role it was matched to", async () => {
     const r = await mapLinkedInContacts({ llm: ranked([engineer, "Head of Product Marketing"]), engine: pmm, call }, open, input);
     expect(r.contacts[0]).toMatchObject({ name: "Sam Lee", title: "Head of Product Marketing" });
+  });
+});
+
+describe("contact source setting (D208)", () => {
+  it("is LinkedIn unless CONTACTS_SOURCE says apollo; demo mode keeps the Apollo stub", () => {
+    expect(contactSourceFor(undefined, false)).toBe("linkedin");
+    expect(contactSourceFor("linkedin", false)).toBe("linkedin");
+    expect(contactSourceFor("apollo", false)).toBe("apollo");
+    expect(contactSourceFor("Apollo ", false)).toBe("apollo");
+    expect(contactSourceFor("something else", false)).toBe("linkedin");
+    expect(contactSourceFor(undefined, true)).toBe("apollo");
   });
 });

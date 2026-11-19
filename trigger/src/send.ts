@@ -167,6 +167,8 @@ async function loadCandidates(db: Db, userId: string, now: Date): Promise<Candid
     .eq("user_companies.campaigns.user_id", userId)
     .eq("status", "approved")
     .eq("released_to_user", true)
+    // D211: LinkedIn messages are sent by the user by hand; only email ever goes out through Gmail.
+    .eq("channel", "email")
     .order("created_at", { ascending: true })
     .limit(50);
   return (data ?? [])

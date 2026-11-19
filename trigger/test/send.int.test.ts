@@ -93,6 +93,16 @@ describe("Gmail dispatcher", () => {
     expect((f.calls[1]!.m as { text: string }).text).not.toMatch(/no thanks/);
   });
 
+  it("never sends a LinkedIn message: the user sends those by hand (D211)", async () => {
+    const w = await world();
+    await pgc.query(`update outreach_messages set channel = 'linkedin' where id = $1`, [w.initial]);
+    const f = fakes();
+    const report = await dispatchSends(deps(f, w.user, MON));
+    expect(f.calls).toHaveLength(0);
+    expect(report.sent).toBe(0);
+    expect((await status(w.initial)).status).toBe("approved");
+  });
+
   it("waits outside the recipient's business hours and between sends", async () => {
     const w = await world({ hq: "IN" });
     const f = fakes();

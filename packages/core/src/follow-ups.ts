@@ -17,7 +17,10 @@ export interface FollowUpTiming { follow_up_1_business_days: number; follow_up_2
  * follow_up_1_business_days after the first email; follow-up 2 waits the gap between the two engine values after
  * follow-up 1 (PMM: 5 and 10, so 5 business days each time).
  */
-export function nextFollowUp(sentKind: string, sentAt: Date, t: FollowUpTiming): { kind: "follow_up_1" | "follow_up_2"; dueAt: Date } | null {
+export function nextFollowUp(sentKind: string, sentAt: Date, t: FollowUpTiming, channel: "email" | "linkedin" = "email"): { kind: "follow_up_1" | "follow_up_2"; dueAt: Date } | null {
+  // LinkedIn (D211): "initial" is the connection note and "follow_up_1" is the message for when the person accepts,
+  // so it is ready as soon as the note is sent. The one follow-up after it waits the same gap as for email.
+  if (sentKind === "initial" && channel === "linkedin") return { kind: "follow_up_1", dueAt: sentAt };
   if (sentKind === "initial") return { kind: "follow_up_1", dueAt: addBusinessDays(sentAt, t.follow_up_1_business_days) };
   if (sentKind === "follow_up_1") return { kind: "follow_up_2", dueAt: addBusinessDays(sentAt, Math.max(1, t.follow_up_2_business_days - t.follow_up_1_business_days)) };
   return null;

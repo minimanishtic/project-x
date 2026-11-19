@@ -282,8 +282,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [x] L3 People (done 2026-11-20): research saves the people it finds to `contacts` (source linkedin); a people-only lookup for companies with none saved (`trigger/src/research`).
 - [x] L4 Engine and agents (done 2026-11-20): optional `linkedin_outreach` block in the engine schema; PMM rules and template (DRAFT marks, KB §Q12), engine version bump; A18 LinkedIn writer with code checks; A13 `linkedin` rubric. Also `pnpm evals`.
 - [x] L5 Contacts stage for LinkedIn (done 2026-11-20) (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.
-- [ ] L6 Workflow: `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
-- [ ] L7 Resume at the contacts step when the roles gate is closed.
+- [x] L6 Workflow (done 2026-11-20): `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
+- [x] L7 Resume at the contacts step (done 2026-11-20) when the roles gate is closed.
 - [ ] L8 Web: Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
 - [ ] L9 Staging: migration, deploy (Vercel, Trigger.dev), `research-diagnostic` 11/11, rerun Rillet and Mixpanel from contacts (about $0.50 to $1, approved by Manish 2026-11-20). Closes V8.
 

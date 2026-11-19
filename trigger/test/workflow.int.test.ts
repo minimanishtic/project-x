@@ -9,6 +9,7 @@ import type { JobPosting } from "@app/integrations/jobs";
 import type { Database, Preferences } from "@app/schemas";
 import { decideGate } from "../../apps/web/lib/gates";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
+import { saveCompanyPeople } from "../src/persist";
 import { runCampaign, runCompanyPipeline, type WorkflowDeps } from "../src/workflow";
 import { MemoryTokens } from "./memory-tokens";
 import { SYNTHETIC_CV } from "./synthetic";
@@ -96,6 +97,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await pgc.query(`delete from auth.users where id = any($1)`, [users]);
+  // People saved by the LinkedIn contacts tests (their messages went with the users above).
+  await pgc.query(`delete from contacts k where k.source = 'linkedin' and k.company_id in (select id from companies where domain like '%.example') and not exists (select 1 from outreach_messages m where m.contact_id = k.id)`);
   await pgc.query(`delete from companies c where domain like '%.example' and not exists (select 1 from user_companies uc where uc.company_id = c.id)`);
   // Demo companies kept by other runs (e2e, load test) may hold a fresh brief; clear the cache so A6 runs here.
   await pgc.query(`update companies set brief_json = null, brief_refreshed_at = null where domain like '%.example'`);
@@ -332,3 +335,98 @@ describe("campaign workflow (headless, demo model)", () => {
   }, 60_000);
 });
 
+
+describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () => {
+  /** One approved company taken through Gates 1 to 4 with the given deps; returns its ids and the pipeline result. */
+  async function throughGate4(label: string, d: ReturnType<typeof deps>, tokens: MemoryTokens) {
+    // The demo companies and the contacts cache are shared across users and runs: age any people saved earlier past
+    // the 30-day window, so each test starts with none for its company.
+    await pgc.query(`update contacts set enriched_at = '2000-01-01' where source = 'linkedin' and company_id in (select id from companies where domain like '%.example')`);
+    const { userId, campaignId } = await newUser(label, true);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    const run = runCampaign(d, campaignId);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id, company_id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0] as { id: string; company_id: string };
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first.id, reason: id === first.id ? undefined : "other" })) });
+    await run;
+    const g3 = await waitingGate("g3", campaignId, first.id);
+    const sel = await pgc.query(`select selected_problem_id from user_companies where id=$1`, [first.id]);
+    await decide(g3.id, { kind: "g3", problemStatementId: sel.rows[0].selected_problem_id, assignmentVersion: 1, approve: true });
+    await decide((await waitingGate("g4", campaignId, first.id)).id, { kind: "g4", roleIds: [], cvApproved: true });
+    return { userId, campaignId, uc: first.id, companyId: first.company_id, decide, result: (await Promise.all(d.pipelines))[0] };
+  }
+  const messages = (uc: string) =>
+    pgc.query(`select m.id, m.kind, m.channel, m.subject, m.body, m.status, c.name, c.email, c.linkedin_url, c.source from outreach_messages m join contacts c on c.id = m.contact_id where m.user_company_id=$1 order by c.name, m.kind`, [uc]);
+
+  it("drafts a connection note, a message with the brief link and one follow-up for each person, and a rerun restarts at the contacts step", async () => {
+    const tokens = new MemoryTokens();
+    const d = deps(tokens, { contactSource: "linkedin" });
+    // No people saved for this company and no research tools (demo research): nobody to write to.
+    const w = await throughGate4("linkedin", d, tokens);
+    expect(w.result).toBe("no_contact_available");
+    expect(d.apollo.searchPeople).not.toHaveBeenCalled();
+
+    // The people arrive as research saves them; the company is run again.
+    const tag = w.uc.slice(0, 8);
+    await saveCompanyPeople(db, w.companyId, [
+      { name: "Vee Park", title: "VP Product", profile_url: `https://www.linkedin.com/in/vee-${tag}` },
+      { name: "Hal Roe", title: "Head of Product", profile_url: `https://www.linkedin.com/in/hal-${tag}` },
+      { name: "Kim Oda", title: "Group Product Manager", profile_url: `https://www.linkedin.com/in/kim-${tag}` },
+    ], d.now());
+    const llm = d.llm as DemoLlm;
+    const before = llm.calls.length;
+    const rerun = runCompanyPipeline(d, w.uc);
+    const g5 = await waitingGate("g5", w.campaignId, w.uc);
+
+    // Restarted at contacts: no research, brief or role work again, and no second Gate 3 or Gate 4.
+    expect([...new Set(llm.calls.slice(before).map((c) => c.agent))].sort()).toEqual(["A11", "A13", "A18"]);
+    expect((await pgc.query(`select kind, count(*)::int n from gates where user_company_id=$1 group by kind order by kind`, [w.uc])).rows).toEqual([{ kind: "g3", n: 1 }, { kind: "g4", n: 1 }, { kind: "g5", n: 1 }]);
+    expect((await pgc.query(`select count(*)::int n from assignments where user_company_id=$1`, [w.uc])).rows[0].n).toBe(1);
+
+    // Two people (the cap), three LinkedIn messages each, no email anywhere.
+    const m = await messages(w.uc);
+    expect(m.rows).toHaveLength(6);
+    expect(m.rows.every((r) => r.channel === "linkedin" && r.subject === null && r.email === null && r.source === "linkedin" && r.linkedin_url.startsWith("https://www.linkedin.com/in/"))).toBe(true);
+    expect([...new Set(m.rows.map((r) => r.name))]).toEqual(["Hal Roe", "Vee Park"]);
+    const tok = (await pgc.query(`select brief_token from user_companies where id=$1`, [w.uc])).rows[0].brief_token as string;
+    for (const r of m.rows) {
+      if (r.kind === "follow_up_1") expect(r.body.endsWith(`\n\nhttp://localhost:3000/b/${tok}`)).toBe(true);
+      else expect(r.body).not.toContain("/b/");
+      if (r.kind === "initial") expect(r.body.length).toBeLessThanOrEqual(200);
+    }
+
+    await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
+    expect(await rerun).toBe("tracking");
+    expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("tracking");
+  }, 90_000);
+
+  it("looks the people up on its own when none are saved, without running research again", async () => {
+    const tokens = new MemoryTokens();
+    const first = deps(tokens, { contactSource: "linkedin" });
+    const w = await throughGate4("lilookup", first, tokens);
+    expect(w.result).toBe("no_contact_available");
+
+    const tag = w.uc.slice(0, 8);
+    const run = vi.fn(async (actor: string) => {
+      const ok = (items: unknown[]) => ({ items, costUsd: 0.01, runId: actor, status: "SUCCEEDED" });
+      if (actor === "apify/web-fetch") return ok([{ markdown: "home", links: ["https://www.linkedin.com/company/acme/"] }]);
+      if (actor === "harvestapi/linkedin-company") return ok([{ employeeCount: 150 }]);
+      if (actor === "harvestapi/linkedin-company-employees") return ok([{ name: "Vee Park", linkedinUrl: `https://www.linkedin.com/in/vee-${tag}`, title: "VP Product" }]);
+      if (actor === "harvestapi/linkedin-profile-search") return ok([]);
+      throw new Error(`research actor ${actor} must not run for a people lookup`);
+    });
+    const research = vi.fn((call: unknown, today: string) => ({ env: { apify: { run }, free: {}, ctx: call, today }, jobs: {} })) as unknown as NonNullable<WorkflowDeps["research"]>;
+    const d = deps(tokens, { contactSource: "linkedin", research });
+    const rerun = runCompanyPipeline(d, w.uc);
+    const g5 = await waitingGate("g5", w.campaignId, w.uc);
+
+    expect(run.mock.calls.map((c) => c[0]).sort()).toEqual(["apify/web-fetch", "harvestapi/linkedin-company", "harvestapi/linkedin-company-employees", "harvestapi/linkedin-profile-search"]);
+    const m = await messages(w.uc);
+    expect(m.rows.map((r) => [r.name, r.kind, r.channel])).toEqual([["Vee Park", "follow_up_1", "linkedin"], ["Vee Park", "follow_up_2", "linkedin"], ["Vee Park", "initial", "linkedin"]]);
+    expect((await pgc.query(`select after_json->>'people' people from audit_log where action='contacts.people_lookup' and entity_id=$1`, [w.uc])).rows[0].people).toBe("1");
+    await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
+    expect(await rerun).toBe("tracking");
+  }, 90_000);
+});

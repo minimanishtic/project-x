@@ -131,3 +131,39 @@ describe("bounce marking and the global pause (4.6)", () => {
     expect((await pgc.query(`select action from audit_log where actor_id=$1 order by created_at`, [owner])).rows.map((r) => r.action)).toEqual(["sends.paused", "sends.resumed"]);
   });
 });
+
+describe("LinkedIn messages sent by hand (D211)", () => {
+  const ref = (slug: string) => `linkedin.com/in/${slug}-${tag}`;
+  /** A person found on LinkedIn (no email) with an approved connection note, the message and the follow-up as drafts. */
+  async function person(slug: string): Promise<{ contact: string; note: string; message: string; followUp: string }> {
+    const company = (await pgc.query(`select company_id from user_companies where id=$1`, [ucId])).rows[0].company_id;
+    const contact = (await pgc.query(`insert into contacts (company_id, name, title, source, source_ref, linkedin_url) values ($1,$2,'Head of Product Marketing','linkedin',$3,$4) returning id`, [company, slug, ref(slug), `https://www.linkedin.com/in/${slug}-${tag}`])).rows[0].id;
+    const row = async (kind: string, status: string) =>
+      (await pgc.query(`insert into outreach_messages (user_company_id, contact_id, kind, channel, body, status, released_to_user) values ($1,$2,$3,'linkedin','b',$4,true) returning id`, [ucId, contact, kind, status])).rows[0].id as string;
+    return { contact, note: await row("initial", "approved"), message: await row("follow_up_1", "draft"), followUp: await row("follow_up_2", "draft") };
+  }
+  const eligible = async (id: string) => (await pgc.query(`select eligible_at from outreach_messages where id=$1`, [id])).rows[0].eligible_at?.toISOString() ?? null;
+
+  it("the message is ready as soon as the connection note is marked sent, and the follow-up 5 business days after the message", async () => {
+    const p = await person("dana");
+    expect((await markSent(db, owner, p.note, now)).status).toBe(200);
+    expect(await eligible(p.message)).toBe(now.toISOString());
+    expect((await pgc.query(`select count(*)::int n from contact_touches where contact_id=$1 and user_id=$2`, [p.contact, owner])).rows[0].n).toBe(1);
+    // "They accepted": the message can be shown and sent straight away.
+    expect((await confirmFollowUp(db, owner, p.message, now)).status).toBe(200);
+    expect((await markSent(db, owner, p.message, now)).status).toBe(200);
+    expect(await eligible(p.followUp)).toBe("2026-10-12T12:00:00.000Z");
+  });
+
+  it("blocks a person on the do-not-contact list (by profile) and a person another user reached in the last 30 days", async () => {
+    const blocked = await person("omar");
+    await pgc.query(`insert into suppression_list (linkedin_url, reason) values ($1,'replied no')`, [ref("omar")]);
+    expect((await markSent(db, owner, blocked.note, now)).status).toBe(409);
+    expect((await pgc.query(`select status from outreach_messages where id=$1`, [blocked.note])).rows[0].status).toBe("skipped");
+    await pgc.query(`delete from suppression_list where linkedin_url = $1`, [ref("omar")]);
+
+    const taken = await person("lee");
+    await pgc.query(`insert into contact_touches (contact_id, user_id, company_id, touched_at) values ($1,$2,(select company_id from contacts where id=$1), $3)`, [taken.contact, other, new Date(now.getTime() - 5 * 86_400_000).toISOString()]);
+    expect((await markSent(db, owner, taken.note, now)).body).toMatchObject({ error: expect.stringMatching(/Someone else contacted/) });
+  });
+});

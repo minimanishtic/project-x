@@ -13,7 +13,8 @@ async function timingFor(db: Db, userCompanyId: string): Promise<FollowUpTiming>
 
 export async function scheduleNextFollowUp(db: Db, m: { user_company_id: string; contact_id: string; kind: string }, sentAt: Date): Promise<string | null> {
   const t = await timingFor(db, m.user_company_id);
-  const next = nextFollowUp(m.kind, sentAt, t);
+  const { data: sent } = await db.from("outreach_messages").select("channel").eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).eq("kind", m.kind).maybeSingle();
+  const next = nextFollowUp(m.kind, sentAt, t, sent?.channel === "linkedin" ? "linkedin" : "email");
   if (!next) return null;
   const dueAt = next.dueAt.toISOString();
   const { error } = await db

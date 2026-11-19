@@ -14,6 +14,7 @@ import { ResendAdapter } from "@app/integrations/resend";
 import { gateNotifier } from "./notify";
 import { demoApollo, demoSources } from "./demo-sources";
 import { dbRunCounter } from "./persist";
+import { contactSourceFor } from "./stages/linkedin-contacts";
 import { triggerTokens } from "./runtime";
 import type { WorkflowDeps } from "./workflow";
 
@@ -59,6 +60,8 @@ export function buildDeps(startCompanyPipeline: WorkflowDeps["startCompanyPipeli
           findUrls,
         }),
     apollo: demo ? demoApollo : new ApolloAdapter(rt, env.APOLLO_API_KEY, Number(process.env.APOLLO_USD_PER_CREDIT ?? "0.03")),
+    // D208: contacts come from the people research found on LinkedIn; Apollo stays available behind the setting.
+    contactSource: contactSourceFor(process.env.CONTACTS_SOURCE, demo),
     storage: {
       async upload(path, bytes, contentType) {
         const { error } = await db.storage.from("generated").upload(path, bytes, { contentType, upsert: true });

@@ -6,6 +6,15 @@ import { A11StakeholderMapper, runAgent, stakeholdersFor, type AgentContext, typ
 import { CYCLE_CAPS, pickContacts, type ContactCandidate, type TouchInfo } from "@app/core";
 import type { CompanyStage } from "@app/schemas";
 
+/**
+ * Where contacts come from (D208): LinkedIn people from research unless CONTACTS_SOURCE is "apollo". Demo mode keeps
+ * the Apollo stub, because the demo research path finds no people.
+ */
+export function contactSourceFor(setting: string | undefined, demo: boolean): "apollo" | "linkedin" {
+  if (demo) return "apollo";
+  return setting?.trim().toLowerCase() === "apollo" ? "apollo" : "linkedin";
+}
+
 /** A person saved in the contacts cache with source linkedin (persist.loadCompanyPeople). */
 export interface LinkedInPerson {
   /** contacts.id */
