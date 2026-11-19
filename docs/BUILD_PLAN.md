@@ -277,8 +277,8 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] V11 First paying PMM user. After V10, I9, I5 (D169).
 
 **LinkedIn contacts without Apollo (D208, D211; unblocks V8). One commit per task, tests first, `pnpm verify` before each commit.**
-- [ ] L1 Schema and migration: `contacts.linkedin_url`; `outreach_messages.channel` (email or linkedin); suppression by profile link; `pnpm db:types`.
-- [ ] L2 Collision control by channel (`packages/core` `pickContacts`): LinkedIn candidates need no email; suppression and touches keyed on the profile link.
+- [x] L1 Schema and migration (done 2026-11-20): `contacts.linkedin_url`; `outreach_messages.channel` (email or linkedin); suppression by profile link; `pnpm db:types`.
+- [x] L2 Collision control by channel (done 2026-11-20) (`packages/core` `pickContacts`): LinkedIn candidates need no email; suppression and touches keyed on the profile link.
 - [ ] L3 People: research saves the people it finds to `contacts` (source linkedin); a people-only lookup for companies with none saved (`trigger/src/research`).
 - [ ] L4 Engine and agents: optional `linkedin_outreach` block in the engine schema; PMM rules and template (DRAFT marks, KB §Q12), engine version bump; A18 LinkedIn writer with code checks; A13 `linkedin` rubric. Also `pnpm evals`.
 - [ ] L5 Contacts stage for LinkedIn (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.

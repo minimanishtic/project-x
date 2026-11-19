@@ -27,22 +27,27 @@ export interface CollisionResult {
   noContactAvailable: boolean;
 }
 
+/**
+ * `channel` (D211): "email" (default) needs a verified email and checks the suppression list by email. "linkedin"
+ * needs no email; the suppression list is checked with the candidate's id, which is the person's profile link.
+ */
 export function pickContacts(
   candidates: ContactCandidate[],
   touches: (id: string) => TouchInfo,
-  suppressed: (email: string) => boolean,
-  opts: { min: number; max: number; now: Date; functionHeadPriorityMax: number },
+  suppressed: (key: string) => boolean,
+  opts: { min: number; max: number; now: Date; functionHeadPriorityMax: number; channel?: "email" | "linkedin" },
 ): CollisionResult {
   const picked: ContactCandidate[] = [];
   const blocked: CollisionResult["blocked"] = [];
   const ordered = [...candidates].sort((a, b) => a.priority - b.priority);
+  const byEmail = (opts.channel ?? "email") === "email";
   for (const c of ordered) {
     if (picked.length >= opts.max) break;
-    if (!c.email || !c.emailVerified) {
+    if (byEmail && (!c.email || !c.emailVerified)) {
       blocked.push({ candidate: c, reason: "no verified email" });
       continue;
     }
-    if (suppressed(c.email.toLowerCase())) {
+    if (suppressed(byEmail ? c.email!.toLowerCase() : c.id)) {
       blocked.push({ candidate: c, reason: "on the suppression list" });
       continue;
     }
