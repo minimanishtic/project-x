@@ -276,6 +276,17 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9 (APP_ENV=staging needs all 17 keys, so after I5, I6, I8).
 - [ ] V11 First paying PMM user. After V10, I9, I5 (D169).
 
+**LinkedIn contacts without Apollo (D208, D211; unblocks V8). One commit per task, tests first, `pnpm verify` before each commit.**
+- [ ] L1 Schema and migration: `contacts.linkedin_url`; `outreach_messages.channel` (email or linkedin); suppression by profile link; `pnpm db:types`.
+- [ ] L2 Collision control by channel (`packages/core` `pickContacts`): LinkedIn candidates need no email; suppression and touches keyed on the profile link.
+- [ ] L3 People: research saves the people it finds to `contacts` (source linkedin); a people-only lookup for companies with none saved (`trigger/src/research`).
+- [ ] L4 Engine and agents: optional `linkedin_outreach` block in the engine schema; PMM rules and template (DRAFT marks, KB §Q12), engine version bump; A18 LinkedIn writer with code checks; A13 `linkedin` rubric. Also `pnpm evals`.
+- [ ] L5 Contacts stage for LinkedIn (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.
+- [ ] L6 Workflow: `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
+- [ ] L7 Resume at the contacts step when the roles gate is closed.
+- [ ] L8 Web: Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
+- [ ] L9 Staging: migration, deploy (Vercel, Trigger.dev), `research-diagnostic` 11/11, rerun Rillet and Mixpanel from contacts (about $0.50 to $1, approved by Manish 2026-11-20). Closes V8.
+
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 
 **BD track: deferred until PMM shows early product-market fit (D143). Not on the v1 critical path.**
