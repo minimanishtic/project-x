@@ -1,36 +1,41 @@
 {
-  "updated_at": "2026-10-30T18:00:00Z",
-  "updated_by_session": "2026-10-29 to 2026-10-30: research engine in the pipeline (D204), V8 on staging (D205 to D207), pricing discussion (Q57, Q58) (Claude Code)",
+  "updated_at": "2026-11-19T21:56:46Z",
+  "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D212), L1 to L8 built, staging deployed; rerun waits for the Apify token (Q61) (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (journal commit on top of ff7cd94); not pushed since fc06ff4 (about 70 commits)",
-  "phase": "v1 critical path, PMM only (D143). The tool research engine runs in the pipeline (D204). V8 ran on staging 2026-10-30 and is paused at the contacts step: Rillet and Mixpanel briefs approved, then Apollo HTTP 403 (plan). Pricing and tiers open (Q57); how to finish V8 open (Q58). Full handoff: docs/handoffs/2026-10-30-v8-pricing.md. Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261030.4, Supabase jhgplzqribwkdljmieli.",
+  "last_commit": "see git log (journal commit on top of 77356a0); not pushed since fc06ff4 (about 83 commits)",
+  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L8 are built, verified and deployed to staging. V8 is still paused at the contacts step for Rillet and Mixpanel: the rerun was not started because the Apify token on the staging worker is rejected (Q61). Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261119.1, Supabase jhgplzqribwkdljmieli (20 migrations).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.11 (D201): engines/pmm; tool research engine (A14 to A17) in the pipeline (D204); not released",
+    "pmm_b2b_saas": "draft 0.5.12 (D211): engines/pmm; linkedin_outreach block and template added, every new item DRAFT; not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
     "product_pm": "draft, hidden from onboarding by C3 (D162): engines/product v0.1.0",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish decides Q57 (tiers, allowance vs credits, Batch API) and Q58 (finish V8 with LinkedIn contacts from research, recommended)",
-    "If Q58 option 2: build contacts from the research people collector (LinkedIn links, notes and DMs, no Apollo), pnpm verify, deploy, rerun Rillet and Mixpanel from the contacts step (about $0.50 to $1; run research-diagnostic first)",
-    "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3, Apollo stop label)",
-    "Deploy ff7cd94 (shortlist UI, D207) to Vercel staging",
-    "Batch API for research and writing (Q57) once pricing is agreed",
+    "Manish sets a valid APIFY_TOKEN on the staging worker (Q61): Trigger.dev, Project X, Production, Environment variables",
+    "Run research-diagnostic on staging and require 11 of 11",
+    "Rerun Rillet (user_company 25932026-9f5c-43a9-bd0b-9fa0ac015004) and Mixpanel (eb884ddd-14ca-4852-871b-66125758686e): task company-pipeline with payload {\"userCompanyId\": \"<id>\"} from Trigger.dev's test page, or the admin 'Retry this company' button; it restarts at the contacts step (about $0.50 to $1, approved by Manish 2026-11-20)",
+    "Manish reviews Gate 5 as the V8 test user: the LinkedIn messages and the other people list; then tick L9 and V8",
+    "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3)",
+    "Manish decides Q57 (tiers, allowance vs credits, Batch API) and confirms Q62 (300-character edits of the connection note)",
     "D199 repository tables and reuse-layer design; funnel widening (D202)",
     "Push build/v1 to GitHub after Manish's go"
   ],
   "blockers": [
-    "Apollo API plan: contacts step returns HTTP 403 'credits or plan' (Q57, Q58)",
+    "Apify token on the staging worker is rejected, HTTP 401 (Q61): blocks the V8 rerun and any research run on staging",
     "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments",
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
+    "Q61 valid APIFY_TOKEN on the staging worker",
+    "Review of Gate 5 on staging after the rerun",
     "Q57 pricing and tiers",
-    "Q58 how to finish V8",
+    "Q62 confirm 300-character edits of the connection note",
+    "Review of the new DRAFT items in engines/pmm linkedin_outreach (0.5.12)",
+    "Q59 details of the friend's India database (parked)",
     "Brand and domain decision (D7, Q41)",
     "Go to push build/v1 to GitHub",
-    "Legal copy; Resend domain; Apollo plan check",
-    "Q42 renewal: Razorpay ticket 21372582; staging test subscription sub_TsZSATKcrQdklW renews monthly in test mode and can show a renewal; rotate the Razorpay test key once Razorpay finishes",
+    "Legal copy; Resend domain",
+    "Q42 renewal: Razorpay ticket 21372582; staging test subscription sub_TsZSATKcrQdklW should renew about 2026-11-26 in test mode; also check current_end while pending; rotate the Razorpay test key once Razorpay finishes",
     "Q48 later features from the Courageous Careers guide",
     "Q21 consented test CV (not a v1 gate)",
     "Q24 spec the planned features (after the first paying user)",
@@ -46,19 +51,29 @@
       "cost": 11.54,
       "report_path": "docs/handoffs/2026-10-30-v8-pricing.md"
     },
-    "note": "Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console showed $48.50 left on 2026-10-30. Earlier V8 attempts 2026-10-27 about $11.45 (D183). Running total not recomputed."
+    "note": "No spend on 2026-11-20: tests and evals use the demo model, and the diagnostic's Apify calls were refused. Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console showed $48.50 left on 2026-10-30 (not re-checked). Running total not recomputed."
   },
   "unknowns": [
+    "Why the Apify token on the staging worker stopped working between 2026-10-30 and 2026-11-20",
+    "Whether a changed Trigger.dev environment variable applies to new runs without a redeploy (not verified)",
+    "LinkedIn's own figures for the note limit (200 or 300 characters) and the monthly cap on notes for free accounts: taken from vendor help pages, not verified",
+    "LinkedIn message cost per company (A11, A18, A13) not measured live",
+    "The Gate 5 and pipeline screens for LinkedIn messages are not checked on staging yet",
+    "What current_end Razorpay reports while a renewal is pending; decides whether D126 keeps access in practice (Q42)",
     "Real company overlap between users (drives the reuse hit rate in Q57); measure from the first 10 to 20 users",
-    "CV tailoring and outreach cost per company not measured live",
-    "Apollo plan price needed for API access not verified",
+    "CV tailoring cost per company not measured live",
     "Infrastructure monthly cost at list prices not checked",
     "Why the role check found 0 PMM roles for every company in V8",
     "Whether a profile row is created on signup by a database trigger was not checked",
-    "The brief link page (/b/<token>) was checked locally only; deliverability of a cold email with a link to a new domain is untested",
+    "The brief link page (/b/<token>) was checked locally only",
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
+    "V8 campaign 9782840c-bdec-49cb-98a5-8cdc3e139bd1 on staging has no engine pin (cleared 2026-11-20; was 0.5.11, id 36935ac4-a724-4651-97c9-d943e294b42e); its next run pins 0.5.12",
+    "SPEC still describes Apollo contacts and email outreach; D208, D211, D212 record the change",
+    "APOLLO_API_KEY is still a required key for staging and production in packages/core/src/env.ts although Apollo is off",
+    "scripts/check-staging-env.mjs expects 16 migrations; staging has 20",
+    "Target companies are US only (D99) while users can be anywhere (D209, D210)",
     "Brand and domain decision (D7, Q41)",
     "Razorpay ticket 21372582 (Q42) follow-ups: card statement descriptor for US cardholders; whether retries go to an updated webhook URL",
     "sub_TnMqF1Gs3HK6Q7 (local, 2026-10-13): kept open while Razorpay replicates the renewal issue; cancel after they reply",
@@ -66,7 +81,7 @@
     "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update .env.local, Vercel and Trigger.dev",
     "Untracked 'Project X.code-workspace': left alone",
     "Pro plan for the production Supabase project before the first paying user (D160)",
-    "Local Docker runs Supabase for pnpm verify; may be stopped between sessions (pnpm db:start)",
+    "Local Docker and Supabase were started for pnpm verify on 2026-11-20 and left running",
     "Apify monthly usage limit $140 (raised 2026-10-30)",
     "DEV_MAX_LLM_USD=15 on Trigger.dev prod (V8)"
   ]

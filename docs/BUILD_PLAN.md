@@ -285,7 +285,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [x] L6 Workflow (done 2026-11-20): `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
 - [x] L7 Resume at the contacts step (done 2026-11-20) when the roles gate is closed.
 - [x] L8 Web (done 2026-11-20; the screens have no automated test, as with the other pages, and are checked on staging in L9): Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
-- [ ] L9 Staging: migration, deploy (Vercel, Trigger.dev), `research-diagnostic` 11/11, rerun Rillet and Mixpanel from contacts (about $0.50 to $1, approved by Manish 2026-11-20). Closes V8.
+- [ ] L9 Staging (2026-11-20: migration applied, Vercel and Trigger.dev worker 20261119.1 deployed, campaign moved off the 0.5.11 pin; diagnostic 7 of 11 because the Apify token is rejected, Q61; rerun not started): migration, deploy (Vercel, Trigger.dev), `research-diagnostic` 11/11, rerun Rillet and Mixpanel from contacts (about $0.50 to $1, approved by Manish 2026-11-20). Closes V8.
 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 

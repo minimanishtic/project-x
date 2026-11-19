@@ -429,3 +429,26 @@ Settings: signals_top_n 40, max_searches_per_company 8, Claude web search, searc
   4. A3 discovery ran 0 web searches (1 call, budget 10): companies came from model knowledge, not live sources. Needs a prompt or setting change so discovery searches.
   5. The CV used (`~/Downloads/Product Manager.pdf`) parses as a template resume ("FIRST LAST", "Product Manager, Resume Worded"), not Manish's CV.
 - Rating sheet: 20 items (CV parse 1, shortlist companies 15, briefs 2, problem statements 2); no assignments, roles or emails.
+
+## LinkedIn contacts without Apollo (L1 to L9) report: 2026-11-20
+Status: blocked at L9 (the Apify token on the staging worker is rejected, Q61). L1 to L8 complete.
+Built:
+- L1 `supabase/migrations/20261120000000_linkedin_contacts.sql`: `contacts.linkedin_url`, `outreach_messages.channel`, do-not-contact by profile.
+- L2 `packages/core/src/collision.ts`: contact picking by channel.
+- L3 `packages/core/src/linkedin.ts`, `trigger/src/persist.ts`, `trigger/src/research/collectors.ts`: people saved as contacts, people-only lookup.
+- L4 `packages/agents/src/a18-linkedin-writer.ts`, A13 `linkedin` rubric, `engines/pmm` 0.5.12 (`linkedin_outreach`, template; every new item DRAFT).
+- L5 `trigger/src/stages/linkedin-contacts.ts`: one lead and one recruiter, the others listed.
+- L6, L7 `trigger/src/workflow.ts`, `trigger/src/send.ts`, `packages/integrations/src/db`: LinkedIn path, `CONTACTS_SOURCE`, Gmail sender ignores LinkedIn rows, restart at the contacts step.
+- L8 `apps/web`: Gate 5 and pipeline screens, edits, do-not-contact by profile, shared labels.
+Exit checks:
+- `pnpm verify` (after L8): exit 0; 407 unit tests, 204 integration and RLS tests passed.
+- `pnpm evals` (after L4): product 290/290; `pnpm evals --function pmm`: 330/330.
+- `pnpm --filter @app/web build`: compiled successfully.
+- Staging migration: applied through the Supabase MCP; 3 new columns, 2 constraints, 1 index found; version 20261120000000 recorded.
+- Deploys: Trigger.dev worker 20261119.1 "Deployment completed successfully"; Vercel production URL https://project-x-staging-rose.vercel.app ready, terms page shows the new sentence.
+- `research-diagnostic` (run_06gvbjc8il0e88itvc7jmanka2): 7 passed, 4 failed. Apify token HTTP 401.
+- Rerun of Rillet and Mixpanel: not started. The Gate 5 and pipeline screens for LinkedIn are not verified on staging.
+Deviations from SPEC/PLAN: SPEC still describes Apollo contacts and email outreach; D208, D211 and D212 record the change. SPEC not rewritten.
+Open questions: Q61 (Apify token), Q62 (300-character edits), Q57 (pricing), Q59 (India database), Q42 (renewal; access during retries).
+Cost so far: none this session.
+Needs from Manish before next phase: a valid APIFY_TOKEN on the staging worker (Trigger.dev, Project X, Production, Environment variables); then the diagnostic and the two reruns; sign in as the V8 test user to review Gate 5.
