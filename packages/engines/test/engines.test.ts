@@ -160,3 +160,17 @@ describe("proof-of-work checklist (D185)", () => {
     expect(withItems([one]).success).toBe(true);
   });
 });
+
+describe("LinkedIn outreach settings (D211)", () => {
+  it("PMM carries the limits, rules and template; every new item is still DRAFT with a source", () => {
+    const e = loadEngine("pmm");
+    expect(e.config.linkedin_outreach).toMatchObject({ note_max_chars: 200, message_max_chars: 400, follow_up_max_chars: 400, template: { id: "linkedin_note_then_message", draft: true } });
+    expect(e.templates.linkedin_note_then_message).toContain("DRAFT");
+    expect(e.config.linkedin_outreach!.rules.length).toBeGreaterThan(0);
+    expect(e.config.linkedin_outreach!.rules.every((r) => r.draft && !!r.source)).toBe(true);
+  });
+
+  it("engines without the block stay valid", () => {
+    expect(loadEngine("product").config.linkedin_outreach).toBeUndefined();
+  });
+});

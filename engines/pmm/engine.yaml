@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.11
+version: 0.5.12
 status: draft
 
 selection_rubric:
@@ -421,6 +421,35 @@ critic_rules:
     - text: "After applying, close with a concrete near-term ask or one specific question; when delivering the brief, close with an interest question about the brief, not a meeting request."
       source: "KB §Q12 What to say (Milkman field experiment) [A] for asks after applying; playbook Part 3 R5 (Gong Labs 2020, 304,174 emails; older than 24 months) [B, sales-email proxy] for the brief; D151"
       draft: false
+
+# D211 (2026-11-20): LinkedIn messages the user sends by hand when the contact has no email (no Apollo, D208).
+# Every item below is new and DRAFT until Manish reviews it on the checklist.
+linkedin_outreach:
+  # 200 characters is the note limit on an invitation from a free LinkedIn account (300 on Premium), from vendor help
+  # pages read on 2026-11-20 (lemlist, Reply, PhantomBuster); LinkedIn's own help page was not verified. PLACEHOLDER.
+  note_max_chars: 200
+  message_max_chars: 400
+  # No source gives a follow-up length (gap); the message cap is reused as a PLACEHOLDER, as for email follow-ups.
+  follow_up_max_chars: 400
+  source: "Message cap: KB §Q12 What to say (Short: InMails under 400 characters got 22% more replies) [B]. Note cap: LinkedIn product limit, not verified. Follow-up cap: PLACEHOLDER."
+  template:
+    id: linkedin_note_then_message
+    description: "A connection note with no ask, then a short message with the brief once the person accepts, then one follow-up."
+    file: templates/linkedin_note_then_message.md
+    source: "KB §Q12 What to say (Gets replies, Gets ignored) and Benchmarks (cold connection requests accepted about 23-26%); the three-step structure is D211"
+  rules:
+    - text: "The message and the follow-up are 2 to 4 sentences each, under 400 characters."
+      source: "KB §Q12 What to say (Short; a super tight four sentence message); Agent rules 3 [B]"
+    - text: "The message gives one proof point with a number, taken from the candidate's matching win."
+      source: "KB §Q12 What to say (Apply first, then 2-4 sentences: one proof point with a number) [B]"
+    - text: "The message ends with one specific question only this person can answer, or one concrete near-term ask. Never ask to chat, for time in general, or to pick their brain."
+      source: "KB §Q12 What to say (A specific question only this person can answer; A concrete, near-term ask; Gets ignored: 'Do you have time to chat?') [A/B]"
+    - text: "Never ask a stranger for a referral."
+      source: "KB §Q12 What to say (Gets ignored: cold referral asks to strangers) [B]"
+    - text: "One follow-up only, and never chase the same person on a second channel."
+      source: "KB §Q12 What to say (Gets ignored: chasing, DM plus email plus InMail to the same person) [B]"
+    - text: "The connection note says in a few words who you are and the specific reason for writing to this person at this company. It makes no ask."
+      source: "DRAFT: needs expert input. No source covers the content of a connection note (gap); inferred from KB §Q12 (specific, short, no content-free messages)."
 
 cv_rules:
   allowed_edits:

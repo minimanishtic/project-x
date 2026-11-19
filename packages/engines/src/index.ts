@@ -71,7 +71,7 @@ function parseEngine(fn: EngineFunction, dir: string, read: (rel: string) => str
   if (config.function !== fn) throw new EngineValidationError(`engines/${fn}/engine.yaml declares function ${config.function}`);
 
   const templates: Record<string, string> = {};
-  for (const ref of [...config.assignment_templates, ...config.outreach_angles]) {
+  for (const ref of [...config.assignment_templates, ...config.outreach_angles, ...(config.linkedin_outreach ? [config.linkedin_outreach.template] : [])]) {
     const text = read(ref.file);
     if (text === undefined) throw new EngineValidationError(`engines/${fn}: missing template ${ref.file}`);
     templates[ref.id] = text;
@@ -102,6 +102,7 @@ export function draftCount(e: EngineConfig): number {
     ...e.stakeholder_map,
     ...e.outreach_angles,
     ...e.critic_rules.rules,
+    ...(e.linkedin_outreach ? [e.linkedin_outreach, e.linkedin_outreach.template, ...e.linkedin_outreach.rules] : []),
     ...e.cv_rules.allowed_edits,
     ...e.cv_rules.forbidden_edits,
     ...e.cv_rules.selection,

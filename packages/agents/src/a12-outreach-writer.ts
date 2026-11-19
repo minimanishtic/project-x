@@ -79,21 +79,33 @@ export function checkOutreach(i: A12Input, o: A12Output, engine: EngineConfig): 
   if (r.subject_no_numbers && /\d/.test(o.subject.split(i.company_name).join(""))) e.push("no numbers in the subject line");
   if (r.plain_text) {
     for (const [k, v] of [["subject", o.subject], ["first email", o.body], ["follow_up_1", o.follow_up_1], ["follow_up_2", o.follow_up_2]] as const) {
-      if (/https?:\/\/|www\./i.test(v)) e.push(`${k}: no links (the brief link is added by code)`);
-      if (/<\/?[a-z][^>]*>/i.test(v)) e.push(`${k}: plain text only, no HTML`);
-      if (/!?\[[^\]]*\]\([^)]*\)/.test(v)) e.push(`${k}: plain text only, no Markdown links or images`);
-      if (/\p{Extended_Pictographic}/u.test(v)) e.push(`${k}: no emoji`);
+      e.push(...plainTextProblems(k, v));
     }
   }
   const known = new Set(i.claims.map((c) => c.id));
   const unknown = o.claim_ids_used.filter((id) => !known.has(id));
   if (unknown.length) e.push(`uses claims that are not cited: ${unknown.join(", ")}`);
   if (!o.body.toLowerCase().includes(i.company_name.toLowerCase().split(" ")[0]!)) e.push("first email does not mention the company");
+  const invented = inventedNumbers(all, i);
+  if (invented.length) e.push(`numbers not in the win or the cited claims: ${invented.join(", ")}`);
+  return e;
+}
+
+/** Numbers in a draft that are in neither the candidate's win nor the cited claims. Shared with the LinkedIn writer (A18). */
+export function inventedNumbers(text: string, i: { matching_win: string; claims: Claim[] }): string[] {
   const allowedNumbers = new Set([...extractNumbers(i.matching_win), ...i.claims.flatMap((c) => extractNumbers(c.text))]);
   // Meeting lengths ("a 20 minute call") are an ask, not a claim; everything else must come from the win or claims.
-  const claimsText = all.replace(/\b\d{1,2}[\s-]?(?:minutes?|mins?)\b/gi, "");
-  const invented = extractNumbers(claimsText).filter((n) => !allowedNumbers.has(n));
-  if (invented.length) e.push(`numbers not in the win or the cited claims: ${invented.join(", ")}`);
+  const claimsText = text.replace(/\b\d{1,2}[\s-]?(?:minutes?|mins?)\b/gi, "");
+  return extractNumbers(claimsText).filter((n) => !allowedNumbers.has(n));
+}
+
+/** Plain-text problems in one drafted message (links, HTML, Markdown links or images, emoji), each prefixed with its label. */
+export function plainTextProblems(label: string, text: string): string[] {
+  const e: string[] = [];
+  if (/https?:\/\/|www\./i.test(text)) e.push(`${label}: no links (the brief link is added by code)`);
+  if (/<\/?[a-z][^>]*>/i.test(text)) e.push(`${label}: plain text only, no HTML`);
+  if (/!?\[[^\]]*\]\([^)]*\)/.test(text)) e.push(`${label}: plain text only, no Markdown links or images`);
+  if (/\p{Extended_Pictographic}/u.test(text)) e.push(`${label}: no emoji`);
   return e;
 }
 

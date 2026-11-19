@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.5.12 (2026-11-20, D211)
+- New `linkedin_outreach` block for contacts found on LinkedIn with no email (no Apollo, D208): a connection note of at most 200 characters, a message of under 400 characters once the person accepts (the brief link is added by code), and one follow-up. Rules restate KB §Q12; the connection-note rule is an inference marked "DRAFT: needs expert input". Every item is DRAFT until reviewed. The 200-character note limit is LinkedIn's free-account limit from vendor help pages, not verified against LinkedIn's own page.
+- New template `templates/linkedin_note_then_message.md` (DRAFT).
+
 ## 0.5.11 (2026-10-29, D201)
 - `no_internal_claims` is no longer blocking. Inferences about a company's internals are allowed when marked as inference with a "How I got here:" line naming the claims and the logic; no invented internal numbers; pricing levels stay a question (D110).
 - Checklist items carry `blocking` (default true). The critic grades each reason blocking or minor; code passes a brief with no blocking reasons and a score of 6 or more. Minor reasons become notes for the user.

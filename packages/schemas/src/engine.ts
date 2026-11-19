@@ -198,6 +198,21 @@ export const EngineConfig = z
       /** Plain text only: no links, HTML, Markdown links or images, or emoji in what the writer drafts. */
       plain_text: z.boolean().default(false),
     }),
+    /**
+     * LinkedIn messages the user sends by hand (D211): a connection note, a message once the person accepts, and one
+     * follow-up. Absent: the engine has no LinkedIn rules of its own and the code limits apply.
+     */
+    linkedin_outreach: z
+      .object({
+        note_max_chars: z.number().int().positive(),
+        message_max_chars: z.number().int().positive(),
+        follow_up_max_chars: z.number().int().positive(),
+        /** Loaded like an outreach angle: templates[template.id]. */
+        template: OutreachAngle,
+        rules: z.array(GuidanceItem),
+        ...Provenance,
+      })
+      .optional(),
     cv_rules: z.object({
       allowed_edits: z.array(GuidanceItem),
       forbidden_edits: z.array(GuidanceItem),
@@ -241,6 +256,7 @@ export const EngineConfig = z
         ...e.stakeholder_map,
         ...e.outreach_angles,
         ...e.critic_rules.rules,
+        ...(e.linkedin_outreach ? [e.linkedin_outreach.template, ...e.linkedin_outreach.rules] : []),
       ].filter((x) => x.draft);
       if (drafts.length) ctx.addIssue({ code: "custom", path: ["status"], message: `released engine still has ${drafts.length} DRAFT items` });
     }

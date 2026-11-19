@@ -21,7 +21,7 @@ export const CriticEvidence = z.object({
 export type CriticEvidence = z.input<typeof CriticEvidence>;
 
 export const A13Input = z.object({
-  kind: z.enum(["assignment", "email"]),
+  kind: z.enum(["assignment", "email", "linkedin"]),
   draft: z.string(),
   evidence: CriticEvidence,
 });
@@ -89,6 +89,16 @@ Fail it if any of these is true:
 - It is hard to read in 30 seconds, flatters, or uses hype words.
 - It breaks a rule: ${engine.critic_rules.rules.map((r) => r.text).join("; ")}.
 Score 0 to 10 for how likely a busy hiring manager is to reply.`,
+  // D211: messages the job seeker sends by hand on LinkedIn. Rules come from the engine's linkedin_outreach block.
+  linkedin: (engine) => {
+    const rules = engine.linkedin_outreach?.rules.map((r) => r.text) ?? [];
+    return `You review three LinkedIn messages a job seeker will send by hand to one person at a company: a connection note on the invitation, a message for after the person accepts, and one follow-up. The link to the brief is added by code after the message and is included in the draft you see.
+Fail it if any of these is true:
+- It is generic: it could be sent to any company unchanged.
+- It states something the evidence does not support, or overstates the candidate's results.
+- It flatters, uses hype words, or reads like a mass message.${rules.length ? `\n- It breaks a rule: ${rules.join("; ")}.` : ""}
+Score 0 to 10 for how likely a busy person is to accept the invitation and reply.`;
+  },
 };
 
 export const A13Critic: AgentDef<A13Input, A13Output> = {

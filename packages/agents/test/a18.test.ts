@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import { loadEngine } from "@app/engines";
+import type { Claim } from "@app/schemas";
+import { A13Critic, A18LinkedInWriter, checkLinkedIn, finaliseLinkedIn, linkedinCritic, linkedinLimits, renderLinkedInForCritic, runWithCritic, ScriptedLlm, type A18Input, type A18Output } from "../src";
+
+const pmm = loadEngine("pmm");
+const claims: Claim[] = [{ id: "c1", section: "product_signals", text: "Reviews mention a 6-step signup.", source_url: "https://reviews.test/1", observed_at: "2026-09-01", source_title: null }];
+const input: A18Input = {
+  sender_name: "Asha Rao",
+  company_name: "Acme",
+  contact: { first_name: "Dana", title: "Head of Product Marketing" },
+  template: pmm.templates.linkedin_note_then_message ?? "",
+  problem: "Signup has 6 steps.",
+  assignment_title: "Shorter signup for Acme",
+  claims,
+  matching_win: "Cut time to first transaction from 9 days to 3 days.",
+  brief_url: "http://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+};
+const good: A18Output = {
+  connection_note: "Hi Dana, I am a product marketer who studied how buyers describe Acme's signup. I wrote a short brief on it for your team.",
+  message: "Thanks for connecting, Dana. Reviews of Acme mention a 6-step signup. At my last company I cut time to first transaction from 9 days to 3 days. The brief below is my take. Is signup length the right problem to look at?",
+  follow_up: "Dana, one more idea from the brief: ask the profile questions after the first payment, not before. I will leave it here if the timing is wrong.",
+  claim_ids_used: ["c1"],
+};
+const call = { userId: "u", campaignId: "c", step: "a18" };
+
+describe("LinkedIn limits", () => {
+  it("come from the engine, with the same defaults for an engine that has no LinkedIn settings", () => {
+    expect(linkedinLimits(pmm.config)).toEqual({ note: 200, message: 400, follow_up: 400 });
+    expect(linkedinLimits(loadEngine("product").config)).toEqual({ note: 200, message: 400, follow_up: 400 });
+  });
+});
+
+describe("A18 LinkedIn message checks", () => {
+  it("passes a short, specific set of messages", () => expect(checkLinkedIn(input, good, pmm.config)).toEqual([]));
+
+  it("holds each message to its character limit", () => {
+    const errs = checkLinkedIn(input, { ...good, connection_note: "x".repeat(201), message: `Acme ${"y".repeat(400)}`, follow_up: "z".repeat(401) }, pmm.config).join(" | ");
+    expect(errs).toMatch(/connection note is 201 characters; max 200/);
+    expect(errs).toMatch(/message is 405 characters; max 400/);
+    expect(errs).toMatch(/follow-up is 401 characters; max 400/);
+  });
+
+  it("allows only plain text: the brief link is added by code", () => {
+    const errs = checkLinkedIn(input, { ...good, connection_note: "Hi Dana, see https://acme.test/x", message: `${good.message} \u{1F680}`, follow_up: "Dana, [the brief](https://x.test)" }, pmm.config).join(" | ");
+    expect(errs).toMatch(/connection note: no links/);
+    expect(errs).toMatch(/message: no emoji/);
+    expect(errs).toMatch(/follow-up: plain text only, no Markdown links or images/);
+  });
+
+  it("catches em dashes, banned phrases, uncited claims, invented numbers and a message that never names the company", () => {
+    const errs = checkLinkedIn(input, {
+      connection_note: "Hi Dana — I would love to pick your brain.",
+      message: "Thanks for connecting. I grew pipeline 300% at my last company. The brief below is my take.",
+      follow_up: good.follow_up,
+      claim_ids_used: ["c9"],
+    }, pmm.config).join(" | ");
+    expect(errs).toMatch(/remove em dashes/);
+    expect(errs).toMatch(/banned phrase: "pick your brain"/);
+    expect(errs).toMatch(/uses claims that are not cited: c9/);
+    expect(errs).toMatch(/numbers not in the win or the cited claims: 300/);
+    expect(errs).toMatch(/message does not mention the company/);
+  });
+});
+
+describe("LinkedIn messages as the user will send them", () => {
+  it("adds the brief link in code to the message only, on its own line, with no signature", () => {
+    const f = finaliseLinkedIn(good, input.brief_url);
+    expect(f.message.endsWith(`\n\n${input.brief_url}`)).toBe(true);
+    expect(f.connection_note).toBe(good.connection_note);
+    expect(f.follow_up).toBe(good.follow_up);
+    for (const m of [f.connection_note, f.message, f.follow_up]) expect(m).not.toContain("Asha Rao");
+    expect(finaliseLinkedIn(good, null).message).toBe(good.message);
+  });
+});
+
+describe("A18 writer and its critic", () => {
+  it("tells the writer the engine's limits, rules and template, and that nothing is sent for the user", () => {
+    const sys = A18LinkedInWriter.system(input, pmm.config);
+    expect(sys).toMatch(/At most 200 characters/);
+    expect(sys).toMatch(/400 characters/);
+    for (const r of pmm.config.linkedin_outreach!.rules) expect(sys).toContain(r.text);
+    expect(sys).toMatch(/never write a URL yourself/);
+    expect(A18LinkedInWriter.user(input, pmm.config)).toContain("Connection note");
+  });
+
+  it("rejects on code rules without a critic call, then passes the rewrite through the LinkedIn rubric", async () => {
+    const tooLong = { ...good, connection_note: good.connection_note + " word".repeat(40) };
+    const llm = new ScriptedLlm({ A18: [tooLong, good], A13: [{ pass: true, score: 8, reasons: [] }] });
+    const actx = { llm, engine: pmm.config, call };
+    const r = await runWithCritic({ ...A18LinkedInWriter, check: undefined }, input, actx, linkedinCritic(actx, input));
+    expect(r.critic.pass).toBe(true);
+    expect(r.output).toEqual(good);
+    const a13 = llm.requests.filter((q) => q.agent === "A13");
+    expect(a13).toHaveLength(1);
+    expect(a13[0]!.tier).toBe("small");
+  });
+
+  it("shows the critic the three messages as they will be sent, and judges them as LinkedIn messages", () => {
+    const draft = renderLinkedInForCritic(good, input.brief_url);
+    expect(draft).toContain("--- connection note ---");
+    expect(draft).toContain("/b/AAAA");
+    const sys = A13Critic.system({ kind: "linkedin", draft, evidence: { company: "Acme", problem: input.problem, claims, matching_win: input.matching_win, assignment_title: null, template_id: null, template_guidance: null } }, pmm.config);
+    expect(sys).toMatch(/LinkedIn/);
+    expect(sys).not.toMatch(/cold email/);
+    for (const r of pmm.config.linkedin_outreach!.rules) expect(sys).toContain(r.text);
+  });
+});

@@ -216,6 +216,17 @@ const RESPONDERS: Record<string, Respond> = {
     };
   },
   A13: () => ({ pass: true, score: 7, reasons: [] }),
+  A18: (req) => {
+    const company = /at (.*?)\.\n/.exec(req.user)?.[1] ?? "your company";
+    const first = /To: (.*?),/.exec(req.user)?.[1] ?? "there";
+    const claims = fenced<{ id: string }[]>(req.user, "cited_claims") ?? [];
+    return {
+      connection_note: `Hi ${first}, [DEMO] I studied ${company}'s onboarding and wrote a short brief on it.`,
+      message: `Thanks for connecting, ${first}. [DEMO] I noticed something about ${company}'s onboarding and wrote a brief on it, linked below. Is this the right problem to look at?`,
+      follow_up: `${first}, [DEMO] one more idea on onboarding. I will leave it here.`,
+      claim_ids_used: claims.slice(0, 1).map((c) => c.id),
+    };
+  },
 };
 
 export class DemoLlm implements LlmClient {
