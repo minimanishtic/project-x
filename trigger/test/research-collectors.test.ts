@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApifyActorRunner, FreeSources, ToolEnv } from "@app/integrations/research";
 import type { CompanyTarget, EvidenceItem } from "@app/schemas";
-import { collectBuyersSay, collectCompanySays, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
+import { collectBuyersSay, collectCompanySays, lookupPeople, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
 import { sourceType } from "../src/research/engine-run";
 
 const ctx = { userId: null, campaignId: null, step: "research" };
@@ -121,5 +121,47 @@ describe("leader posts count as the company's own statement (D201)", () => {
     const post = (title: string) => ({ kind: "post", source_url: "https://www.linkedin.com/posts/x", need: "people_posts", observed_at: "2026-10-14", date_source: "source", source_title: title });
     expect(evidenceLabel(post("Josh Howard, Sr. Director, Product Marketing @ Databricks"), "databricks.com")).toMatch(/^first-hand statement by a company leader/);
     expect(evidenceLabel(post("Sam Lee, Solutions Engineer"), "databricks.com")).toMatch(/^one public post by a company employee/);
+  });
+});
+
+describe("people-only lookup (D211)", () => {
+  const actors = (links: string[]) =>
+    vi.fn(async (actor: string, _input?: unknown) => {
+      if (actor === "apify/web-fetch") return { items: [{ markdown: "Acme home", links }], costUsd: 0.001, runId: "h", status: "SUCCEEDED" };
+      if (actor === "harvestapi/linkedin-company") return { items: [{ employeeCount: 150 }], costUsd: 0.004, runId: "c", status: "SUCCEEDED" };
+      if (actor === "harvestapi/linkedin-company-employees") {
+        return {
+          items: [
+            { name: "Sam Lee", linkedinUrl: "https://www.linkedin.com/in/sam-lee", title: "Senior Product Marketing Manager" },
+            { name: "Dana Reyes", linkedinUrl: "https://www.linkedin.com/in/dana-reyes", title: "VP Marketing" },
+          ],
+          costUsd: 0.02, runId: "e", status: "SUCCEEDED",
+        };
+      }
+      if (actor === "harvestapi/linkedin-profile-search") {
+        return { items: [{ firstName: "Rita", lastName: "Cole", linkedinUrl: "https://www.linkedin.com/in/rita-cole", currentPositions: [{ title: "Senior Recruiter" }] }], costUsd: 0.01, runId: "r", status: "SUCCEEDED" };
+      }
+      throw new Error(`unexpected actor ${actor}`);
+    });
+  const deps = (run: ReturnType<typeof actors>): ResearchDeps => ({ env: { apify: { run } as unknown as ApifyActorRunner, free: {} as FreeSources, ctx, today: "2026-11-20" }, jobs: {} as ResearchDeps["jobs"] });
+
+  it("finds the company page from the homepage, then the people and recruiters, and runs nothing else", async () => {
+    const run = actors(["https://acme.test/pricing", "https://www.linkedin.com/company/acme/"]);
+    const out = await lookupPeople(deps(run), "Acme", "acme.test");
+    // Most senior first, recruiters last.
+    expect(out.people.map((p) => p.name)).toEqual(["Dana Reyes", "Sam Lee", "Rita Cole"]);
+    expect(out.people[0]).toMatchObject({ title: "VP Marketing", profile_url: "https://www.linkedin.com/in/dana-reyes" });
+    expect(run.mock.calls.map((c) => c[0]).sort()).toEqual(["apify/web-fetch", "harvestapi/linkedin-company", "harvestapi/linkedin-company-employees", "harvestapi/linkedin-profile-search"]);
+    // 150 employees: 5 people (D190 sizing).
+    expect(run.mock.calls.find((c) => c[0] === "harvestapi/linkedin-company-employees")![1]).toMatchObject({ maxItems: 5, companies: ["https://www.linkedin.com/company/acme/"] });
+    expect(out.costUsd).toBeCloseTo(0.035, 5);
+  });
+
+  it("returns no one, with the reason, when the homepage links no LinkedIn company page", async () => {
+    const run = actors(["https://acme.test/pricing"]);
+    const out = await lookupPeople(deps(run), "Acme", "acme.test");
+    expect(out.people).toEqual([]);
+    expect(out.note).toBe("LinkedIn company page not found");
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["apify/web-fetch"]);
   });
 });

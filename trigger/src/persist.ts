@@ -1,5 +1,6 @@
 // Persistence for pipeline stages (server-side, secret key). The workflow calls these; agents never touch the DB.
 import type { AgentResult } from "@app/agents";
+import { profileRef } from "@app/core";
 import type { Db } from "@app/integrations/db";
 import type { CompanyCandidate, Json, VerifiedSignal } from "@app/schemas";
 import type { ShortlistItem } from "./stages/shortlist";
@@ -204,8 +205,60 @@ export async function upsertContact(
   return data!.id;
 }
 
-export async function touchesForApolloId(db: Db, apolloId: string, now: Date): Promise<{ lastTouchedAt: string | null; usersThisWeek: number }> {
-  const { data: c } = await db.from("contacts").select("id").eq("source", "apollo").eq("source_ref", apolloId).maybeSingle();
+export const PEOPLE_CACHE_DAYS = 30; // D199: the people list is reused for 30 days
+
+export interface CompanyPerson {
+  /** contacts.id */
+  id: string;
+  /** profileRef of the LinkedIn profile: the key for collision control and the do-not-contact list. */
+  ref: string;
+  name: string;
+  title: string | null;
+  linkedin_url: string;
+}
+
+/**
+ * People research found at a company (D211): cached with the other contacts (server-only), keyed on the profile
+ * link, with no email. Saving again refreshes the row and its date.
+ */
+export async function saveCompanyPeople(db: Db, companyId: string, people: { name: string; title: string | null; profile_url: string }[], now: Date): Promise<void> {
+  for (const p of people) {
+    const ref = profileRef(p.profile_url);
+    const row = { company_id: companyId, name: p.name, title: p.title ?? "", source: "linkedin", source_ref: ref, linkedin_url: p.profile_url, enriched_at: now.toISOString() };
+    const { data: existing } = await db.from("contacts").select("id").eq("source", "linkedin").eq("source_ref", ref).maybeSingle();
+    const { error } = existing ? await db.from("contacts").update(row).eq("id", existing.id) : await db.from("contacts").insert(row);
+    check(error, "save company person");
+  }
+}
+
+/** The people saved for a company within the last 30 days, in the order they were saved (most senior first). */
+export async function loadCompanyPeople(db: Db, companyId: string, now: Date): Promise<CompanyPerson[]> {
+  const since = new Date(now.getTime() - PEOPLE_CACHE_DAYS * 86_400_000).toISOString();
+  const { data, error } = await db
+    .from("contacts")
+    .select("id, name, title, source_ref, linkedin_url")
+    .eq("company_id", companyId)
+    .eq("source", "linkedin")
+    .gte("enriched_at", since)
+    .order("created_at");
+  check(error, "load company people");
+  return (data ?? []).flatMap((r) => (r.source_ref && r.linkedin_url ? [{ id: r.id, ref: r.source_ref, name: r.name, title: r.title || null, linkedin_url: r.linkedin_url }] : []));
+}
+
+/** Do-not-contact check for a person known by their LinkedIn profile (suppression_list.linkedin_url holds the profileRef). */
+export async function isProfileSuppressed(db: Db, profileUrl: string): Promise<boolean> {
+  const { data, error } = await db.from("suppression_list").select("id").eq("linkedin_url", profileRef(profileUrl)).maybeSingle();
+  check(error, "read suppression list");
+  return !!data;
+}
+
+export function touchesForApolloId(db: Db, apolloId: string, now: Date): Promise<{ lastTouchedAt: string | null; usersThisWeek: number }> {
+  return touchesForContact(db, "apollo", apolloId, now);
+}
+
+/** Touches for a cached contact, found by its source and key (Apollo id, or profileRef for LinkedIn). */
+export async function touchesForContact(db: Db, source: "apollo" | "linkedin", ref: string, now: Date): Promise<{ lastTouchedAt: string | null; usersThisWeek: number }> {
+  const { data: c } = await db.from("contacts").select("id").eq("source", source).eq("source_ref", ref).maybeSingle();
   if (!c) return { lastTouchedAt: null, usersThisWeek: 0 };
   const { data, error } = await db.from("contact_touches").select("user_id, touched_at").eq("contact_id", c.id).order("touched_at", { ascending: false });
   check(error, "read touches");

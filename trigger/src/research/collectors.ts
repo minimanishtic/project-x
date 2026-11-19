@@ -433,6 +433,33 @@ export function peopleTarget(employeeCount: number | null): number {
   return 15;
 }
 
+/** The people list for a company page: leaders and the marketing team, most senior first, sized to headcount, plus up to 3 recruiters (code; D190, D196). */
+async function findPeople(env: ToolEnv, t: { name: string; linkedin_url: string; employee_count: number | null }) {
+  const slug = /company\/([^/]+)/.exec(t.linkedin_url)?.[1] ?? t.name;
+  const max = peopleTarget(t.employee_count);
+  const [found, rec] = await Promise.all([companyPeople(env, t.linkedin_url, slug, PEOPLE_TITLES, max), companyRecruiters(env, t.linkedin_url, 3)]);
+  const people = [...found.people].sort((a, b) => seniorityRank(a.title) - seniorityRank(b.title));
+  return { people, max, found, rec };
+}
+
+/**
+ * People only (D211): the company page from the homepage links, its headcount, then the people list. The contacts
+ * step uses it when no people are saved for a company; none of the post collection or reading of full research runs.
+ */
+export async function lookupPeople(d: ResearchDeps, name: string, domain: string): Promise<{ people: Person[]; note: string; costUsd: number }> {
+  const home = await homepage(d.env, domain);
+  const url = socialLinks(home?.links ?? []).linkedin_url;
+  if (!url) return { people: [], note: "LinkedIn company page not found", costUsd: home?.costUsd ?? 0 };
+  const li = await linkedinCompany(d.env, url);
+  const { people, max, found, rec } = await findPeople(d.env, { name, linkedin_url: url, employee_count: li.employee_count });
+  const errors = [found.error && `people: ${found.error}`, rec.error && `recruiters: ${rec.error}`].filter(Boolean).join("; ");
+  return {
+    people: [...people, ...rec.people],
+    note: `${people.length} of up to ${max} people found with ${found.tool}; recruiters found: ${rec.people.length}${errors ? ` (errors: ${errors})` : ""}`,
+    costUsd: (home?.costUsd ?? 0) + li.costUsd + found.costUsd + rec.costUsd,
+  };
+}
+
 export async function collectPeople(d: ResearchDeps, t: CompanyTarget, postsFor = 6): Promise<CollectorOutput & { people: Person[]; recruiters: Person[]; peopleNote: string }> {
   const { env } = d;
   const c = "people" as const;
@@ -441,10 +468,7 @@ export async function collectPeople(d: ResearchDeps, t: CompanyTarget, postsFor 
     const empty = (need: string): NeedResult => ({ need, collector: c, minimum: 1, items: [], attempts: [], absence });
     return { collector: c, needs: [empty("people_posts"), empty("people_profiles"), empty("people_comments")], people: [], recruiters: [], peopleNote: "LinkedIn company page not found" };
   }
-  const slug = /company\/([^/]+)/.exec(t.linkedin_url)?.[1] ?? t.name;
-  const max = peopleTarget(t.employee_count);
-  const [found, rec] = await Promise.all([companyPeople(env, t.linkedin_url, slug, PEOPLE_TITLES, max), companyRecruiters(env, t.linkedin_url, 3)]);
-  const people = [...found.people].sort((a, b) => seniorityRank(a.title) - seniorityRank(b.title));
+  const { people, max, found, rec } = await findPeople(env, { name: t.name, linkedin_url: t.linkedin_url, employee_count: t.employee_count });
   const leaders = people.slice(0, postsFor);
   const recent = (it: EvidenceItem) => within(it, env.today, 183) && textAtLeast(80)(it);
   const [posts, profiles, comments] = await Promise.all([

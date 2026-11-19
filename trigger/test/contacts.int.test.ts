@@ -3,7 +3,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
-import { isSuppressed, recordTouch, touchesForApolloId, upsertCompany, upsertContact } from "../src/persist";
+import { PEOPLE_CACHE_DAYS, isProfileSuppressed, isSuppressed, loadCompanyPeople, recordTouch, saveCompanyPeople, touchesForApolloId, touchesForContact, upsertCompany, upsertContact } from "../src/persist";
 import { company } from "./synthetic";
 
 let pgc: pg.Client;
@@ -36,6 +36,42 @@ describe("contacts cache and collision inputs", () => {
     const t = await touchesForApolloId(db, `ap-${tag}`, new Date());
     expect(t.usersThisWeek).toBe(2);
     expect(t.lastTouchedAt).not.toBeNull();
+  });
+
+  describe("people found on LinkedIn (D211)", () => {
+    const dana = { name: "Dana Reyes", title: "Head of Product Marketing", profile_url: `https://www.linkedin.com/in/Dana-${tag}/` };
+    const omar = { name: "Omar Haddad", title: null, profile_url: `https://www.linkedin.com/in/omar-${tag}?trk=x` };
+    const danaRef = `linkedin.com/in/dana-${tag}`;
+
+    it("saves each person once per profile and loads them back with their link", async () => {
+      const companyId = await upsertCompany(db, company(2, { domain: `people-${tag}.test` }));
+      const now = new Date();
+      await saveCompanyPeople(db, companyId, [dana, omar], now);
+      await saveCompanyPeople(db, companyId, [dana, omar], now);
+      const loaded = await loadCompanyPeople(db, companyId, now);
+      expect(loaded.map((p) => p.name).sort()).toEqual(["Dana Reyes", "Omar Haddad"]);
+      expect(loaded.find((p) => p.name === "Dana Reyes")).toMatchObject({ ref: danaRef, title: "Head of Product Marketing", linkedin_url: dana.profile_url });
+      expect(loaded.find((p) => p.name === "Omar Haddad")!.title).toBeNull();
+      expect((await pgc.query(`select count(*)::int as n, bool_and(email is null) as no_email from contacts where company_id = $1 and source = 'linkedin'`, [companyId])).rows[0]).toEqual({ n: 2, no_email: true });
+    });
+
+    it("treats a people list older than 30 days as not saved", async () => {
+      const companyId = await upsertCompany(db, company(2, { domain: `people-${tag}.test` }));
+      const later = new Date(Date.now() + (PEOPLE_CACHE_DAYS + 1) * 86_400_000);
+      expect(await loadCompanyPeople(db, companyId, later)).toEqual([]);
+    });
+
+    it("counts touches and checks the do-not-contact list by profile", async () => {
+      const companyId = await upsertCompany(db, company(2, { domain: `people-${tag}.test` }));
+      const [person] = (await loadCompanyPeople(db, companyId, new Date())).filter((p) => p.ref === danaRef);
+      expect(await touchesForContact(db, "linkedin", danaRef, new Date())).toEqual({ lastTouchedAt: null, usersThisWeek: 0 });
+      await recordTouch(db, person!.id, users[0]!, companyId);
+      expect((await touchesForContact(db, "linkedin", danaRef, new Date())).usersThisWeek).toBe(1);
+      expect(await isProfileSuppressed(db, dana.profile_url)).toBe(false);
+      await pgc.query(`insert into suppression_list (linkedin_url, reason) values ($1, 'replied no')`, [danaRef]);
+      expect(await isProfileSuppressed(db, dana.profile_url)).toBe(true);
+      await pgc.query(`delete from suppression_list where linkedin_url = $1`, [danaRef]);
+    });
   });
 
   it("checks the suppression list case-insensitively", async () => {

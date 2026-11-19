@@ -12,6 +12,7 @@ export * from "./prefilter";
 export * from "./scoring";
 export * from "./factlock";
 export * from "./collision";
+export * from "./linkedin";
 export * from "./diff";
 export * from "./cvfacts";
 export * from "./send-schedule";
