@@ -24,10 +24,15 @@ let userId: string, admin: string, concierge: string, paying: string;
 const tag = Date.now().toString(36);
 const subId = `sub_it${tag}`;
 
-/** Fixture subscription for this user and id, with the given status. */
+/**
+ * Fixture subscription for this user and id, with the given status. States whose access depends on the paid period
+ * (active, and pending per D126) get a period end 30 days from now; the recorded current_end is a fixed date
+ * (2026-11-12) and made the pending test fail once that date had passed.
+ */
 function sub(status: string, id = subId, owner = userId): ProviderSubscription {
   const raw = JSON.parse(readFileSync(join(FIX, "recorded/subscription-active.json"), "utf8"));
-  return snapshotFromRazorpay({ ...raw, id, status, notes: { userId: owner }, current_end: status === "active" ? Math.floor(Date.now() / 1000) + 30 * 86400 : raw.current_end });
+  const inPaidPeriod = status === "active" || status === "pending";
+  return snapshotFromRazorpay({ ...raw, id, status, notes: { userId: owner }, current_end: inPaidPeriod ? Math.floor(Date.now() / 1000) + 30 * 86400 : raw.current_end });
 }
 
 function fakeProvider(state: { current: ProviderSubscription }): BillingProvider & { calls: string[] } {
