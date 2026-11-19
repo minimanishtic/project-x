@@ -109,14 +109,15 @@ export function RolesDecision({ gateId, roles }: { gateId: string; roles: { id: 
   );
 }
 
-export function EmailsDecision({ gateId, messages }: { gateId: string; messages: { id: string; to: string }[] }) {
+/** Gate 5. `linkedin` (D211): the messages are connection notes the user sends by hand on LinkedIn. */
+export function EmailsDecision({ gateId, messages, linkedin = false }: { gateId: string; messages: { id: string; to: string }[]; linkedin?: boolean }) {
   const { post, busy, error } = usePost();
   const [skip, setSkip] = useState<string[]>([]);
   return (
     <div className="space-y-3">
       {messages.map((m) => (
         <label key={m.id} className="block text-sm">
-          <input type="checkbox" checked={!skip.includes(m.id)} onChange={() => setSkip((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))} /> Send to {m.to}
+          <input type="checkbox" checked={!skip.includes(m.id)} onChange={() => setSkip((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))} /> {linkedin ? "Write to" : "Send to"} {m.to}
         </label>
       ))}
       <ErrorText error={error} />
@@ -125,22 +126,27 @@ export function EmailsDecision({ gateId, messages }: { gateId: string; messages:
         onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g5", messages: messages.map((m) => ({ messageId: m.id, action: skip.includes(m.id) ? "skip" : "approve" })) })}
         className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
       >
-        Approve {messages.length - skip.length} email(s)
+        Approve {messages.length - skip.length} {linkedin ? "connection note(s)" : "email(s)"}
       </button>
     </div>
   );
 }
 
-/** Send controls per email (BUILD_PLAN 4.7): Gmail sending when connected, copy-to-send always available. */
-export function SendTools({ id, status, gmail = false }: { id: string; status: string; gmail?: boolean }) {
+/**
+ * Send controls per message (BUILD_PLAN 4.7): Gmail sending when connected, copy-to-send always available.
+ * `linkedin` (D211): always sent by hand, and nothing can bounce.
+ */
+export function SendTools({ id, status, gmail = false, linkedin = false }: { id: string; status: string; gmail?: boolean; linkedin?: boolean }) {
   const { post, busy, error } = usePost();
   if (status === "sent") {
     return (
       <div className="space-y-2">
         <ReplyButtons id={id} />
-        <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/bounce`)} className="text-xs text-neutral-600 underline">
-          It bounced
-        </button>
+        {!linkedin && (
+          <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/bounce`)} className="text-xs text-neutral-600 underline">
+            It bounced
+          </button>
+        )}
         <ErrorText error={error} />
       </div>
     );
@@ -177,12 +183,12 @@ export function ReplyButtons({ id }: { id: string }) {
   );
 }
 
-export function ConfirmFollowUp({ id }: { id: string }) {
+export function ConfirmFollowUp({ id, label = "No reply yet: show follow-up" }: { id: string; label?: string }) {
   const { post, busy, error } = usePost();
   return (
     <div>
       <button disabled={busy} onClick={() => void post(`/api/followups/${id}/confirm`)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
-        No reply yet: show follow-up
+        {label}
       </button>
       <ErrorText error={error} />
     </div>

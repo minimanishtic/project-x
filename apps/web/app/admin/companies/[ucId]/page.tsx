@@ -26,7 +26,7 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
   const [{ data: fits }, { data: assignments }, { data: msgs }, { data: roles }, { data: signals }] = await Promise.all([
     db.from("user_problem_fits").select("id, matching_win_id, problem_statements!inner(id, statement, evidence_json)").eq("user_company_id", ucId),
     db.from("assignments").select("id, version, status, file_path, released_to_user, body_json").eq("user_company_id", ucId).order("version", { ascending: false }),
-    db.from("outreach_messages").select("id, kind, status, subject, body, released_to_user, contacts!inner(name, title, email)").eq("user_company_id", ucId).order("kind"),
+    db.from("outreach_messages").select("id, kind, channel, status, subject, body, released_to_user, contacts!inner(name, title, email, linkedin_url)").eq("user_company_id", ucId).order("kind"),
     db.from("roles").select("id, title, url, source, tailored_cvs(id, status, pdf_path, docx_path, user_id)").eq("company_id", co.id),
     db.from("company_signals").select("type, source_url, observed_at, value_json").eq("company_id", co.id).order("observed_at", { ascending: false }),
   ]);
@@ -110,10 +110,10 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
       <section className="space-y-4">
         <h2 className="font-semibold">Outreach drafts</h2>
         {(msgs ?? []).map((m) => {
-          const ct = m.contacts as unknown as { name: string; title: string; email: string | null };
+          const ct = m.contacts as unknown as { name: string; title: string; email: string | null; linkedin_url: string | null };
           return (
             <div key={m.id} className="rounded border border-neutral-200 p-3">
-              <p className="text-sm">{m.kind} to {ct.name}, {ct.title} ({ct.email}) | {m.status}{m.released_to_user ? "" : " (held for QA)"} | id {m.id}</p>
+              <p className="text-sm">{m.kind}{m.channel === "linkedin" ? " (LinkedIn)" : ""} to {ct.name}, {ct.title} ({ct.email ?? ct.linkedin_url ?? "no address"}) | {m.status}{m.released_to_user ? "" : " (held for QA)"} | id {m.id}</p>
               <ActionForm action={editMessageAction} submit="Save edit" hidden={{ messageId: m.id }}>
                 <input name="subject" defaultValue={m.subject ?? ""} className="w-full rounded border border-neutral-300 p-1 text-sm" />
                 <textarea name="body" rows={6} defaultValue={m.body} className="w-full rounded border border-neutral-300 p-2 text-sm" />

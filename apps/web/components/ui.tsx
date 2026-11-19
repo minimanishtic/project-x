@@ -21,8 +21,8 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   await_g3: { label: "Needs you: assignment", tone: "bg-amber-100 text-amber-900" },
   await_g4: { label: "Needs you: roles and CV", tone: "bg-amber-100 text-amber-900" },
   enriching: { label: "Running: finding contacts", tone: "bg-blue-100 text-blue-900" },
-  drafting: { label: "Running: writing emails", tone: "bg-blue-100 text-blue-900" },
-  await_g5: { label: "Needs you: emails", tone: "bg-amber-100 text-amber-900" },
+  drafting: { label: "Running: writing messages", tone: "bg-blue-100 text-blue-900" },
+  await_g5: { label: "Needs you: messages", tone: "bg-amber-100 text-amber-900" },
   held: { label: "With our team: reviewing your drafts", tone: "bg-blue-100 text-blue-900" },
   sending: { label: "Sending", tone: "bg-blue-100 text-blue-900" },
   tracking: { label: "Sent: tracking replies", tone: "bg-green-100 text-green-900" },
@@ -66,7 +66,7 @@ const STAGES = [
   ["Assignment", ["await_g3"]],
   ["Roles and CV", ["await_g4"]],
   ["Contacts", ["enriching"]],
-  ["Emails", ["drafting", "await_g5"]],
+  ["Messages", ["drafting", "await_g5"]],
   ["Sent", ["sending", "tracking", "done"]],
 ] as const;
 

@@ -66,6 +66,25 @@ export function EmailEditor({ id, subject, body }: { id: string; subject: string
   );
 }
 
+/** D211: a LinkedIn message has no subject. `max` shows a live count for the connection note. */
+export function LinkedInEditor({ id, body, max }: { id: string; body: string; max?: number }) {
+  const [open, setOpen] = useState(false);
+  const [b, setB] = useState(body);
+  const { post, busy, error } = usePost();
+  if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Edit</button>;
+  const n = [...b.trim()].length;
+  return (
+    <div className="mt-2 space-y-2">
+      <textarea value={b} onChange={(e) => setB(e.target.value)} rows={5} className="w-full rounded border border-neutral-300 p-2 text-sm" />
+      {max !== undefined && <p className={`text-xs ${n > max ? "text-amber-800" : "text-neutral-600"}`}>{n} of {max} characters</p>}
+      <ErrorText error={error} />
+      <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: "", body: b }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white">
+        Save
+      </button>
+    </div>
+  );
+}
+
 export function Checklist({ items }: { items: string[] }) {
   const [done, setDone] = useState<number[]>([]);
   return (

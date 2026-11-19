@@ -37,7 +37,7 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
       <div className="flex flex-wrap gap-3 text-sm">
         <StatusPill status={shownStatus(uc.status, heldCompanyIds(gates), id)} />
         <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
-        <Link className="underline" href={`/app/company/${id}/outreach`}>Emails</Link>
+        <Link className="underline" href={`/app/company/${id}/outreach`}>Messages</Link>
       </div>
       <Card>
         <h2 className="font-semibold">What we found</h2>

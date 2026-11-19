@@ -1,5 +1,5 @@
 // User edits of generated drafts (BUILD_PLAN 3.3). Every edit is stored as a diff (draft_edits) for the feedback loop.
-import { wordDiff } from "@app/core";
+import { LINKEDIN_NOTE_MAX_CHARS, wordDiff } from "@app/core";
 import type { Db } from "@app/integrations/db";
 import { ASSIGNMENT_LAYOUTS, AssignmentBody, assignmentLimits, countWords, sectionWords, type AssignmentLayout } from "@app/schemas";
 
@@ -9,14 +9,25 @@ async function recordEdit(db: Db, userId: string, entity: "assignment" | "outrea
   await db.from("draft_edits").insert({ user_id: userId, entity, entity_id: entityId, before_text: before, after_text: after, diff_json: wordDiff(before, after) as never });
 }
 
-/** Subject and body of an unsent email. */
+/** Subject and body of an unsent email, or the body of an unsent LinkedIn message (D211: no subject). */
 export async function editMessage(db: Db, userId: string, messageId: string, input: { subject: string; body: string }): Promise<Result> {
-  const { data: m } = await db.from("outreach_messages").select("id, subject, body, status, released_to_user, user_companies!inner(campaigns!inner(user_id))").eq("id", messageId).maybeSingle();
+  const { data: m } = await db.from("outreach_messages").select("id, kind, channel, subject, body, status, released_to_user, user_companies!inner(campaigns!inner(user_id))").eq("id", messageId).maybeSingle();
   const owner = (m?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
   if (!m || owner !== userId || !m.released_to_user) return { status: 404, body: { error: "Email not found." } };
   if (!["draft", "approved"].includes(m.status)) return { status: 409, body: { error: "This email can no longer be edited." } };
-  const subject = input.subject.trim();
   const body = input.body.trim();
+  if (m.channel === "linkedin") {
+    if (!body) return { status: 400, body: { error: "The message cannot be empty." } };
+    // The connection note is cut off by LinkedIn above its limit; messages after connecting have room.
+    if (m.kind === "initial" && [...body].length > LINKEDIN_NOTE_MAX_CHARS.premium) {
+      return { status: 400, body: { error: `A connection note can be at most ${LINKEDIN_NOTE_MAX_CHARS.premium} characters (${LINKEDIN_NOTE_MAX_CHARS.free} on a free LinkedIn account).` } };
+    }
+    if (body.length > 5000) return { status: 400, body: { error: "This message is too long." } };
+    await db.from("outreach_messages").update({ body }).eq("id", messageId);
+    await recordEdit(db, userId, "outreach_message", messageId, m.body, body);
+    return { status: 200, body: { ok: true } };
+  }
+  const subject = input.subject.trim();
   if (!subject || !body) return { status: 400, body: { error: "Subject and body cannot be empty." } };
   if (body.length > 5000 || subject.length > 200) return { status: 400, body: { error: "This is too long for a first email." } };
   await db.from("outreach_messages").update({ subject, body }).eq("id", messageId);

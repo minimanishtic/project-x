@@ -105,19 +105,33 @@ export async function rolesWithCvs(db: Db, userId: string, companyId: string) {
     .filter((r) => r.cvs.length > 0);
 }
 
-/** Drafts and contacts for Gate 5. Emails only when the company has reached Gate 5. */
+/** Drafts and contacts for Gate 5. Emails and LinkedIn profile links only when the company has reached Gate 5. */
 export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
   const { data } = await db
     .from("outreach_messages")
-    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, contacts!inner(name, title, email)")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, contacts!inner(name, title, email, linkedin_url)")
     .eq("user_company_id", uc.id)
     .eq("released_to_user", true)
     .order("kind");
   const reveal = EMAIL_VISIBLE_STATUSES.includes(uc.status);
   return (data ?? []).map((m) => {
-    const c = m.contacts as unknown as { name: string; title: string; email: string | null };
-    return { ...m, contacts: undefined, contact: { name: c.name, title: c.title, email: reveal ? c.email : null } };
+    const c = m.contacts as unknown as { name: string; title: string; email: string | null; linkedin_url: string | null };
+    return { ...m, contacts: undefined, contact: { name: c.name, title: c.title, email: reveal ? c.email : null, linkedin_url: reveal ? c.linkedin_url : null } };
   });
+}
+
+/**
+ * D211: the other people research found at this company, listed on its Gate 5 (gates.data_json.otherContactIds) and
+ * shown with their LinkedIn profile links only. Like contact details, nothing is returned before Gate 5.
+ */
+export async function otherPeopleFor(db: Db, uc: OwnedCompany): Promise<{ name: string; title: string; linkedin_url: string }[]> {
+  if (!EMAIL_VISIBLE_STATUSES.includes(uc.status)) return [];
+  const { data: gate } = await db.from("gates").select("data_json").eq("user_company_id", uc.id).eq("kind", "g5").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const listed = (gate?.data_json as { otherContactIds?: unknown } | null)?.otherContactIds;
+  const ids = Array.isArray(listed) ? listed.filter((x): x is string => typeof x === "string") : [];
+  if (!ids.length) return [];
+  const { data } = await db.from("contacts").select("name, title, linkedin_url").in("id", ids).eq("company_id", uc.company.id).eq("source", "linkedin").order("created_at");
+  return (data ?? []).flatMap((c) => (c.linkedin_url ? [{ name: c.name, title: c.title, linkedin_url: c.linkedin_url }] : []));
 }
 
 /** True when the user's Gmail is connected and can send (BUILD_PLAN 4.7). */

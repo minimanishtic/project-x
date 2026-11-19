@@ -5,7 +5,7 @@ const LINK: Record<string, (uc: string | null) => string> = {
   g4: (uc) => `/app/company/${uc}/roles`,
   g5: (uc) => `/app/company/${uc}/outreach`,
 };
-const LABEL: Record<string, string> = { g2: "Review your shortlist", g3: "Review a brief", g4: "Approve roles and a CV", g5: "Approve emails" };
+const LABEL: Record<string, string> = { g2: "Review your shortlist", g3: "Review a brief", g4: "Approve roles and a CV", g5: "Approve messages" };
 
 export interface QueueItem { id: string; href: string; label: string; company: string | null; waited: string; overdue: boolean }
 

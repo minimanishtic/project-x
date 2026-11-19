@@ -7,7 +7,7 @@ const notFound: Result = { status: 404, body: { error: "Message not found." } };
 async function ownedMessage(db: Db, userId: string, messageId: string) {
   const { data } = await db
     .from("outreach_messages")
-    .select("id, kind, status, sent_at, reply_type, eligible_at, contact_id, user_company_id, user_companies!inner(company_id, campaigns!inner(user_id))")
+    .select("id, kind, channel, status, sent_at, reply_type, eligible_at, contact_id, user_company_id, user_companies!inner(company_id, campaigns!inner(user_id))")
     .eq("id", messageId)
     .maybeSingle();
   if (!data) return null;
@@ -64,13 +64,23 @@ export async function markReply(db: Db, userId: string, messageId: string, type:
     .eq("contact_id", m.contact_id)
     .neq("kind", "initial")
     .in("status", ["draft", "admin_review", "approved", "scheduled"]);
-  if (type === "no") await db.from("suppression_list").upsert({ email: await contactEmail(db, m.contact_id), reason: "replied no" }, { onConflict: "email" });
+  if (type === "no") await doNotContact(db, m.contact_id, "replied no");
   await event(db, userId, "outreach.reply_marked", { messageId, type });
   return { status: 200, body: { ok: true } };
 }
 
 async function contactEmail(db: Db, contactId: string): Promise<string> {
   return (await lookupEmail(db, contactId)) ?? `unknown-${contactId}`;
+}
+
+/** Adds a contact to the do-not-contact list: by profile for a person found on LinkedIn (D211), by email otherwise. */
+async function doNotContact(db: Db, contactId: string, reason: string): Promise<void> {
+  const { data: c } = await db.from("contacts").select("email, source, source_ref").eq("id", contactId).maybeSingle();
+  if (!c?.email && c?.source === "linkedin" && c.source_ref) {
+    await db.from("suppression_list").upsert({ linkedin_url: c.source_ref, reason }, { onConflict: "linkedin_url" });
+    return;
+  }
+  await db.from("suppression_list").upsert({ email: await contactEmail(db, contactId), reason }, { onConflict: "email" });
 }
 
 /** "No reply yet": the follow-up may go out, only after the previous email was sent and its wait time passed. */
@@ -110,7 +120,7 @@ export function replyStats(messages: { kind: string; status: string; reply_type:
 export async function markBounce(db: Db, userId: string, messageId: string, now = new Date()): Promise<Result> {
   const m = await ownedMessage(db, userId, messageId);
   if (!m) return notFound;
-  if (m.status !== "sent") return { status: 409, body: { error: "Only sent emails can bounce." } };
+  if (m.status !== "sent" || m.channel === "linkedin") return { status: 409, body: { error: "Only sent emails can bounce." } };
   await db.from("outreach_messages").update({ status: "bounced", bounced_at: now.toISOString() }).eq("id", messageId);
   await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).neq("kind", "initial").in("status", ["draft", "admin_review", "approved", "scheduled"]);
   await db.from("suppression_list").upsert({ email: await contactEmail(db, m.contact_id), reason: "bounced" }, { onConflict: "email" });

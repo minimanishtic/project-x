@@ -63,7 +63,7 @@ export default async function Dashboard() {
         {[
           ["Companies researched", `${stats.researched} of ${CYCLE_CAPS.approvedCompanies}`],
           ["Briefs approved", String(stats.briefsApproved)],
-          ["Emails sent", String(stats.sent)],
+          ["Messages sent", String(stats.sent)],
           ["Replies", String(stats.replies)],
         ].map(([k, v]) => (
           <Card key={k}><p className="text-xs text-neutral-600">{k}</p><p className="mt-1 font-semibold">{v}</p></Card>

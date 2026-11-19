@@ -284,7 +284,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [x] L5 Contacts stage for LinkedIn (done 2026-11-20) (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.
 - [x] L6 Workflow (done 2026-11-20): `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
 - [x] L7 Resume at the contacts step (done 2026-11-20) when the roles gate is closed.
-- [ ] L8 Web: Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
+- [x] L8 Web (done 2026-11-20; the screens have no automated test, as with the other pages, and are checked on staging in L9): Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
 - [ ] L9 Staging: migration, deploy (Vercel, Trigger.dev), `research-diagnostic` 11/11, rerun Rillet and Mixpanel from contacts (about $0.50 to $1, approved by Manish 2026-11-20). Closes V8.
 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.

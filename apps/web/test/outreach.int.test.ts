@@ -3,7 +3,8 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
-import { outreachFor, ownedCompany } from "../lib/data";
+import { otherPeopleFor, outreachFor, ownedCompany } from "../lib/data";
+import { editMessage } from "../lib/edits";
 import { setSendPause } from "../lib/admin";
 import { confirmFollowUp, markBounce, markReply, markSent, replyStats } from "../lib/outreach";
 
@@ -165,5 +166,45 @@ describe("LinkedIn messages sent by hand (D211)", () => {
     const taken = await person("lee");
     await pgc.query(`insert into contact_touches (contact_id, user_id, company_id, touched_at) values ($1,$2,(select company_id from contacts where id=$1), $3)`, [taken.contact, other, new Date(now.getTime() - 5 * 86_400_000).toISOString()]);
     expect((await markSent(db, owner, taken.note, now)).body).toMatchObject({ error: expect.stringMatching(/Someone else contacted/) });
+  });
+
+  it("shows the profile link, like an email address, only from Gate 5", async () => {
+    await person("kim");
+    await pgc.query(`update user_companies set status='drafting' where id=$1`, [ucId]);
+    let uc = (await ownedCompany(db, owner, ucId))!;
+    const before = (await outreachFor(db, owner, uc)).find((m) => m.contact.name === "kim")!;
+    expect(before).toMatchObject({ channel: "linkedin", contact: { email: null, linkedin_url: null } });
+    await pgc.query(`update user_companies set status='await_g5' where id=$1`, [ucId]);
+    uc = (await ownedCompany(db, owner, ucId))!;
+    expect((await outreachFor(db, owner, uc)).find((m) => m.contact.name === "kim")!.contact.linkedin_url).toBe(`https://www.linkedin.com/in/kim-${tag}`);
+  });
+
+  it("lists the other people found at the company with their links, only from Gate 5 and only for the owner's company", async () => {
+    const company = (await pgc.query(`select company_id from user_companies where id=$1`, [ucId])).rows[0].company_id;
+    const extra = (await pgc.query(`insert into contacts (company_id, name, title, source, source_ref, linkedin_url) values ($1,'Pia Noor','VP Marketing','linkedin',$2,$3) returning id`, [company, ref("pia"), `https://www.linkedin.com/in/pia-${tag}`])).rows[0].id;
+    await pgc.query(`insert into gates (campaign_id, user_company_id, kind, token_id, data_json) values ((select campaign_id from user_companies where id=$1), $1, 'g5', $2, $3)`, [ucId, `tok-g5-${tag}`, { otherContactIds: [extra, contactId] }]);
+    await pgc.query(`update user_companies set status='drafting' where id=$1`, [ucId]);
+    expect(await otherPeopleFor(db, (await ownedCompany(db, owner, ucId))!)).toEqual([]);
+    await pgc.query(`update user_companies set status='await_g5' where id=$1`, [ucId]);
+    // Only LinkedIn people are listed; an email contact's id in the list is ignored.
+    expect(await otherPeopleFor(db, (await ownedCompany(db, owner, ucId))!)).toEqual([{ name: "Pia Noor", title: "VP Marketing", linkedin_url: `https://www.linkedin.com/in/pia-${tag}` }]);
+  });
+
+  it("a reply of no puts the person's profile on the do-not-contact list, and a LinkedIn message cannot bounce", async () => {
+    const p = await person("nia");
+    expect((await markSent(db, owner, p.note, now)).status).toBe(200);
+    expect((await markBounce(db, owner, p.note, now)).status).toBe(409);
+    expect((await markReply(db, owner, p.note, "no", now)).status).toBe(200);
+    expect((await pgc.query(`select count(*)::int n from suppression_list where linkedin_url = $1`, [ref("nia")])).rows[0].n).toBe(1);
+    expect((await pgc.query(`select count(*)::int n from suppression_list where email like 'unknown-%' and email like $1`, [`%${p.contact}%`])).rows[0].n).toBe(0);
+    await pgc.query(`delete from suppression_list where linkedin_url = $1`, [ref("nia")]);
+  });
+
+  it("edits a LinkedIn message without a subject, and keeps the connection note within LinkedIn's limit", async () => {
+    const p = await person("ravi");
+    expect(await editMessage(db, owner, p.note, { subject: "", body: "Hi Ravi, a shorter note." })).toEqual({ status: 200, body: { ok: true } });
+    expect((await pgc.query(`select subject, body from outreach_messages where id=$1`, [p.note])).rows[0]).toEqual({ subject: null, body: "Hi Ravi, a shorter note." });
+    expect(await editMessage(db, owner, p.note, { subject: "", body: "x".repeat(301) })).toEqual({ status: 400, body: { error: "A connection note can be at most 300 characters (200 on a free LinkedIn account)." } });
+    expect((await editMessage(db, owner, p.message, { subject: "", body: "y".repeat(301) })).status).toBe(200);
   });
 });

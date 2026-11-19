@@ -17,7 +17,7 @@ describe("review queue (D165)", () => {
     expect(q.map((i) => [i.id, i.label, i.company, i.waited, i.overdue])).toEqual([
       ["b", "Review a brief", "Globex", "2 days", true],
       ["e", "Review your shortlist", null, "1 day", true],
-      ["a", "Approve emails", "Acme", "3 hours", false],
+      ["a", "Approve messages", "Acme", "3 hours", false],
     ]);
     expect(q[0]!.href).toBe("/app/company/u2");
   });

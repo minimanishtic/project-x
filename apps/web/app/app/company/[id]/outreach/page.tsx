@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/client";
 import { Card, PageTitle } from "@/components/ui";
-import { briefUrl } from "@app/core";
+import { LINKEDIN_NOTE_MAX_CHARS, briefUrl } from "@app/core";
 import { serverEnv } from "@app/core/env";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
-import { gmailConnected, outreachFor, ownedCompany, waitingGates } from "@/lib/data";
+import { gmailConnected, otherPeopleFor, outreachFor, ownedCompany, waitingGates } from "@/lib/data";
 import { EmailsDecision, SendTools } from "../../../gate-actions";
-import { EmailEditor } from "../../../editors";
+import { EmailEditor, LinkedInEditor } from "../../../editors";
 
 export const dynamic = "force-dynamic";
 
@@ -17,20 +17,56 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
   const db = adminDb();
   const uc = await ownedCompany(db, user.id, id);
   if (!uc) notFound();
-  const [msgs, gates, gmail, tokenRow] = await Promise.all([
+  const [msgs, gates, gmail, tokenRow, others] = await Promise.all([
     outreachFor(db, user.id, uc), waitingGates(db, uc.campaignId), serverEnv().GMAIL_SEND_ENABLED ? gmailConnected(db, user.id) : false, // D167
     db.from("user_companies").select("brief_token").eq("id", id).maybeSingle(),
+    otherPeopleFor(db, uc),
   ]);
   const g5 = gates.find((g) => g.kind === "g5" && g.user_company_id === id);
   // D158: the brief goes as a link inside the first email; this is the same page the recipient sees.
   const link = tokenRow.data?.brief_token ? briefUrl(serverEnv().NEXT_PUBLIC_APP_URL, tokenRow.data.brief_token) : null;
   const initials = msgs.filter((m) => m.kind === "initial");
+  // D211: people found on LinkedIn have no email. The user sends a connection note, then a message once accepted.
+  const linkedin = initials.length > 0 && initials.every((m) => m.channel === "linkedin");
+  const emailSub = gmail ? "Approved emails send from your Gmail. The first email links to your brief. You can also send any of them yourself." : "You send each email from your own mail. The first email already links to your brief. Then tell us you sent it.";
+  const linkedinSub = "You send these yourself on LinkedIn. We never connect or message for you. Send the connection note first, then tell us you sent it. The message that follows links to your brief.";
   return (
     <main className="space-y-4">
-      <PageTitle title={`Emails for ${uc.company.name}`} sub={gmail ? "Approved emails send from your Gmail. The first email links to your brief. You can also send any of them yourself." : "You send each email from your own mail. The first email already links to your brief. Then tell us you sent it."} />
-      {initials.length === 0 && <Card><p className="text-sm text-neutral-700">No emails ready yet, or our team is reviewing them.</p></Card>}
+      <PageTitle title={`${linkedin ? "LinkedIn messages" : "Emails"} for ${uc.company.name}`} sub={linkedin ? linkedinSub : emailSub} />
+      {initials.length === 0 && <Card><p className="text-sm text-neutral-700">No messages ready yet, or our team is reviewing them.</p></Card>}
       {initials.map((m) => {
         const followUps = msgs.filter((f) => f.kind !== "initial" && f.contact_id === m.contact_id);
+        if (m.channel === "linkedin") {
+          const noteLength = [...m.body.trim()].length;
+          return (
+            <Card key={m.id}>
+              <p className="text-sm text-neutral-600">To {m.contact.name}, {m.contact.title} | {m.status}</p>
+              <p className="mt-2 font-medium">Connection note</p>
+              <pre className="mt-1 whitespace-pre-wrap text-sm">{m.body}</pre>
+              <p className="mt-1 text-xs text-neutral-600">{noteLength} of {LINKEDIN_NOTE_MAX_CHARS.free} characters. LinkedIn lets free accounts add a note to only a few invitations a month. If yours are used up, send the invitation without a note and use the message below once they accept.</p>
+              {["draft", "approved"].includes(m.status) && <div className="mt-2"><LinkedInEditor id={m.id} body={m.body} max={LINKEDIN_NOTE_MAX_CHARS.free} /></div>}
+              {["approved", "sent"].includes(m.status) && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {m.contact.linkedin_url && <a className="rounded border border-neutral-300 px-3 py-1.5 text-sm" href={m.contact.linkedin_url} target="_blank" rel="noopener noreferrer">Open LinkedIn profile</a>}
+                  <CopyButton text={m.body} label="Copy note" />
+                  {link && <a className="rounded border border-neutral-300 px-3 py-1.5 text-sm" href={link} target="_blank" rel="noopener noreferrer">See the brief page</a>}
+                  <SendTools id={m.id} status={m.status} linkedin />
+                </div>
+              )}
+              {followUps.length > 0 && (
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-neutral-700">After they accept: the message with your brief, then one follow-up</summary>
+                  {followUps.map((f) => (
+                    <div key={f.id} className="mt-2">
+                      <p className="text-neutral-600">{f.kind === "follow_up_1" ? "Message once they accept" : "Follow-up, if there is no reply"}</p>
+                      <pre className="mt-1 whitespace-pre-wrap text-neutral-700">{f.body}</pre>
+                    </div>
+                  ))}
+                </details>
+              )}
+            </Card>
+          );
+        }
         return (
           <Card key={m.id}>
             <p className="text-sm text-neutral-600">To {m.contact.name}, {m.contact.title}{m.contact.email ? ` <${m.contact.email}>` : ""} | {m.status}</p>
@@ -55,7 +91,18 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
           </Card>
         );
       })}
-      {g5 && initials.length > 0 && <Card><EmailsDecision gateId={g5.id} messages={initials.map((m) => ({ id: m.id, to: `${m.contact.name} (${m.contact.title})` }))} /></Card>}
+      {others.length > 0 && (
+        <Card>
+          <p className="font-medium">Other people at {uc.company.name}</p>
+          <p className="mt-1 text-sm text-neutral-600">We wrote no messages for them. The links are here if you want to reach out yourself.</p>
+          <ul className="mt-2 space-y-1 text-sm">
+            {others.map((p) => (
+              <li key={p.linkedin_url}>{p.name}{p.title ? `, ${p.title}` : ""} <a className="underline" href={p.linkedin_url} target="_blank" rel="noopener noreferrer">Open profile</a></li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {g5 && initials.length > 0 && <Card><EmailsDecision gateId={g5.id} linkedin={linkedin} messages={initials.map((m) => ({ id: m.id, to: `${m.contact.name} (${m.contact.title})` }))} /></Card>}
     </main>
   );
 }
