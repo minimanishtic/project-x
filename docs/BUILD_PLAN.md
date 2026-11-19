@@ -279,9 +279,9 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **LinkedIn contacts without Apollo (D208, D211; unblocks V8). One commit per task, tests first, `pnpm verify` before each commit.**
 - [x] L1 Schema and migration (done 2026-11-20): `contacts.linkedin_url`; `outreach_messages.channel` (email or linkedin); suppression by profile link; `pnpm db:types`.
 - [x] L2 Collision control by channel (done 2026-11-20) (`packages/core` `pickContacts`): LinkedIn candidates need no email; suppression and touches keyed on the profile link.
-- [ ] L3 People: research saves the people it finds to `contacts` (source linkedin); a people-only lookup for companies with none saved (`trigger/src/research`).
-- [ ] L4 Engine and agents: optional `linkedin_outreach` block in the engine schema; PMM rules and template (DRAFT marks, KB §Q12), engine version bump; A18 LinkedIn writer with code checks; A13 `linkedin` rubric. Also `pnpm evals`.
-- [ ] L5 Contacts stage for LinkedIn (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.
+- [x] L3 People (done 2026-11-20): research saves the people it finds to `contacts` (source linkedin); a people-only lookup for companies with none saved (`trigger/src/research`).
+- [x] L4 Engine and agents (done 2026-11-20): optional `linkedin_outreach` block in the engine schema; PMM rules and template (DRAFT marks, KB §Q12), engine version bump; A18 LinkedIn writer with code checks; A13 `linkedin` rubric. Also `pnpm evals`.
+- [x] L5 Contacts stage for LinkedIn (done 2026-11-20) (`trigger/src/stages`): rank with A11, pick one lead and one recruiter, list the others.
 - [ ] L6 Workflow: `CONTACTS_SOURCE`; LinkedIn drafting with the critic; the Gmail sender ignores LinkedIn rows; follow-up timing by channel.
 - [ ] L7 Resume at the contacts step when the roles gate is closed.
 - [ ] L8 Web: Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
