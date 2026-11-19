@@ -27,7 +27,7 @@ Claude Code cannot create accounts, accept terms, or handle billing. Do these in
 
 ## End of Phase 0 / before Phase 2
 - [ ] Decide product name and domain (D7). Point the domain at Vercel. Until then the working name is "Project X" (one config value) and deploys use localhost and the Vercel staging URL.
-- [ ] Final Terms and Privacy copy. Terms must say there is no placement or interview guarantee. Get a legal review before accepting EU/UK users.
+- [ ] Final Terms and Privacy copy. Terms must say there is no placement or interview guarantee.
 - [ ] Google OAuth client for Supabase Auth (Google sign-in, task 2.11). Needs the domain.
 - [ ] **Google OAuth verification (D3b: submit once D7 and legal pages are live; approval required before Phase 4 reaches real users; concierge users never connect Gmail):** Google Cloud project, OAuth consent screen (External), app name, logo, homepage, Privacy and Terms URLs on your verified domain, scope `gmail.send` only, then submit. Until verified, the app is capped at 100 new users for the project's lifetime (support.google.com/cloud/answer/15549945). Check Google's current submission requirements; a scope-usage justification and demo video may be requested (not verified).
 - [ ] Resend: account, add and verify your sending domain (DNS records).

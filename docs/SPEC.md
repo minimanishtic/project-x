@@ -46,11 +46,11 @@ For each user, every billing cycle:
 
 ## 3. Scope
 
-**Markets (D13, revised by D99):** US only for the segment test: candidates targeting US B2B SaaS jobs. India paths (IN market, Naukri listings, India send windows) stay in the code, hidden. Originally (D13): candidates targeting jobs in the US and India. UK and EU users are waitlisted until a GDPR legal review. Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
+**Markets (D13, revised by D99):** US only for the segment test: candidates targeting US B2B SaaS jobs. India paths (IN market, Naukri listings, India send windows) stay in the code, hidden. Originally (D13): candidates targeting jobs in the US and India. Users can sign up from any country; there is no location limit (D210, which supersedes D13's hold on UK and EU users). Everyone is billed in USD. Geography is stored per user (`profiles.target_markets`) and per company (`companies.hq_country`, `companies.markets`) so a new market is configuration, not code.
 
 **In V1:** onboarding and CV parsing; preferences; function-engine shortlisting with signals; cited company research; problem statements; proof-of-work assignments (length per engine); open-role matching; fact-locked CV tailoring (PDF and DOCX); stakeholder identification and enrichment; outreach drafting; approved sending from the user's own Gmail (send-only scope); reply capture; follow-ups with pre-confirmation; Stripe billing; usage caps; admin console; concierge mode (section 4.3).
 
-**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; LinkedIn job listings (ATS feeds instead; LinkedIn company pages, company ads and people's public profiles and posts are allowed, D190); UK and EU users; Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
+**Not in V1:** ATS auto-submit; any send without approval; LinkedIn DM or connection automation; LinkedIn job listings (ATS feeds instead; LinkedIn company pages, company ads and people's public profiles and posts are allowed, D190); Outlook mailboxes; mobile app; team accounts; non-English content; interview prep; salary negotiation; inbox reading (no `gmail.readonly`); open tracking.
 
 ---
 
@@ -219,7 +219,7 @@ All tables have `id uuid pk default gen_random_uuid()`, `created_at`, `updated_a
 
 **Storage buckets:** `cvs` (private), `generated` (private), `public-assets`. Signed URLs expire after 15 minutes [DEFAULT].
 
-**Retention [DEFAULT]:** deletion on request within 7 days; inactive accounts purged after 12 months; audit log kept 24 months. GDPR review before EU/UK users [unverified].
+**Retention [DEFAULT]:** deletion on request within 7 days; inactive accounts purged after 12 months; audit log kept 24 months.
 
 ---
 
