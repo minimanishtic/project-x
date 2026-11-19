@@ -21,7 +21,7 @@ export default function TermsPage() {
         <h2 className="mt-8 text-xl font-semibold">Billing</h2>
         <p className="mt-2">The subscription costs 99 US dollars per month. You can cancel anytime from your settings.</p>
         <h2 className="mt-8 text-xl font-semibold">Availability</h2>
-        <p className="mt-2">The service is offered for jobs in the US and India. It is not yet offered to users in the UK or EU.</p>
+        <p className="mt-2">You can use the service from any country. It covers jobs at companies in the United States.</p>
       </main>
       <SiteFooter />
     </>
