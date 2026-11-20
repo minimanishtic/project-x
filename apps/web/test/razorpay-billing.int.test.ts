@@ -10,6 +10,7 @@ import type { BillingProvider, ProviderSubscription } from "@app/integrations/bi
 import { RazorpayAdapter, razorpaySignature, snapshotFromRazorpay } from "@app/integrations/razorpay";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
+import { reconcileRazorpaySubscriptions } from "@app/integrations/billing/events";
 import {
   adminActivateSubscription, adminDeactivateManual, cancelRazorpayAtPeriodEnd, handleRazorpayEvent, hasActiveSubscription, startRazorpayCheckout,
 } from "../lib/billing";
@@ -227,5 +228,111 @@ describe("Manual activation by an admin (D122, D146)", () => {
     await pgc.query(`insert into subscriptions (user_id, provider, status, current_period_end, razorpay_subscription_id) values ($1,'razorpay','active', now() + interval '10 days', $2)`, [paying, `sub_pay${tag}`]);
     expect(await adminActivateSubscription({ db }, admin, paying)).toEqual({ error: "This user already has an active paid subscription." });
     expect(await adminDeactivateManual(db, admin, paying)).toEqual({ error: "No manual activation to end." });
+  });
+});
+
+// Audit W1: after the user paid but before the webhook landed (or if it failed), the page still offered "Subscribe" and
+// a click created a second subscription while the first kept charging, untracked.
+describe("checkout never starts a second paid subscription (audit W1)", () => {
+  let u: string;
+  const id = `sub_w1${tag}`;
+  const state = { current: null as unknown as ProviderSubscription };
+  let provider: ReturnType<typeof fakeProvider>;
+  const pending = async () => {
+    await pgc.query(`delete from subscriptions where user_id=$1`, [u]);
+    await pgc.query(`insert into subscriptions (user_id, provider, razorpay_subscription_id, provider_status, status) values ($1,'razorpay',$2,'created','incomplete')`, [u, id]);
+    provider = fakeProvider(state);
+  };
+  beforeAll(async () => {
+    u = await createUser(pgc, "rzpw1");
+  });
+  afterAll(async () => {
+    await pgc.query(`delete from auth.users where id=$1`, [u]);
+  });
+
+  it("when Razorpay shows the subscription authorised, stores that and says the payment is being confirmed", async () => {
+    await pending();
+    state.current = sub("authenticated", id, u);
+    expect(await startRazorpayCheckout({ db, provider }, u)).toEqual({ confirming: true, active: false });
+    expect(provider.calls.filter((c) => c.startsWith("create"))).toEqual([]);
+    expect((await pgc.query(`select provider_status, razorpay_subscription_id from subscriptions where user_id=$1`, [u])).rows[0]).toEqual({ provider_status: "authenticated", razorpay_subscription_id: id });
+  });
+
+  it("when Razorpay shows it active, gives access at once and resumes the waiting campaign", async () => {
+    await pending();
+    const camp = (await pgc.query(`insert into campaigns (user_id, state, paused_reason, payment_token_id) values ($1,'paused','no_subscription','tok_w1') returning id`, [u])).rows[0].id;
+    state.current = sub("active", id, u);
+    const completeToken = vi.fn(async () => {});
+    expect(await startRazorpayCheckout({ db, provider, completeToken }, u)).toEqual({ confirming: true, active: true });
+    expect(provider.calls.filter((c) => c.startsWith("create"))).toEqual([]);
+    expect(await hasActiveSubscription(db, u)).toBe(true);
+    expect(completeToken).toHaveBeenCalledWith("tok_w1", { paid: true, subscription: id });
+    await pgc.query(`delete from campaigns where id=$1`, [camp]);
+  });
+
+  it("refuses a new checkout while a payment on the existing subscription is being retried or it is paused", async () => {
+    for (const status of ["halted", "paused"]) {
+      await pending();
+      state.current = sub(status, id, u);
+      expect(await startRazorpayCheckout({ db, provider }, u)).toMatchObject({ status: 409, error: expect.stringMatching(/cancel it in settings/i) });
+      expect(provider.calls.filter((c) => c.startsWith("create"))).toEqual([]);
+    }
+  });
+
+  it("starts a new subscription only when the old one has ended", async () => {
+    for (const status of ["cancelled", "expired", "completed"]) {
+      await pending();
+      state.current = sub(status, id, u);
+      expect(await startRazorpayCheckout({ db, provider }, u)).toEqual({ url: "https://rzp.io/i/fixture01" });
+      expect(provider.calls.filter((c) => c.startsWith("create"))).toEqual([`create:${u}`]);
+    }
+  });
+});
+
+// Audit I5: the "processed" marker was written before the work and removed on failure. A run killed in between left
+// the marker, Razorpay's resend was treated as a duplicate, and nothing compared the subscription with Razorpay later.
+describe("no payment event is lost (audit I5)", () => {
+  let u: string;
+  const id = `sub_i5${tag}`;
+  const state = { current: null as unknown as ProviderSubscription };
+  beforeAll(async () => {
+    u = await createUser(pgc, "rzpi5");
+    await pgc.query(`insert into subscriptions (user_id, provider, razorpay_subscription_id, provider_status, status) values ($1,'razorpay',$2,'created','incomplete')`, [u, id]);
+  });
+  afterAll(async () => {
+    await pgc.query(`delete from audit_log where subject_user_id=$1`, [u]);
+    await pgc.query(`delete from auth.users where id=$1`, [u]);
+  });
+
+  it("marks an event as processed only after the subscription is stored, so a run that dies midway is processed on the resend", async () => {
+    state.current = sub("active", id, u);
+    const base = fakeProvider(state);
+    const key = `razorpay:evt_it${tag}i5`;
+    const marked = async () => (await pgc.query(`select 1 from processed_events where source='razorpay' and event_id=$1`, [key])).rowCount;
+    let markedDuringWork: number | null = null;
+    const provider = { ...base, fetchSubscription: async (...a: Parameters<typeof base.fetchSubscription>) => { markedDuringWork = await marked(); return base.fetchSubscription(...a); } };
+    const ev = signedEvent(`evt_it${tag}i5`, "subscription.charged", id);
+    expect(await handleRazorpayEvent({ db, provider }, ev)).toBe("processed");
+    expect(markedDuringWork).toBe(0);
+    expect(await marked()).toBe(1);
+    expect(await handleRazorpayEvent({ db, provider }, ev)).toBe("duplicate");
+  });
+
+  it("the daily check brings a subscription back in line with Razorpay and records what changed", async () => {
+    // Our row says not paid; Razorpay says active (the event never arrived).
+    await pgc.query(`update subscriptions set status='incomplete', provider_status='created', current_period_end=null where user_id=$1`, [u]);
+    state.current = sub("active", id, u);
+    const provider = fakeProvider(state);
+    const r = await reconcileRazorpaySubscriptions({ db, provider }, { onlyUserIds: [u] });
+    expect(r).toEqual({ checked: 1, changed: [{ userId: u, subscriptionId: id, from: "created", to: "active" }], failed: [] });
+    expect(await hasActiveSubscription(db, u)).toBe(true);
+    expect((await pgc.query(`select after_json from audit_log where subject_user_id=$1 and action='subscription.reconciled'`, [u])).rows[0].after_json).toMatchObject({ from: "created", to: "active", subscription: id });
+    // In line now: a second run changes nothing.
+    expect(await reconcileRazorpaySubscriptions({ db, provider }, { onlyUserIds: [u] })).toEqual({ checked: 1, changed: [], failed: [] });
+  });
+
+  it("the daily check reports a subscription it could not read and goes on to the next", async () => {
+    const provider = { ...fakeProvider(state), fetchSubscription: async () => { throw new Error("razorpay down"); } };
+    expect(await reconcileRazorpaySubscriptions({ db, provider }, { onlyUserIds: [u] })).toEqual({ checked: 1, changed: [], failed: [{ userId: u, subscriptionId: id, error: "razorpay down" }] });
   });
 });

@@ -11,7 +11,10 @@ export async function POST() {
   if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   try {
     const r = await startRazorpayCheckout({ db: createServiceClient(serverEnv()), provider: razorpayAdapter() }, user.id);
-    return "url" in r ? NextResponse.json({ url: r.url }) : NextResponse.json({ error: r.error }, { status: r.status });
+    if ("url" in r) return NextResponse.json({ url: r.url });
+    // The user has paid and Razorpay knows it; the page refreshes and shows the subscription as confirming or active (audit W1).
+    if ("confirming" in r) return NextResponse.json({ confirming: true, active: r.active });
+    return NextResponse.json({ error: r.error }, { status: r.status });
   } catch {
     return NextResponse.json({ error: "Payments are not available right now. Try again later." }, { status: 503 });
   }

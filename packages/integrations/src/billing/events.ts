@@ -23,48 +23,105 @@ export interface RazorpayBillingDeps {
 export const ctxFor = (userId: string | null, step: string) => ({ userId, campaignId: null, step });
 
 /**
- * Webhook after the signature check: dedupe on razorpay:{event_id} (processed_events), re-fetch the subscription from
- * Razorpay (events can arrive out of order or twice), store it, and resume campaigns waiting for payment.
+ * Stores what Razorpay says about a subscription on the user's row and resumes campaigns waiting for payment. Safe to
+ * run any number of times: it writes the state Razorpay reports now. Used by the webhook, by checkout (audit W1) and
+ * by the daily check (audit I5). Returns "ignored" when the subscription is not the user's current one and taking it
+ * would remove access the user has now.
+ */
+export async function storeRazorpaySubscription(deps: RazorpayBillingDeps, sub: ProviderSubscription): Promise<{ outcome: "stored" | "ignored"; userId: string; before: string | null }> {
+  const userId = await razorpayOwner(deps.db, sub);
+  const { data: existing } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, cancel_at_period_end, provider_status").eq("user_id", userId).maybeSingle();
+  // A late event about a different (older or abandoned) subscription must not take away access the user has now.
+  const other = existing && (existing.provider !== "razorpay" || existing.razorpay_subscription_id !== sub.subscriptionId);
+  if (other && sub.status !== "active" && (await hasActiveSubscription(deps.db, userId))) return { outcome: "ignored", userId, before: existing?.provider_status ?? null };
+  const { error } = await deps.db.from("subscriptions").upsert(
+    {
+      user_id: userId,
+      provider: "razorpay",
+      razorpay_subscription_id: sub.subscriptionId,
+      razorpay_customer_id: sub.customerId,
+      price_id: sub.planId,
+      status: sub.status,
+      provider_status: sub.providerStatus,
+      current_period_end: sub.currentPeriodEnd,
+      // Razorpay shows no cancel-at-cycle-end flag; keep ours until the subscription actually ends.
+      cancel_at_period_end: sub.status === "active" ? (existing?.cancel_at_period_end ?? false) : false,
+    },
+    { onConflict: "user_id" },
+  );
+  if (error) throw new Error(`subscription upsert failed: ${error.message}`);
+  if (sub.status === "active" && deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, subscription: sub.subscriptionId });
+  return { outcome: "stored", userId, before: other ? null : (existing?.provider_status ?? null) };
+}
+
+/**
+ * Webhook after the signature check: skip an event already processed (razorpay:{event_id} in processed_events),
+ * re-fetch the subscription from Razorpay (events can arrive out of order or twice), store it, resume campaigns
+ * waiting for payment, and only then mark the event processed (audit I5). The marker used to be written first and
+ * removed on failure, so a run killed midway left it behind and Razorpay's resend was dropped as a duplicate. The work
+ * is safe to repeat, so two deliveries racing each other both store the same state.
  */
 export async function handleRazorpayEvent(deps: RazorpayBillingDeps, event: VerifiedWebhookEvent): Promise<RazorpayOutcome> {
   const key = idempotencyKey.razorpay(event.id);
-  const { error: dupErr } = await deps.db.from("processed_events").insert({ source: "razorpay", event_id: key });
-  if (dupErr) {
-    if (dupErr.code === "23505") return "duplicate";
-    throw new Error(`processed_events insert failed: ${dupErr.message}`);
-  }
-  try {
-    if (!event.type.startsWith("subscription.") || !event.subscriptionId) return "ignored";
+  const seen = await deps.db.from("processed_events").select("event_id").eq("source", "razorpay").eq("event_id", key).maybeSingle();
+  if (seen.error) throw new Error(`processed_events read failed: ${seen.error.message}`);
+  if (seen.data) return "duplicate";
+  let outcome: RazorpayOutcome = "ignored";
+  if (event.type.startsWith("subscription.") && event.subscriptionId) {
     const sub = await deps.provider.fetchSubscription(event.subscriptionId, ctxFor(null, "billing-webhook"));
-    const userId = await razorpayOwner(deps.db, sub);
-    const { data: existing } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, cancel_at_period_end").eq("user_id", userId).maybeSingle();
-    // A late event about a different (older or abandoned) subscription must not take away access the user has now.
-    const other = existing && (existing.provider !== "razorpay" || existing.razorpay_subscription_id !== sub.subscriptionId);
-    if (other && sub.status !== "active" && (await hasActiveSubscription(deps.db, userId))) return "ignored";
-    const { error } = await deps.db.from("subscriptions").upsert(
-      {
-        user_id: userId,
-        provider: "razorpay",
-        razorpay_subscription_id: sub.subscriptionId,
-        razorpay_customer_id: sub.customerId,
-        price_id: sub.planId,
-        status: sub.status,
-        provider_status: sub.providerStatus,
-        current_period_end: sub.currentPeriodEnd,
-        // Razorpay shows no cancel-at-cycle-end flag; keep ours until the subscription actually ends.
-        cancel_at_period_end: sub.status === "active" ? (existing?.cancel_at_period_end ?? false) : false,
-      },
-      { onConflict: "user_id" },
-    );
-    if (error) throw new Error(`subscription upsert failed: ${error.message}`);
-    if (sub.status === "active" && deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, subscription: sub.subscriptionId });
-    await flagAmex(deps, userId, sub.subscriptionId, event);
-    return "processed";
-  } catch (e) {
-    // Let Razorpay retry: remove the dedupe marker so the retry is processed.
-    await deps.db.from("processed_events").delete().eq("source", "razorpay").eq("event_id", key);
-    throw e;
+    const stored = await storeRazorpaySubscription(deps, sub);
+    if (stored.outcome === "stored") {
+      await flagAmex(deps, stored.userId, sub.subscriptionId, event);
+      outcome = "processed";
+    }
   }
+  const { error } = await deps.db.from("processed_events").insert({ source: "razorpay", event_id: key });
+  if (error && error.code !== "23505") throw new Error(`processed_events insert failed: ${error.message}`);
+  return outcome;
+}
+
+export interface ReconcileResult {
+  checked: number;
+  changed: { userId: string; subscriptionId: string; from: string | null; to: string }[];
+  failed: { userId: string; subscriptionId: string; error: string }[];
+}
+
+/**
+ * Daily check (audit I5): every Razorpay subscription we hold that has not ended is read again from Razorpay, and a
+ * row that differs is brought in line, with an audit row saying what changed. Catches an event that never arrived.
+ * One subscription that cannot be read is reported and the rest are still checked.
+ */
+export async function reconcileRazorpaySubscriptions(deps: RazorpayBillingDeps, opts: { onlyUserIds?: string[] } = {}): Promise<ReconcileResult> {
+  const result: ReconcileResult = { checked: 0, changed: [], failed: [] };
+  const PAGE = 500;
+  for (let from = 0; ; from += PAGE) {
+    let q = deps.db.from("subscriptions").select("user_id, razorpay_subscription_id, provider_status, status, current_period_end").eq("provider", "razorpay").not("razorpay_subscription_id", "is", null).neq("status", "canceled");
+    if (opts.onlyUserIds) q = q.in("user_id", opts.onlyUserIds);
+    const { data, error } = await q.order("user_id").range(from, from + PAGE - 1);
+    if (error) throw new Error(`subscriptions read failed: ${error.message}`);
+    for (const row of data ?? []) {
+      const subscriptionId = row.razorpay_subscription_id!;
+      result.checked++;
+      try {
+        const sub = await deps.provider.fetchSubscription(subscriptionId, ctxFor(row.user_id, "billing-reconcile"));
+        if (sub.providerStatus === row.provider_status && sub.status === row.status && sameInstant(sub.currentPeriodEnd, row.current_period_end)) continue;
+        const stored = await storeRazorpaySubscription(deps, sub);
+        if (stored.outcome !== "stored") continue;
+        const change = { userId: row.user_id, subscriptionId, from: row.provider_status, to: sub.providerStatus };
+        result.changed.push(change);
+        const audit = await deps.db.from("audit_log").insert({ subject_user_id: row.user_id, action: "subscription.reconciled", entity: "subscriptions", entity_id: row.user_id, after_json: { subscription: subscriptionId, from: change.from, to: change.to, period_end: sub.currentPeriodEnd } });
+        if (audit.error) throw new Error(`audit insert failed: ${audit.error.message}`);
+      } catch (e) {
+        result.failed.push({ userId: row.user_id, subscriptionId, error: e instanceof Error ? e.message.slice(0, 200) : String(e) });
+      }
+    }
+    if ((data ?? []).length < PAGE) break;
+  }
+  return result;
+}
+
+function sameInstant(a: string | null, b: string | null): boolean {
+  return a === b || (!!a && !!b && Date.parse(a) === Date.parse(b));
 }
 
 /**

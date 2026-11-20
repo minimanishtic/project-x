@@ -24,6 +24,10 @@ export default async function Onboarding() {
   const prefs = (p?.preferences_json ?? null) as Partial<Preferences> | null;
   const hasPrefs = !!prefs?.target_markets?.length;
   const paid = await hasActiveSubscription(db, user.id);
+  // Audit W1: the user has authorised the payment at Razorpay and the first charge is not confirmed yet. Showing
+  // "Subscribe" again here is how a second subscription was started.
+  const { data: subRow } = await db.from("subscriptions").select("provider_status").eq("user_id", user.id).maybeSingle();
+  const confirming = !paid && subRow?.provider_status === "authenticated";
   const env = serverEnv();
   const localTest = env.APP_ENV === "local" && !env.RAZORPAY_KEY_ID;
   // One function is offered at launch (D143), so there is no picker; its lanes come from the engine (C3).
@@ -36,7 +40,15 @@ export default async function Onboarding() {
 
       <Card>
         <h2 className="font-semibold">1. Subscription</h2>
-        {paid ? <p className="mt-2 text-sm text-green-800">Active. Cancel anytime from settings.</p> : <div className="mt-3"><PayButton localTest={localTest} /></div>}
+        {paid ? (
+          <p className="mt-2 text-sm text-green-800">Active. Cancel anytime from settings.</p>
+        ) : confirming ? (
+          <AutoRefresh>
+            <p className="mt-2 text-sm text-blue-800">Payment received. We are confirming it with the payment provider. This page updates on its own, usually within a few minutes. You do not need to pay again.</p>
+          </AutoRefresh>
+        ) : (
+          <div className="mt-3"><PayButton localTest={localTest} /></div>
+        )}
         <p className="mt-2 text-xs text-neutral-500">$99 a month. We do not guarantee interviews or job offers.</p>
       </Card>
 

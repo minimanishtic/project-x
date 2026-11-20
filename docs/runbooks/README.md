@@ -12,6 +12,7 @@ workflow send them. Thresholds are in `trigger/src/monitor.ts`.
 | `queue_depth`, `failed_step_rate` with Claude 429/529 | [claude-overload.md](claude-overload.md) |
 | Shortlist or roles empty, careers page errors | [apify-output-changed.md](apify-output-changed.md) |
 | `critic_fail_rate`, a bad engine release | [engine-rollback.md](engine-rollback.md) |
+| `billing_reconcile` (daily check found a subscription that differed from Razorpay, or could not read one) | No page yet. The alert lists each subscription with its old and new status; the row is already corrected and an audit row `subscription.reconciled` is written. Check the Razorpay dashboard for that subscription and the webhook delivery log for the event that did not arrive |
 | A user asks for their data or deletion | [export-and-deletion.md](export-and-deletion.md) |
 | An email went to the wrong person or said the wrong thing | [wrong-send.md](wrong-send.md) |
 | `cost_over_budget`, `gate_resume_latency`, `run_failed` | [general-alerts.md](general-alerts.md) |

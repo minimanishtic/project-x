@@ -2,7 +2,7 @@
 import type { Db } from "@app/integrations/db";
 import { snapshotFromSubscription, type Stripe, type SubscriptionSnapshot } from "@app/integrations/stripe";
 import type { HeaderSource, VerifiedWebhookEvent } from "@app/integrations/billing";
-import { ctxFor, hasActiveSubscription, resumeWaitingCampaigns, type RazorpayBillingDeps } from "@app/integrations/billing/events";
+import { ctxFor, hasActiveSubscription, resumeWaitingCampaigns, storeRazorpaySubscription, type RazorpayBillingDeps } from "@app/integrations/billing/events";
 
 // Razorpay webhook processing lives in @app/integrations/billing/events (shared with the Trigger.dev task, D129).
 export { handleRazorpayEvent, hasActiveSubscription, type RazorpayBillingDeps, type RazorpayOutcome } from "@app/integrations/billing/events";
@@ -108,16 +108,29 @@ async function resumeUnpaidCampaigns(db: Db, completeToken: NonNullable<BillingD
 // ---------------------------------------------------------------------------------------------------------------
 // Razorpay (BUILD_PLAN S.3, D98, D122). The app talks to it through the BillingProvider interface.
 
+/** Razorpay statuses after which a subscription can never charge again, so a new one may be started. */
+const ENDED = new Set(["cancelled", "completed", "expired"]);
+
 /**
  * Checkout: reuse a subscription still awaiting authorisation, otherwise create one on the $99/month plan.
- * Refuses when the user already has access, so a double click never starts a second paid subscription.
+ * Never starts a second paid subscription (audit W1). When the user already has access it refuses. When Razorpay
+ * shows the existing subscription as authorised or active although our row does not (the user paid and the webhook
+ * has not landed, or was lost), it stores what Razorpay says and answers "confirming" instead of creating another.
+ * A subscription with a payment problem (halted, paused) must be cancelled first. Only an ended one is replaced.
  */
-export async function startRazorpayCheckout(deps: RazorpayBillingDeps, userId: string): Promise<{ url: string } | { error: string; status: 409 }> {
+export async function startRazorpayCheckout(deps: RazorpayBillingDeps, userId: string): Promise<{ url: string } | { confirming: true; active: boolean } | { error: string; status: 409 }> {
   if (await hasActiveSubscription(deps.db, userId)) return { error: "Your subscription is already active.", status: 409 };
   const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id").eq("user_id", userId).maybeSingle();
   if (row?.provider === "razorpay" && row.razorpay_subscription_id) {
     const current = await deps.provider.fetchSubscription(row.razorpay_subscription_id, ctxFor(userId, "billing-checkout"));
     if (current.checkoutUrl) return { url: current.checkoutUrl };
+    // "created" with no payment link cannot be reused or paid; like an ended one, it is replaced.
+    if (!ENDED.has(current.providerStatus) && current.providerStatus !== "created") {
+      await storeRazorpaySubscription(deps, current);
+      const active = await hasActiveSubscription(deps.db, userId);
+      if (active || current.providerStatus === "authenticated") return { confirming: true, active };
+      return { error: "Your subscription has a payment problem. Cancel it in settings before you start a new one.", status: 409 };
+    }
   }
   const created = await deps.provider.createSubscription({ userId }, ctxFor(userId, "billing-checkout"));
   const { error } = await deps.db.from("subscriptions").upsert(

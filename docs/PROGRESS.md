@@ -479,3 +479,19 @@ Deviations from SPEC/PLAN: the code repair step (D218 f) is not in the audit's f
 Not verified: no live run. How often the stricter checks send a draft back, and how the reader and writers follow the new prompt rules, are unknown until a paid run. CV tailoring has never run live (0 roles found in V8).
 Cost so far: none for H1.
 Needs from Manish before next phase: nothing. The Rillet and Mixpanel briefs at Gate 5 were written before these checks.
+
+## H2 money (audit fixes): 2026-11-21
+Status: complete in code; not deployed; not run against Razorpay or Apify
+Built:
+- I2, W8: `supabase/migrations/20261121000000_ledger_spend_fns.sql`; `packages/integrations/src/db/index.ts` (`ledgerSpend`, `campaignCostByVendor`, `userSpendSince`); `apps/web/lib/admin.ts`, `apps/web/lib/metrics.ts`.
+- P4: `supabase/migrations/20261121000100_campaign_counter_fns.sql`; `trigger/src/counters.ts`; `trigger/src/workflow.ts`.
+- I1: `VendorCall.noRetry` in `packages/integrations/src/base/call.ts`; `packages/integrations/src/research/apify.ts`; `packages/integrations/src/razorpay/index.ts`.
+- W1: `startRazorpayCheckout` in `apps/web/lib/billing.ts`; the checkout route; "confirming" on `apps/web/app/onboarding/page.tsx`.
+- I5: `storeRazorpaySubscription`, `handleRazorpayEvent`, `reconcileRazorpaySubscriptions` in `packages/integrations/src/billing/events.ts`; task `billing-reconcile` in `trigger/src/tasks/billing.ts`.
+- W3: `apps/web/lib/cv-upload.ts`; the two CV routes; `CV_PARSES_PER_DAY` in `packages/core/src/caps.ts`.
+Exit checks: `pnpm verify` exit 0 (494 unit, 229 integration). Each fix has a test that failed on the old code first.
+Deviations from SPEC/PLAN: W8 is done for the money figures only; the admin metrics page still loads gates, messages and other tables whole and would be cut at 1,000 rows.
+Open questions: Q66 (5 CV uploads a day).
+Not verified: whether hosted Supabase caps a response at 1,000 rows (the local stack does); Razorpay's answer when a cancelled subscription is cancelled again; the "confirming" screen in a browser; the daily task on Trigger.dev.
+Cost so far: none.
+Needs from Manish before next phase: go to deploy. Staging needs migrations 20261121000000 and 20261121000100 before the new worker and site, or the budget check fails on its first call.

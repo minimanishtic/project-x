@@ -41,3 +41,10 @@ export const CYCLE_CAPS = {
   sendsPerMailboxPerDay: 10,
   webSearchesPerCompany: 8,
 } as const;
+
+/**
+ * CV parses a user may start in any 24 hours (audit W3). Each parse is a paid model run and happens outside a
+ * campaign, where no campaign budget applies; five covers a few corrected uploads.
+ */
+// DECISION-NEEDED: is 5 the right number? (Q66)
+export const CV_PARSES_PER_DAY = 5;

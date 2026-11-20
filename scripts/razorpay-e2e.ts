@@ -38,7 +38,7 @@ async function main() {
     const r = await startRazorpayCheckout({ db, provider }, userId);
     if ("error" in r) throw new Error(r.error);
     const { data: row } = await db.from("subscriptions").select("razorpay_subscription_id").eq("user_id", userId).single();
-    console.log(`test user: ${EMAIL}\nsubscription: ${row?.razorpay_subscription_id}\ncheckout: ${r.url}`);
+    console.log(`test user: ${EMAIL}\nsubscription: ${row?.razorpay_subscription_id}\n${"url" in r ? `checkout: ${r.url}` : `already paid at Razorpay (active: ${r.active}); no new subscription was created`}`);
     return;
   }
   const { data: row } = await db.from("subscriptions").select("provider, status, provider_status, current_period_end, cancel_at_period_end, card_network, needs_manual_renewal, razorpay_subscription_id, razorpay_customer_id").eq("user_id", userId).maybeSingle();
