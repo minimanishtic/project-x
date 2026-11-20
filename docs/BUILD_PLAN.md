@@ -287,6 +287,15 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [x] L8 Web (done 2026-11-20; the screens have no automated test, as with the other pages, and are checked on staging in L9): Gate 5 screen for LinkedIn messages (copy, open profile, mark as sent, character limits on edits, other people with links, free-account note hint).
 - [x] L9 Staging (done 2026-11-20): migration applied; Vercel and Trigger.dev worker deployed (20261120.3); diagnostic 13 of 13 after Manish replaced the Apify and Claude keys (Q61); Rillet and Mixpanel restarted at the contacts step and now wait at Gate 5 with LinkedIn drafts (Rillet: 1 recruiter; Mixpanel: 1 lead and 1 recruiter). Spend $0.48 (Claude $0.26, Apify $0.22). Not done: the Gate 5 and pipeline screens have not been looked at on staging; that is Manish's review as the V8 test user (V9).
 
+**Audit fixes before any paying user (docs/audits/2026-11-20-codebase-audit.md; order needs Manish's go, Q65). Tests first, as for every task.**
+- [ ] H1 Truth guardrails: CV fact lock holes (A1), brief quotes checked against the source (A2), code-check failures never released (A3), failed or skipped sources never recorded as "nothing found" (O1), no links in brief sections (A7).
+- [ ] H2 Money: no second subscription (W1), payment events not lost plus a daily reconcile (I5), Apify run not started twice (I1), spend summed in SQL (I2, W8), CV parse cap (W3), cycle counters (P4).
+- [ ] H3 The user's work: Gate 3 and Gate 4 honoured (P1), approved or sent messages never overwritten (P7), cycle start atomic and recoverable (W2), a failed campaign has a state and a way out (P5), honest statuses (W7).
+- [ ] H4 Loud failures: `must()` wrapper and lint rule (D1, P6, W6), role search attempts and errors (O2), errors captured in web routes (O8).
+- [ ] H5 Replay safety: a checkpoint per stage, `runCompanyPipeline` cut into stage functions (P2, P3). Check Trigger.dev's retry behaviour in its docs first.
+- [ ] H6 Account deletion removes the CV and drafts (D2, P10).
+- [ ] H7 M+C: push `build/v1` so CI runs on what is deployed; deploy scripts checked in; rollback steps written (O9).
+
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 
 **BD track: deferred until PMM shows early product-market fit (D143). Not on the v1 critical path.**

@@ -1,32 +1,31 @@
 {
-  "updated_at": "2026-11-20T13:06:22Z",
-  "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D213), L1 to L9 done, V8 at Gate 5 with LinkedIn drafts (Claude Code)",
+  "updated_at": "2026-11-20T14:34:16Z",
+  "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D215), V8 at Gate 5 with LinkedIn drafts, full codebase audit (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (journal commit on top of e908620); not pushed since fc06ff4 (about 90 commits)",
-  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L9 are done. V8: Rillet and Mixpanel restarted at the contacts step and both wait at Gate 5 with LinkedIn drafts (Rillet 1 recruiter; Mixpanel 1 lead and 1 recruiter). Review of LinkedIn messages is graded: only factual problems block (D213). Next is Manish's review as the V8 test user (V9). Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261120.3, Supabase jhgplzqribwkdljmieli (20 migrations).",
+  "last_commit": "see git log (journal commit on top of 12ba766); not pushed since fc06ff4 (about 95 commits)",
+  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts and reviewer notes (D213, D214); the lead fallback for informal titles is built but has not run live (D215). A full codebase audit found 70 issues, 19 high (docs/audits/2026-11-20-codebase-audit.md); its 'before any paying user' fixes are H1 to H7 in BUILD_PLAN and wait for Manish's go (Q65). Staging: Vercel https://project-x-staging-rose.vercel.app at 12ba766, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.13 (D211, D213): engines/pmm; linkedin_outreach block and template, every new item DRAFT; not released",
+    "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; linkedin_outreach block, template and lead_fallback_functions, every new item DRAFT; not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
     "product_pm": "draft, hidden from onboarding by C3 (D162): engines/product v0.1.0",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish signs in to staging as the V8 test user and reviews Gate 5 for Rillet and Mixpanel: the LinkedIn drafts, the other people list, the screens themselves (V9)",
-    "Manish answers Q63 (show drafts that fail review, and reviewer notes, to the user), Q64 (informal LinkedIn titles as leads; founders and CEOs are never fetched), Q62 (300-character edits), Q57 (pricing)",
-    "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3)",
-    "A13 ran twice per contact on Mixpanel (a retry inside the reviewer call, cause not looked at): check before the next paid run",
+    "Manish signs in to staging as minimanishtic@gmail.com and reviews Gate 5 for Rillet and Mixpanel: the LinkedIn drafts, the reviewer notes, the other people list, the screens themselves (V9)",
+    "Manish rules on the audit fix order (Q65); then H1 to H7 in docs/BUILD_PLAN.md, starting with the truth guardrails (CV fact lock, brief quotes, code checks, failed sources)",
+    "Read Trigger.dev's docs on task retries and idempotency keys before H5 (replay safety)",
+    "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles (see O2), word-count tolerance, assignment status after Gate 3)",
+    "Manish answers Q57 (pricing), Q62 (300-character edits); founders and CEOs in the people search (Q64, still open)",
     "Landing page /pmm (C4); brand and domain (I5), then email delivery and the production setup",
-    "D199 repository tables and reuse-layer design; funnel widening (D202)",
-    "Push build/v1 to GitHub after Manish's go"
+    "Push build/v1 to GitHub after Manish's go (H7: CI has not run on the deployed code)"
   ],
   "blockers": [
     "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments",
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
-    "Review of Gate 5 on staging for Rillet and Mixpanel as the V8 test user (V9)",
-    "Q63 show imperfect drafts and reviewer notes",
-    "Q64 informal titles as leads",
+    "Review of Gate 5 on staging as minimanishtic@gmail.com (V9)",
+    "Q65 go on the audit fix order (H1 to H7)",
     "Q57 pricing and tiers",
     "Q62 confirm 300-character edits of the connection note",
     "Review of the new DRAFT items in engines/pmm linkedin_outreach (0.5.12)",
@@ -53,6 +52,8 @@
     "note": "2026-11-20: $0.48 on staging from the usage ledger (Claude $0.26, Apify $0.22). Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console on 2026-11-20 (Manish): $29.33 purchased credit and $67.49 promotional credit that expires 2026-11-23; auto-reload off. Running total not recomputed."
   },
   "unknowns": [
+    "How Trigger.dev retries a failed task (from the top, or from a checkpoint): decides how severe P2 and P3 are; not verified",
+    "Whether hosted Supabase also caps a response at 1,000 rows (I2, W8)",
     "Why the old Claude key on the staging worker stopped being accepted between 2026-10-30 and 2026-11-20",
     "What is using the Anthropic account outside the test site ($32.56 spent in November; 43 requests in 24 hours on 2026-11-20); Manish to check the keys' last-used dates",
     "LinkedIn message cost: measured once, about $0.06 a person on Mixpanel (writer plus two reviewer calls), not yet a stable figure",
@@ -63,14 +64,13 @@
     "CV tailoring cost per company not measured live",
     "Infrastructure monthly cost at list prices not checked",
     "Why the role check found 0 PMM roles for every company in V8",
-    "Whether a profile row is created on signup by a database trigger was not checked",
     "The brief link page (/b/<token>) was checked locally only",
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
-    "V8 campaign 9782840c-bdec-49cb-98a5-8cdc3e139bd1 on staging is pinned to PMM 0.5.13 (pin cleared twice on 2026-11-20; was 0.5.11)",
-    "The Vercel site was last deployed at 77356a0; later commits changed only the worker, agents and engine",
-    "Reviewer notes for LinkedIn drafts are saved in audit_log (outreach.review_notes) and not shown in the app (Q63)",
+    "V8 campaign 9782840c-bdec-49cb-98a5-8cdc3e139bd1 on staging is pinned to PMM 0.5.13; clear the pin for it to pick up 0.5.14",
+    "The daily digest words LinkedIn messages as emails and follow-ups (audit D3)",
+    "Reruns bump the cycle's contact counter each time (audit P4); the V8 campaign's counter is inflated by today's reruns",
     "SPEC still describes Apollo contacts and email outreach; D208, D211, D212 record the change",
     "APOLLO_API_KEY is still a required key for staging and production in packages/core/src/env.ts although Apollo is off",
     "scripts/check-staging-env.mjs expects 16 migrations; staging has 20",
