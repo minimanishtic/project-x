@@ -114,7 +114,7 @@ export interface WorkflowDeps {
   research?: (call: CallContext, asOf: string, findUrls: ResearchDeps["findUrls"]) => ResearchDeps;
 }
 
-type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed";
+type CampaignState = "draft" | "onboarding" | "shortlisting" | "await_g2" | "active" | "paused" | "closed" | "failed";
 type CompanyStatus =
   | "researching" | "await_g3" | "await_g4" | "enriching" | "drafting" | "await_g5" | "sending" | "tracking" | "done" | "failed" | "no_contact_available"
   | "insufficient_evidence";
@@ -845,8 +845,14 @@ export async function recordRunFailure(db: Db, ops: OpsAlerter, a: { campaignId?
     userId = (data?.campaigns as unknown as { user_id: string } | undefined)?.user_id ?? null;
     await db.from("user_companies").update({ status: "failed" }).eq("id", a.userCompanyId);
   } else if (campaignId) {
-    const { data } = await db.from("campaigns").select("user_id").eq("id", campaignId).maybeSingle();
+    const { data } = await db.from("campaigns").select("user_id, state").eq("id", campaignId).maybeSingle();
     userId = data?.user_id ?? null;
+    // Audit P5: the campaign's own run failed after its retries. Say so, and keep the state it was in. The filter
+    // on the old state makes a second report a no-op, so resume_state is not overwritten with "failed".
+    if (data && data.state !== "closed" && data.state !== "failed") {
+      const { error } = await db.from("campaigns").update({ state: "failed", resume_state: data.state }).eq("id", campaignId).eq("state", data.state);
+      if (error) throw new Error(`mark campaign failed: ${error.message}`);
+    }
   }
   await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action: "stage.failed", entity: a.userCompanyId ? "user_companies" : "campaigns", entity_id: a.userCompanyId ?? campaignId, after_json: { error: message.slice(0, 500) } as never });
   await ops.send({ level: "warning", kind: "run_failed", title: `${a.userCompanyId ? "Company pipeline" : "Campaign"} failed after retries`, details: { campaignId, userCompanyId: a.userCompanyId ?? null, error: message.slice(0, 300) } });

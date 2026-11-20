@@ -69,3 +69,19 @@ export async function setSendPause(db: Db, adminId: string, paused: boolean): Pr
   if (error) throw new Error(`send pause: ${error.message}`);
   await db.from("audit_log").insert({ actor_id: adminId, action: paused ? "sends.paused" : "sends.resumed", entity: "app_settings" });
 }
+
+/**
+ * Way out of a cycle that cannot go on (audit P5): an admin closes a failed or paused campaign, and the user can then
+ * start a new cycle. The work already done stays in the database. A cycle that is running normally is not closed here.
+ */
+export async function adminCloseCampaign(db: Db, adminId: string, campaignId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const { data: c } = await db.from("campaigns").select("user_id, state, paused_reason").eq("id", campaignId).maybeSingle();
+  if (!c) return { ok: false, message: "Cycle not found." };
+  if (c.state === "closed") return { ok: false, message: "This cycle is already closed." };
+  if (c.state !== "failed" && c.state !== "paused") return { ok: false, message: "Only a failed or paused cycle can be closed here." };
+  const { data: done, error } = await db.from("campaigns").update({ state: "closed", cycle_end: new Date().toISOString() }).eq("id", campaignId).eq("state", c.state).select("id");
+  if (error) throw new Error(`close campaign: ${error.message}`);
+  if (!done?.length) return { ok: false, message: "The cycle changed while closing. Reload and try again." };
+  await audit(db, adminId, c.user_id, "campaign.closed_by_admin", "campaigns", campaignId, { state: c.state, paused_reason: c.paused_reason }, { state: "closed" });
+  return { ok: true };
+}

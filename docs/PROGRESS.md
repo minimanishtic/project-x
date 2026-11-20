@@ -495,3 +495,18 @@ Open questions: Q66 (5 CV uploads a day).
 Not verified: whether hosted Supabase caps a response at 1,000 rows (the local stack does); Razorpay's answer when a cancelled subscription is cancelled again; the "confirming" screen in a browser; the daily task on Trigger.dev.
 Cost so far: none.
 Needs from Manish before next phase: go to deploy. Staging needs migrations 20261121000000 and 20261121000100 before the new worker and site, or the budget check fails on its first call.
+
+## H3 the user's work (audit fixes): 2026-11-21
+Status: complete for what does not depend on H5; not deployed
+Built:
+- P7: `contactsWithUsersMessages` in `trigger/src/persist.ts`; the drafting loop in `trigger/src/workflow.ts`; the admin retry claim in `apps/web/app/admin/actions.ts`.
+- W2: `supabase/migrations/20261121000200_one_open_campaign.sql`; `apps/web/lib/campaign-start.ts`; the campaigns route.
+- P1: `supabase/migrations/20261121000300_company_stopped.sql` (`stopped`, `stop_reason`); Gate 3 stop and `applyGate4` in the pipeline.
+- W7: `apps/web/lib/status-labels.ts`, `shownStatus` in `apps/web/lib/hold.ts`; dashboard, company page, admin pages.
+- P5 (part): `supabase/migrations/20261121000400_campaign_failed.sql`; `recordRunFailure`; `adminCloseCampaign` and its button; dashboard and start messages.
+Exit checks: `pnpm verify` exit 0 (497 unit, 241 integration); `pnpm build` exit 0 before the P5 screens (run again before deploy). P7, P1 and P5 were seen failing on the old code first; the W2 tests were written with the code.
+Deviations from SPEC/PLAN: admin resume (P5) and "queued"/"retrying" (W7) moved to H5 (D221).
+Open questions: Q67 (what the user can do after three unapproved briefs).
+Not verified: none of the new screens or admin buttons has been seen in a browser.
+Cost so far: none.
+Needs from Manish before next phase: go to deploy (five migrations 20261121000000 to 20261121000400, then worker and site).

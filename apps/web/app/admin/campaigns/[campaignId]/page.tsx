@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { campaignCost } from "@/lib/admin";
 import { adminDb } from "@/lib/admin-db";
-import { decideGateAction } from "../../actions";
+import { closeCampaignAction, decideGateAction } from "../../actions";
 import { ActionForm } from "../../action-form";
 import { requireAdmin } from "@/lib/auth";
 
@@ -22,7 +22,7 @@ export default async function AdminCampaign({ params }: { params: Promise<{ camp
   await requireAdmin();
   const { campaignId } = await params;
   const db = adminDb();
-  const { data: c } = await db.from("campaigns").select("id, user_id, state, paused_reason, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle();
+  const { data: c } = await db.from("campaigns").select("id, user_id, state, paused_reason, resume_state, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle();
   if (!c) notFound();
   const [{ data: gates }, { data: ucs }, cost] = await Promise.all([
     db.from("gates").select("id, kind, status, user_company_id, created_at").eq("campaign_id", campaignId).order("created_at"),
@@ -38,6 +38,14 @@ export default async function AdminCampaign({ params }: { params: Promise<{ camp
           State: {c.state}{c.paused_reason ? ` (${c.paused_reason})` : ""} | Live cost ${cost.total.toFixed(2)} of ${Number(c.budget_usd).toFixed(0)}{" "}
           ({Object.entries(cost.byVendor).map(([v, usd]) => `${v} $${usd.toFixed(2)}`).join(", ") || "no live calls"}; {cost.fixtureCalls} fixture calls) | Counters {JSON.stringify(c.counters_json)}
         </p>
+        {(c.state === "failed" || c.state === "paused") && (
+          <div className="mt-3">
+            <p className="text-sm text-neutral-700">
+              This cycle is not running{c.state === "failed" && c.resume_state ? ` (it failed while ${c.resume_state.replaceAll("_", " ")})` : ""}. Closing it keeps the work done so far and lets the user start a new cycle. It cannot be reopened.
+            </p>
+            <ActionForm action={closeCampaignAction} submit="Close this cycle" hidden={{ campaignId: c.id }} />
+          </div>
+        )}
       </div>
       <section className="space-y-4">
         <h2 className="font-semibold">Gates</h2>

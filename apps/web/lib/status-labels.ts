@@ -18,7 +18,7 @@ export const COMPANY_STATUS: Record<string, { label: string; tone: string }> = {
   "stopped:brief_not_approved": { label: "Stopped: no brief was approved", tone: "bg-neutral-200 text-neutral-800" },
   "stopped:needs_review": { label: "Stopped: with our team for a check", tone: "bg-neutral-200 text-neutral-800" },
   "stopped:data_source_refused": { label: "Stopped: a data source refused the request", tone: "bg-neutral-200 text-neutral-800" },
-  paused: { label: "Paused with your search", tone: "bg-neutral-200 text-neutral-800" },
+  paused: { label: "Not running: your search is on hold", tone: "bg-neutral-200 text-neutral-800" },
   rejected: { label: "Skipped", tone: "bg-neutral-100 text-neutral-700" },
   no_contact_available: { label: "No contact available this cycle", tone: "bg-neutral-100 text-neutral-700" },
   insufficient_evidence: { label: "Not enough public information for a credible plan", tone: "bg-neutral-100 text-neutral-700" },
@@ -31,7 +31,7 @@ export const COMPANY_STATUS: Record<string, { label: string; tone: string }> = {
  */
 export function assignmentPlaceholder(shown: string): string {
   if (shown === "researching") return "Running: researching and writing.";
-  if (shown === "paused") return "Your search is paused, so this company is not being worked on.";
+  if (shown === "paused") return "Your search is on hold, so this company is not being worked on.";
   if (shown === "stopped:brief_not_approved") return "No brief was approved in three versions, so we stopped work on this company. Nothing was sent.";
   if (shown === "stopped:needs_review") return "We stopped this company because a draft did not pass our checks. Our team has been alerted and will look at it.";
   if (shown === "stopped:data_source_refused") return "We stopped this company because a data source refused our request. Our team has been alerted.";

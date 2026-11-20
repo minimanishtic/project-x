@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { serverEnv } from "@app/core/env";
-import { adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
+import { adminCloseCampaign, adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
 import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
 import { editAssignment, type Slots } from "@/lib/edits";
@@ -142,6 +142,14 @@ export async function sendPauseAction(_prev: ActionResult, form: FormData): Prom
   await setSendPause(adminDb(), admin.id, paused);
   revalidatePath("/admin", "layout");
   return { ok: true, message: paused ? "All sending is paused." : "Sending resumed." };
+}
+
+/** Way out of a failed or paused cycle (audit P5): close it, so the user can start a new one. */
+export async function closeCampaignAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const r = await adminCloseCampaign(adminDb(), admin.id, String(form.get("campaignId")));
+  revalidatePath("/admin", "layout");
+  return r.ok ? { ok: true, message: "Cycle closed. The user can start a new one." } : { ok: false, message: r.message };
 }
 
 /** Manual activation for any user (no charge, D122, D146): access for 30 days, renewable. */

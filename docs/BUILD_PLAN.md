@@ -290,9 +290,9 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Audit fixes before any paying user (docs/audits/2026-11-20-codebase-audit.md; order needs Manish's go, Q65). Tests first, as for every task.**
 - [x] H1 (done 2026-11-21, D218) Truth guardrails: CV fact lock holes (A1), brief quotes checked against the source (A2), code-check failures never released (A3), failed or skipped sources never recorded as "nothing found" (O1), no links in brief sections (A7).
 - [x] H2 (done 2026-11-21, D219; the admin metrics page still loads its non-money tables whole) Money: no second subscription (W1), payment events not lost plus a daily reconcile (I5), Apify run not started twice (I1), spend summed in SQL (I2, W8), CV parse cap (W3), cycle counters (P4).
-- [ ] H3 (P7, W2, P1 and W7 done 2026-11-21, D220; open: P5, and "queued" and "retrying" from W7) The user's work: Gate 3 and Gate 4 honoured (P1), approved or sent messages never overwritten (P7), cycle start atomic and recoverable (W2), a failed campaign has a state and a way out (P5), honest statuses (W7).
+- [x] H3 (done 2026-11-21, D220, D221; two parts moved to H5 because they need its checkpoints: an admin "resume" for a failed or paused cycle (P5), and showing "queued" and "retrying" (W7)) The user's work: Gate 3 and Gate 4 honoured (P1), approved or sent messages never overwritten (P7), cycle start atomic and recoverable (W2), a failed campaign has a state and a way out (P5), honest statuses (W7).
 - [ ] H4 Loud failures: `must()` wrapper and lint rule (D1, P6, W6), role search attempts and errors (O2), errors captured in web routes (O8).
-- [ ] H5 Replay safety: a checkpoint per stage, `runCompanyPipeline` cut into stage functions (P2, P3). Check Trigger.dev's retry behaviour in its docs first.
+- [ ] H5 (also: admin resume of a failed or paused cycle from P5, and "queued" and "retrying" on screen from W7) Replay safety: a checkpoint per stage, `runCompanyPipeline` cut into stage functions (P2, P3). Check Trigger.dev's retry behaviour in its docs first.
 - [ ] H6 Account deletion removes the CV and drafts (D2, P10).
 - [ ] H7 M+C: push `build/v1` so CI runs on what is deployed; deploy scripts checked in; rollback steps written (O9).
 

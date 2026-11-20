@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
 import { SYNTHETIC_CV } from "../../../trigger/test/synthetic";
+import { adminCloseCampaign } from "../lib/admin";
 import { startCycle } from "../lib/campaign-start";
 
 let pgc: pg.Client;
@@ -75,6 +76,24 @@ describe("starting a cycle (audit W2)", () => {
     expect(await startCycle(db, userId, { start, budgetUsd: 30 })).toEqual({ status: 201, body: { campaignId: stuck, runId: "run_3" } });
     expect(start).toHaveBeenCalledWith(stuck, userId);
     expect(await campaigns()).toEqual([{ id: stuck, state: "draft", run_id: "run_3" }]);
+  });
+
+  // Audit P5: a failed cycle had no way out: the user could not start again and nobody could close it.
+  it("tells the user a failed cycle is with our team, and lets an admin close it so a new one can start", async () => {
+    const failed = (await pgc.query(`insert into campaigns (user_id, state, resume_state, run_id) values ($1,'failed','shortlisting','run_old') returning id`, [userId])).rows[0].id;
+    expect(await startCycle(db, userId, { start: vi.fn(), budgetUsd: 30 })).toEqual({ status: 409, body: { error: "Your last search stopped because of a problem on our side. Our team has been alerted and will get you going again.", campaignId: failed } });
+    const admin = await createUser(pgc, "cycleadmin");
+    expect(await adminCloseCampaign(db, admin, failed)).toEqual({ ok: true });
+    expect((await pgc.query(`select state from campaigns where id=$1`, [failed])).rows[0].state).toBe("closed");
+    expect((await pgc.query(`select actor_id, before_json, after_json from audit_log where action='campaign.closed_by_admin' and entity_id=$1`, [failed])).rows[0]).toMatchObject({ actor_id: admin, before_json: { state: "failed" }, after_json: { state: "closed" } });
+    expect((await startCycle(db, userId, { start: async () => "run_new", budgetUsd: 30 })).status).toBe(201);
+    // Closing twice, or closing a cycle that is running normally, is refused.
+    expect(await adminCloseCampaign(db, admin, failed)).toEqual({ ok: false, message: "This cycle is already closed." });
+    const running = (await pgc.query(`select id from campaigns where user_id=$1 and state <> 'closed'`, [userId])).rows[0].id;
+    await pgc.query(`update campaigns set state='active' where id=$1`, [running]);
+    expect(await adminCloseCampaign(db, admin, running)).toEqual({ ok: false, message: "Only a failed or paused cycle can be closed here." });
+    await pgc.query(`delete from audit_log where actor_id=$1`, [admin]);
+    await pgc.query(`delete from auth.users where id=$1`, [admin]);
   });
 
   it("needs a parsed CV and a subscription", async () => {

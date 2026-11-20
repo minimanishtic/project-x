@@ -116,4 +116,26 @@ describe("SPEC 17 monitor", () => {
     await pgc.query(`delete from user_companies where id=$1`, [uc]);
     await pgc.query(`delete from companies where id=$1`, [co]);
   });
+
+  // Audit P5: a campaign-level failure set no state, so the user saw "shortlisting" forever.
+  it("marks the campaign failed when its own run fails after retries, and remembers where it was", async () => {
+    await pgc.query(`update campaigns set state='shortlisting', resume_state=null where id=$1`, [campaign]);
+    const a = alerts();
+    await recordRunFailure(db, a.ops, { campaignId: campaign, error: new Error("shortlist: upstream timed out") });
+    expect((await pgc.query(`select state, resume_state from campaigns where id=$1`, [campaign])).rows[0]).toEqual({ state: "failed", resume_state: "shortlisting" });
+    expect(a.got[0]).toMatchObject({ kind: "run_failed", level: "warning" });
+    // A second failure report does not lose where it was.
+    await recordRunFailure(db, a.ops, { campaignId: campaign, error: new Error("again") });
+    expect((await pgc.query(`select state, resume_state from campaigns where id=$1`, [campaign])).rows[0]).toEqual({ state: "failed", resume_state: "shortlisting" });
+    await pgc.query(`update campaigns set state='active', resume_state=null where id=$1`, [campaign]);
+  });
+
+  it("leaves the campaign's state alone when one company's run fails", async () => {
+    const co = (await pgc.query(`insert into companies (name, domain) values ('P5 Co', $1) returning id`, [`p5-${Date.now()}.test`])).rows[0].id;
+    const uc = (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'researching') returning id`, [campaign, co])).rows[0].id;
+    await recordRunFailure(db, alerts().ops, { userCompanyId: uc, error: new Error("x") });
+    expect((await pgc.query(`select state from campaigns where id=$1`, [campaign])).rows[0].state).toBe("active");
+    await pgc.query(`delete from user_companies where id=$1`, [uc]);
+    await pgc.query(`delete from companies where id=$1`, [co]);
+  });
 });

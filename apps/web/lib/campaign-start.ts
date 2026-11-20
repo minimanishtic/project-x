@@ -25,6 +25,8 @@ export async function startCycle(db: Db, userId: string, deps: StartCycleDeps): 
   let campaignId: string;
   let created = false;
   if (open) {
+    // Audit P5: a cycle that failed stays open until an admin closes or resumes it; say what is going on.
+    if (open.state === "failed") return { status: 409, body: { error: "Your last search stopped because of a problem on our side. Our team has been alerted and will get you going again.", campaignId: open.id } };
     // Created but never started: finish the start. Anything else is a cycle in progress.
     if (open.state !== "draft" || open.run_id) return { status: 409, body: { error: "You already have an active cycle.", campaignId: open.id } };
     campaignId = open.id;

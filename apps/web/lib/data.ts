@@ -35,7 +35,7 @@ export interface OwnedCompany {
   selectedProblemId: string | null;
   /** Why the pipeline stopped this company on purpose (status "stopped"); null otherwise. */
   stopReason: string | null;
-  /** True while the company's cycle is paused: its running steps are not running. */
+  /** True while the company's cycle is paused or has failed: its running steps are not running. */
   campaignPaused: boolean;
 }
 
@@ -71,7 +71,7 @@ function toOwned(r: Record<string, unknown>): OwnedCompany {
     campaignId: r.campaign_id as string,
     selectedProblemId: r.selected_problem_id as string | null,
     stopReason: (r.stop_reason as string | null) ?? null,
-    campaignPaused: (r.campaigns as { state?: string } | null)?.state === "paused",
+    campaignPaused: ["paused", "failed"].includes((r.campaigns as { state?: string } | null)?.state ?? ""),
     roleCheck: r.role_check
       ? { status: r.role_check as "open" | "none" | "unknown", postings: ((r.role_check_json as { postings?: { title: string; url: string }[] } | null)?.postings ?? []) }
       : null,

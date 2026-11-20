@@ -25,7 +25,9 @@ export default async function Dashboard() {
     .select("kind, status, reply_type, user_companies!inner(campaign_id)")
     .eq("user_companies.campaign_id", campaign.id);
   const stats = effortStats(companies, msgs ?? []);
-  const running = companies.some((c) => ["researching", "enriching", "drafting"].includes(c.status)) || ["shortlisting", "draft"].includes(campaign.state);
+  // A paused or failed cycle is not running, whatever its companies' last status says (audit W7, P5).
+  const stalled = campaign.state === "paused" || campaign.state === "failed";
+  const running = !stalled && (companies.some((c) => ["researching", "enriching", "drafting"].includes(c.status)) || ["shortlisting", "draft"].includes(campaign.state));
   const g1 = gates.find((g) => g.kind === "g1");
   const held = heldCompanyIds(gates);
   const queue = reviewQueue(gates.filter((g) => !isHeld(g)), names, new Date());
@@ -39,6 +41,11 @@ export default async function Dashboard() {
           <h2 className="font-semibold">Confirm your profile</h2>
           <p className="mt-1 text-sm text-neutral-700">Check your CV and preferences in <Link className="underline" href="/onboarding">setup</Link>, then confirm. We start finding companies right after.</p>
           <div className="mt-3"><ConfirmProfile gateId={g1.id} /></div>
+        </Card>
+      )}
+      {campaign.state === "failed" && (
+        <Card>
+          <p className="text-sm text-red-800">Your search stopped because of a problem on our side. Nothing was sent. Our team has been alerted and will get you going again; you do not need to do anything.</p>
         </Card>
       )}
       {["draft", "shortlisting"].includes(campaign.state) && !g1 && <Card><p className="text-sm text-blue-800">Running: finding and scoring companies. Your shortlist is usually ready within two hours.</p></Card>}
