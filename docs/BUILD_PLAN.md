@@ -251,7 +251,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [ ] I3 M: Vercel project and env vars; Trigger.dev project and deploy. After I1, I2, C1, C2. 2026-10-20 (D159): Claude Code creates the Vercel project and copies the keys from .env.local; Manish logs in to the Trigger.dev CLI (`npx trigger.dev@latest login`) and creates the project, Claude Code deploys. build/v1 is on GitHub.
 - [ ] I4 M+C: D130 steps 2 to 4 (test-key deploy, checks, test-mode webhook). After I3. Cancel `sub_TnMqF1Gs3HK6Q7` by 16 Oct.
 - [ ] I5 M: brand and domain (D7, Q41). Gates I6, I7, I9, and Gate 5 for real users: the first email links to the brief page /b/<token>, which needs a live domain (D169). V8 may use the Vercel domain.
-- [ ] I6 M: Resend domain and Supabase Auth SMTP. After I5.
+- [ ] I6 M: Resend domain and Supabase Auth SMTP. After I5. Until this is done, sign-in links go out through Supabase's built-in sender, which allows about 2 emails an hour for the whole project (https://supabase.com/docs/guides/auth/rate-limits); on 2026-11-20 two links used the allowance and the next three requests were refused. This is a gate for the first real user, not only for outreach email.
 - [ ] I7 M: final legal copy (terms, privacy, refunds). After C10, I5.
 - [ ] I8 M: Sentry and Langfuse accounts; Apollo plan check (people search and enrichment).
 - [ ] I9 M: production Supabase project, APP_ENV=production, live Razorpay keys, live webhook on the custom domain (D130 step 7). After I5, I6, I7, V9.

@@ -10,3 +10,4 @@ export * from "./assignment";
 export * from "./tailored";
 export * from "./research";
 export * from "./outreach";
+export * from "./auth";
