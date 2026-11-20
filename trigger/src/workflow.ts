@@ -557,6 +557,8 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
             const r = await runWithCritic(A18LinkedInWriter, input, octx, linkedinCritic(cctx, input, runs));
             runs.push(r);
             const li = finaliseLinkedIn(r.output, link);
+            // The reviewer's minor points are kept for the user (shown in the app once Manish rules on Q63).
+            if (r.critic.notes?.length) await audit(deps.db, campaign.user_id, "outreach.review_notes", "contacts", contactId, { notes: r.critic.notes });
             subject = null;
             claimIds = r.output.claim_ids_used;
             rows = [{ kind: "initial", body: li.connection_note }, { kind: "follow_up_1", body: li.message }, { kind: "follow_up_2", body: li.follow_up }];

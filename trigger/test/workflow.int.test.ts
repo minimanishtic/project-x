@@ -452,4 +452,26 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     expect(audit.draft.message).toContain("Thanks for connecting");
     expect((await pgc.query(`select count(*)::int n from outreach_messages where user_company_id=$1`, [w.uc])).rows[0].n).toBe(0);
   }, 90_000);
+
+  it("saves the messages when the reviewer has only minor points, and keeps those points as notes", async () => {
+    const tokens = new MemoryTokens();
+    const first = deps(tokens, { contactSource: "linkedin" });
+    const w = await throughGate4("linotes", first, tokens);
+    await saveCompanyPeople(db, w.companyId, [{ name: "Vee Park", title: "VP Product", profile_url: `https://www.linkedin.com/in/vee-${w.uc.slice(0, 8)}` }], first.now());
+    const demo = new DemoLlm();
+    const llm = {
+      structured: (async (req: Parameters<DemoLlm["structured"]>[0]) =>
+        req.agent === "A13"
+          ? { output: { pass: false, score: 5, reasons: [], findings: [{ id: "style", severity: "minor", reason: "[TEST] the note does not say who the sender is" }] }, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false }
+          : demo.structured(req)) as DemoLlm["structured"],
+    };
+    const rerun = runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc);
+    const g5 = await waitingGate("g5", w.campaignId, w.uc);
+    const m = await messages(w.uc);
+    expect(m.rows).toHaveLength(3);
+    const notes = (await pgc.query(`select after_json from audit_log where action='outreach.review_notes' and subject_user_id=$1`, [w.userId])).rows[0].after_json as { notes: string[] };
+    expect(notes.notes).toEqual(["[style] [TEST] the note does not say who the sender is"]);
+    await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
+    expect(await rerun).toBe("tracking");
+  }, 90_000);
 });

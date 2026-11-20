@@ -112,3 +112,39 @@ describe("A18 writer and its critic", () => {
     for (const r of pmm.config.linkedin_outreach!.rules) expect(sys).toContain(r.text);
   });
 });
+
+describe("LinkedIn review is graded: only factual problems block (V8 rerun, following D201 for briefs)", () => {
+  const actx = (a13: unknown) => ({ llm: new ScriptedLlm({ A13: [a13] }), engine: pmm.config, call });
+  const minor = { id: "style", severity: "minor", reason: "'Jordan Ellis.' alone does not say who the sender is." };
+  const blocking = { id: "facts", severity: "blocking", reason: "'four public sources' is not in the evidence." };
+
+  it("passes a set whose only problems are minor, and keeps them as notes", async () => {
+    const v = await linkedinCritic(actx({ pass: false, score: 5, reasons: ["thin intro"], findings: [minor] }), input)(good);
+    expect(v.pass).toBe(true);
+    expect(v.reasons).toEqual([]);
+    expect(v.notes).toEqual(["[style] 'Jordan Ellis.' alone does not say who the sender is."]);
+  });
+
+  it("fails a set with a blocking problem and tells the writer both kinds", async () => {
+    const v = await linkedinCritic(actx({ pass: false, score: 5, reasons: [], findings: [blocking, minor] }), input)(good);
+    expect(v.pass).toBe(false);
+    expect(v.reasons).toEqual(["[facts] 'four public sources' is not in the evidence.", "Minor (optional): [style] 'Jordan Ellis.' alone does not say who the sender is."]);
+  });
+
+  it("falls back to the reviewer's own verdict when it lists no graded findings", async () => {
+    const v = await linkedinCritic(actx({ pass: false, score: 4, reasons: ["generic"] }), input)(good);
+    expect(v.pass).toBe(false);
+    expect(v.reasons).toEqual(["generic"]);
+  });
+
+  it("tells the reviewer who the recipient is, and what counts as blocking", async () => {
+    const llm = new ScriptedLlm({ A13: [{ pass: true, score: 8, reasons: [], findings: [] }] });
+    await linkedinCritic({ llm, engine: pmm.config, call }, input)(good);
+    const req = llm.requests[0]!;
+    expect(req.user).toContain('"recipient":{"first_name":"Dana","title":"Head of Product Marketing"}');
+    expect(req.system).toMatch(/recipient is the person the messages go to/);
+    expect(req.system).toMatch(/blocking: /);
+    expect(req.system).toMatch(/Everything else is minor/);
+  });
+});
+

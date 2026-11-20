@@ -17,6 +17,8 @@ export const CriticEvidence = z.object({
   template_id: z.string().nullable().default(null),
   /** Assignments (D185): what the template asked the writer for at this level or lane. */
   template_guidance: z.string().nullable().default(null),
+  /** LinkedIn messages: who they go to, so what the draft says about that person's role can be checked. */
+  recipient: z.object({ first_name: z.string(), title: z.string() }).optional(),
 });
 export type CriticEvidence = z.input<typeof CriticEvidence>;
 
@@ -100,10 +102,12 @@ How to read the evidence and the draft:
 - matching_win is the candidate's own earlier result, from a previous employer. It is not a claim about this company and did not happen there. The draft may shorten it; it may not change or add a number.
 - Every set has these three messages; that is how the product works. Do not fault the set for having a follow-up, or the follow-up for returning to the same topic once.
 - Naming the person's role or team is not a request. A request is asking for a call, a meeting, a referral or a job.
-Fail it if any of these is true:
-- It is generic: it could be sent to any company unchanged.
-- It states something about the company that the evidence does not support, or changes the candidate's result.
-- It flatters, uses hype words, or reads like a mass message.${rules.length ? `\n- It breaks a rule: ${rules.join("; ")}.` : ""}
+- recipient is the person the messages go to, with the job title from their LinkedIn profile. What the draft says about their role is supported when it fits that title.
+Check the set against these rules: ${rules.length ? rules.join("; ") : "plain, specific, short"}.
+List every problem in findings, each with an id (facts, win, request, rule or style), a severity and a reason that quotes the words:
+- blocking: a statement about the company or the recipient that the evidence does not support; a number or result in the candidate's win that is changed or added; a request for a call, a meeting, a referral or a job in the connection note; a set with nothing specific to this company, so it could be sent to any company unchanged.
+- Everything else is minor: wording, flattery or hype words, structure, which detail was chosen, how specific the question is, a loose count such as "four sources", a thin introduction, a rule only partly met, and suggestions.
+The job seeker reads the minor notes, edits and sends each message by hand. Set pass to true only when there is no blocking finding.
 Score 0 to 10 for how likely a busy person is to accept the invitation and reply.`;
   },
 };
@@ -111,7 +115,7 @@ Score 0 to 10 for how likely a busy person is to accept the invitation and reply
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v10",
+  promptVersion: "a13-v11",
   tier: "small",
   input: A13Input,
   output: A13Output,
@@ -147,6 +151,22 @@ export function criticFor(
     const def = kind === "email" ? A13Critic : { ...A13Critic, tier: "mid" as const };
     const r = await runAgent(def, { kind, draft: render(draft), evidence: ev }, actx);
     sink?.push(r);
+    if (kind === "linkedin") {
+      // Graded like briefs (D201), after the first live runs failed whole sets on one small objection (2026-11-20):
+      // only blocking findings fail the set; the rest become notes. No score floor: the user edits and sends each
+      // message by hand. Without graded findings the reviewer's own verdict stands.
+      const fmt = (f: CriticFinding) => `[${f.id}] ${f.reason}`;
+      const blocking = r.output.findings.filter((f) => f.severity === "blocking");
+      const minor = r.output.findings.filter((f) => f.severity !== "blocking");
+      if (!r.output.findings.length) return { pass: r.output.pass, reasons: r.output.pass ? [] : r.output.reasons, score: r.output.score, costUsd: r.costUsd };
+      return {
+        pass: blocking.length === 0,
+        reasons: blocking.length ? [...blocking.map(fmt), ...minor.map((f) => `Minor (optional): ${fmt(f)}`)] : [],
+        notes: minor.map(fmt),
+        score: r.output.score,
+        costUsd: r.costUsd,
+      };
+    }
     if (kind === "assignment" && r.output.findings.length) {
       // D201: code decides. Items the engine marks non-blocking can never fail the brief, whatever the model says.
       const soft = new Set(actx.engine.assignment_critic_rules.filter((x) => !x.blocking).map((x) => x.id));

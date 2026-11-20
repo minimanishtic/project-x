@@ -60,7 +60,7 @@ export function linkedinCritic(actx: AgentContext, input: A18Input, sink?: Agent
   return criticFor(
     actx,
     "linkedin",
-    { company: input.company_name, problem: input.problem, claims: input.claims, matching_win: input.matching_win, assignment_title: input.assignment_title },
+    { company: input.company_name, problem: input.problem, claims: input.claims, matching_win: input.matching_win, assignment_title: input.assignment_title, recipient: input.contact },
     (d) => renderLinkedInForCritic(d as A18Output, input.brief_url),
     (d) => checkLinkedIn(input, d as A18Output, actx.engine),
     sink,
