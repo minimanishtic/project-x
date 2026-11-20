@@ -1,9 +1,9 @@
 {
   "updated_at": "2026-11-21T00:00:00Z",
-  "updated_by_session": "2026-11-21: audit fixes H1 to H6 (truth guardrails, money, the user's work, loud failures, replay safety, account deletion), D217 to D224 (Claude Code)",
+  "updated_by_session": "2026-11-21: audit fixes H1 to H6 done, H7 in part (deploy script and rollback runbook), D217 to D225 (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (the H6 commit); not pushed since fc06ff4 (about 113 commits)",
-  "phase": "v1 critical path, PMM only (D143). Audit fixes in the audit's order (Q65 answered, D217): H1 truth guardrails (D218), H2 money (D219), H3 the user's work (D220, D221), H4 loud failures (D222), H5 replay safety (D223) and H6 account deletion (D224) are done in code with tests and are NOT deployed; H7 remains and needs Manish's go to push. Staging still runs the code from before these fixes: Vercel https://project-x-staging-rose.vercel.app at 3bb0bea, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations; the code now needs 27: 20261121000000 to 20261121000500). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
+  "last_commit": "see git log (the H7 commit); not pushed since fc06ff4 (about 114 commits)",
+  "phase": "v1 critical path, PMM only (D143). Audit fixes in the audit's order (Q65 answered, D217): H1 truth guardrails (D218), H2 money (D219), H3 the user's work (D220, D221), H4 loud failures (D222), H5 replay safety (D223) and H6 account deletion (D224) are done in code with tests and are NOT deployed. H7: the deploy script and the rollback runbook are written (D225); the push so CI runs on the deployed code needs Manish's go. Staging still runs the code from before these fixes: Vercel https://project-x-staging-rose.vercel.app at 3bb0bea, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations; the code now needs 27: 20261121000000 to 20261121000500). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; not released. Prompts changed 2026-11-21: a14-v2, a8-brief-v8, a10-v2",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -11,8 +11,8 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish's go to deploy H1 to H6 to staging: apply the six migrations 20261121000000 to 20261121000500 first (check that no user has two open campaigns before the unique index), then the worker (pnpm --filter @app/trigger exec trigger deploy --env prod --skip-sync-env-vars), then the site. The permission system blocked the worker deploy on 2026-11-21",
-    "H7: push build/v1 so CI runs on what is deployed, check in the deploy scripts, write the rollback steps (O9); needs Manish's go to push",
+    "Manish's go to deploy H1 to H6 to staging, following docs/runbooks/deploy-and-rollback.md: the six migrations 20261121000000 to 20261121000500 first (check that no user has two open campaigns before the unique index), then scripts/deploy-staging.sh worker, then scripts/deploy-staging.sh site. The permission system blocked the worker deploy on 2026-11-21",
+    "Manish's go to push build/v1 to GitHub, which finishes H7: CI then runs on the code that is deployed",
     "Manish signs in to staging as minimanishtic@gmail.com and reviews Gate 5 for Rillet and Mixpanel (V9)",
     "A paid rerun of one company after deploy, to see how often the stricter checks send a draft back (needs Manish's yes on cost)",
     "Manish answers Q66 (5 CV uploads a day), Q67 (what the user can do after three unapproved briefs), Q57 (pricing), Q62 (300-character edits)",
@@ -91,7 +91,6 @@
     "The daily digest words LinkedIn messages as emails and follow-ups (audit D3)",
     "SPEC still describes Apollo contacts and email outreach; D208, D211, D212 record the change",
     "APOLLO_API_KEY is still a required key for staging and production in packages/core/src/env.ts although Apollo is off",
-    "scripts/check-staging-env.mjs expects 16 migrations; staging has 20",
     "Target companies are US only (D99) while users can be anywhere (D209, D210)",
     "Brand and domain decision (D7, Q41)",
     "Razorpay ticket 21372582 (Q42) follow-ups: card statement descriptor for US cardholders; whether retries go to an updated webhook URL",

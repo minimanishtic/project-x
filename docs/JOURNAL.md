@@ -9,7 +9,8 @@ Append-only, newest entry at the top. One entry per session, 10 lines at most. P
 - H4 (D222): `must`, `found` and `soft` with two lint rules; 91 writes and 117 reads changed by a scripted edit; role search records every attempt and says "unknown" when a source failed (O2); routes report the errors they hide (O8). `pnpm verify`: 507 unit, 241 integration; build passes.
 - H5 (D223): Trigger.dev's docs confirm a retry runs the task again from the top. Checkpoints are the rows each stage leaves: saved problems, the gate per stage, the shortlist rows; a decided gate is read from the database; admin "Resume this cycle" added. `pnpm verify`: 507 unit, 248 integration.
 - H6 (D224): deletion clears the CV and drafts from the rows that stay, keeps touches with no user, and does not delete the account when a file cannot be removed. Migration 20261121000500. `pnpm verify`: 507 unit, 249 integration.
-- Next: Manish's go to deploy (the permission system blocked the worker deploy; staging needs the six migrations first) and his go to push for H7 (CI on the deployed code, deploy scripts, rollback steps). Open: Q66 (5 CV uploads a day), Q67 (after three unapproved briefs), Q57, Q62; "queued" and "retrying" on screen (W7).
+- H7 in part (D225): `scripts/deploy-staging.sh` and `docs/runbooks/deploy-and-rollback.md` (Trigger.dev and Vercel rollback pages read first).
+- Next: Manish's go to deploy (the permission system blocked the worker deploy; staging needs the six migrations first) and his go to push, which finishes H7 (CI on the deployed code). Open: Q66 (5 CV uploads a day), Q67 (after three unapproved briefs), Q57, Q62; "queued" and "retrying" on screen (W7).
 - Spend: none. No paid run; the claim check was measured offline on saved runs.
 
 ## 2026-11-20 · Contacts without Apollo; V8 at Gate 5 with LinkedIn drafts; full codebase audit; sign-in fixes (D208 to D216)

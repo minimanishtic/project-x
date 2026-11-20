@@ -294,7 +294,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 - [x] H4 (done 2026-11-21, D222; from D1 a sweeper for messages stuck in `sending` is left for when email sending returns) Loud failures: `must()` wrapper and lint rule (D1, P6, W6), role search attempts and errors (O2), errors captured in web routes (O8).
 - [x] H5 (done 2026-11-21, D223, with the admin resume from P5; "queued" and "retrying" on screen from W7 is still open) Replay safety: a checkpoint per stage, `runCompanyPipeline` cut into stage functions (P2, P3). Check Trigger.dev's retry behaviour in its docs first.
 - [x] H6 (done 2026-11-21, D224; copies in Langfuse and Sentry are not covered) Account deletion removes the CV and drafts (D2, P10).
-- [ ] H7 M+C: push `build/v1` so CI runs on what is deployed; deploy scripts checked in; rollback steps written (O9).
+- [ ] H7 (deploy script and rollback runbook done 2026-11-21, D225; the push and CI on the deployed code wait for Manish's go) M+C: push `build/v1` so CI runs on what is deployed; deploy scripts checked in; rollback steps written (O9).
 
 **After the first paying user (spec first, Q24):** rolling replacement; connection-note and post-idea drafts; next action per company; weekly scoreboard.
 

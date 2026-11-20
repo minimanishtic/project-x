@@ -1,6 +1,6 @@
 // Checks .env.staging.local without printing any secret. Run from the repo root:
 //   pnpm staging:check
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { createRequire } from "node:module";
 
@@ -42,7 +42,9 @@ const db = new pg.Client({ connectionString: env.SUPABASE_DB_URL, ssl: { rejectU
 try {
   await db.connect();
   const r = await db.query("select count(*)::int as n from supabase_migrations.schema_migrations");
-  line(r.rows[0].n === 16, `database password works (${r.rows[0].n} migrations recorded, expect 16)`);
+  // The expected number is the number of files in supabase/migrations, so this check cannot go stale.
+  const expected = readdirSync(new URL("../supabase/migrations", import.meta.url)).filter((f) => f.endsWith(".sql")).length;
+  line(r.rows[0].n === expected, `database password works (${r.rows[0].n} migrations recorded, the repository has ${expected})`);
 } catch (e) {
   line(false, `database connection failed: ${String(e.message).replace(/:\/\/.*@/, "://***@")}`);
 } finally { await db.end().catch(() => {}); }

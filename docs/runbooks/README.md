@@ -4,6 +4,8 @@ One page per incident type from SPEC 17. Each says how you find out, what to che
 Alerts arrive in Slack through n8n (`N8N_ALERT_WEBHOOK_URL`); the monitor (`ops-monitor`, every 15 min) and the
 workflow send them. Thresholds are in `trigger/src/monitor.ts`.
 
+Deploying and rolling back (database, worker, site): [deploy-and-rollback.md](deploy-and-rollback.md).
+
 | Alert kind | Runbook |
 |---|---|
 | `gmail_revoked_daily`, user email "reconnect Gmail" | [gmail-token-revoked.md](gmail-token-revoked.md) |
