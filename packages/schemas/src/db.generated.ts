@@ -177,13 +177,13 @@ isOneToOne: false
                   ]
                 },"contact_touches": {
                   Row: {
-                    "company_id": string,"contact_id": string,"created_at": string,"id": string,"touched_at": string,"updated_at": string,"user_id": string
+                    "company_id": string,"contact_id": string,"created_at": string,"id": string,"touched_at": string,"updated_at": string,"user_id": string | null
                   }
                   Insert: {
-                    "company_id": string,"contact_id": string,"created_at"?: string,"id"?: string,"touched_at"?: string,"updated_at"?: string,"user_id": string
+                    "company_id": string,"contact_id": string,"created_at"?: string,"id"?: string,"touched_at"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "company_id"?: string,"contact_id"?: string,"created_at"?: string,"id"?: string,"touched_at"?: string,"updated_at"?: string,"user_id"?: string
+                    "company_id"?: string,"contact_id"?: string,"created_at"?: string,"id"?: string,"touched_at"?: string,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {

@@ -536,3 +536,12 @@ Deviations from SPEC/PLAN: `runCompanyPipeline` is not cut into separate stage f
 Not verified: a real Trigger.dev retry or resume (the tests replay runs with an in-memory token service); whether a wait token's idempotency key is scoped to its run (the docs do not say; the gate lookup makes it not matter).
 Cost so far: none.
 Needs from Manish before next phase: go to deploy.
+
+## H6 account deletion (audit fixes): 2026-11-21
+Status: complete in code; not deployed
+Built: `trigger/src/deletion.ts` (`removeFolder` paged and checked, `clearPersonalPayloads`); `supabase/migrations/20261121000500_deletion_keeps_touches.sql`.
+Exit checks: `pnpm verify` exit 0 (507 unit, 249 integration). Both tests were seen failing on the old code first.
+Deviations from SPEC/PLAN: none.
+Not verified: deletion on the hosted project; copies of CV text in Langfuse traces and Sentry events are not removed (D224).
+Cost so far: none.
+Needs from Manish before next phase: go to deploy (six migrations now: 20261121000000 to 20261121000500), and go to push for H7.
