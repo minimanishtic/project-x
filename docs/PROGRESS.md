@@ -452,3 +452,14 @@ Deviations from SPEC/PLAN: SPEC still describes Apollo contacts and email outrea
 Open questions: Q61 (Apify token), Q62 (300-character edits), Q57 (pricing), Q59 (India database), Q42 (renewal; access during retries).
 Cost so far: none this session.
 Needs from Manish before next phase: a valid APIFY_TOKEN on the staging worker (Trigger.dev, Project X, Production, Environment variables); then the diagnostic and the two reruns; sign in as the V8 test user to review Gate 5.
+
+### L9 outcome (2026-11-20, later the same day)
+Status: L9 complete; V8 waits for Manish's review at Gate 5 (V9).
+- Keys: Manish replaced the Apify token and the Claude key on the staging worker (Q61). `research-diagnostic` run_06gvhd3kkmeketdmnev9gng0a2: 13 passed, 0 failed (two new checks: key shape, and a free models list).
+- Rillet (user_company 25932026): four reruns. 1: Claude key rejected (HTTP 401). 2 and 3: drafts written, reviewer failed them twice, nothing saved. 4 (worker 20261120.3, graded review, D213): status `await_g5`, 3 LinkedIn drafts for 1 recruiter (note 170 characters, message 398 with the brief link, follow-up 215), 4 reviewer notes in the audit trail.
+- Mixpanel (user_company eb884ddd): one run: people lookup found 8 people and 3 recruiters (Apify $0.10); status `await_g5`, 6 LinkedIn drafts for 1 lead (Director, NA Marketing) and 1 recruiter (Head of Global Talent Acquisition, GTM & GA); notes saved for both.
+- Restart at the contacts step: confirmed on staging; no research, brief or role calls in any rerun.
+- Exit checks: `pnpm verify` exit 0 (419 unit, 206 integration); evals PMM 330/330, product 290/290; worker 20261120.3 "Deployment completed successfully".
+- Cost: $0.48 on staging from the usage ledger (Claude $0.2624 in 23 calls, Apify $0.2218 in 16 calls).
+- Not verified: the Gate 5 and pipeline screens on staging; whether the drafts read well to Manish; the messages have not been sent to anyone.
+- Open: Q62, Q63, Q64, Q57.
