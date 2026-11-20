@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { campaignCost } from "@/lib/admin";
 import { adminDb } from "@/lib/admin-db";
-import { closeCampaignAction, decideGateAction } from "../../actions";
+import { closeCampaignAction, decideGateAction, resumeCampaignAction } from "../../actions";
 import { ActionForm } from "../../action-form";
 import { requireAdmin } from "@/lib/auth";
 import { must } from "@app/integrations/db";
@@ -42,9 +42,12 @@ export default async function AdminCampaign({ params }: { params: Promise<{ camp
         {(c.state === "failed" || c.state === "paused") && (
           <div className="mt-3">
             <p className="text-sm text-neutral-700">
-              This cycle is not running{c.state === "failed" && c.resume_state ? ` (it failed while ${c.resume_state.replaceAll("_", " ")})` : ""}. Closing it keeps the work done so far and lets the user start a new cycle. It cannot be reopened.
+              This cycle is not running{c.state === "failed" && c.resume_state ? ` (it failed while ${c.resume_state.replaceAll("_", " ")})` : ""}. Resume starts it again where it stopped: saved work is kept and not paid for again. Closing it keeps the work done so far and lets the user start a new cycle; a closed cycle cannot be reopened.
             </p>
-            <ActionForm action={closeCampaignAction} submit="Close this cycle" hidden={{ campaignId: c.id }} />
+            <div className="mt-2 flex gap-6">
+              <ActionForm action={resumeCampaignAction} submit="Resume this cycle" hidden={{ campaignId: c.id }} />
+              <ActionForm action={closeCampaignAction} submit="Close this cycle" hidden={{ campaignId: c.id }} />
+            </div>
           </div>
         )}
       </div>

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { serverEnv } from "@app/core/env";
-import { adminCloseCampaign, adminDecideGate, adminEditMessage, adminRelease, setSendPause } from "@/lib/admin";
+import { adminCloseCampaign, adminDecideGate, adminEditMessage, adminRelease, adminResumeCampaign, setSendPause } from "@/lib/admin";
 import { adminActivateSubscription, adminDeactivateManual } from "@/lib/billing";
 import { adminDb } from "@/lib/admin-db";
 import { editAssignment, type Slots } from "@/lib/edits";
@@ -143,6 +143,18 @@ export async function sendPauseAction(_prev: ActionResult, form: FormData): Prom
   await setSendPause(adminDb(), admin.id, paused);
   revalidatePath("/admin", "layout");
   return { ok: true, message: paused ? "All sending is paused." : "Sending resumed." };
+}
+
+/** Starts a failed or paused cycle again where it stopped (audit P5; safe since the H5 checkpoints). */
+export async function resumeCampaignAction(_prev: ActionResult, form: FormData): Promise<ActionResult> {
+  const admin = await requireAdmin();
+  const r = await adminResumeCampaign(adminDb(), admin.id, String(form.get("campaignId")), {
+    startCampaign: (campaignId, userId, key) => runner.startCampaign(campaignId, userId, key),
+    startPipeline: (userCompanyId, userId, key) => runner.startPipeline(userCompanyId, userId, key),
+  });
+  revalidatePath("/admin", "layout");
+  if (!r.ok) return { ok: false, message: r.message };
+  return { ok: true, message: r.started === "campaign" ? "Cycle resumed: its run was started again." : `Cycle resumed: ${r.companies} company run(s) started again. A cycle over its budget pauses again.` };
 }
 
 /** Way out of a failed or paused cycle (audit P5): close it, so the user can start a new one. */

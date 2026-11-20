@@ -522,3 +522,17 @@ Deviations from SPEC/PLAN: no sweeper for messages stuck in `sending` and no SQL
 Not verified: behaviour on a real database error in the hosted environment; Sentry receiving the reported errors (no DSN checked on staging in this session).
 Cost so far: none.
 Needs from Manish before next phase: go to deploy.
+
+## H5 replay safety (audit fixes): 2026-11-21
+Status: complete in code except "queued" and "retrying" on screen; not deployed; not run on Trigger.dev
+Built:
+- P2: `loadSavedProblems`, `saveProblems`, `openedGate` and the stage checkpoints in `runCompanyPipeline` (`trigger/src/workflow.ts`); `applyG5` changes only undecided messages; `research(..., { pick })`.
+- P3: `resumeShortlist`, `nothingStarted` and conditional Gate 2 updates in `runCampaign`.
+- Gates: `priorDecision` in `trigger/src/gate.ts` and `trigger/src/stores.ts`.
+- P5: `adminResumeCampaign` in `apps/web/lib/admin.ts`, `resumeCampaignAction`, the button on the admin campaign page; `triggerCampaignRun` and `runner.startCampaign` take an idempotency key.
+Exit checks: `pnpm verify` exit 0 (507 unit, 248 integration); `pnpm build` exit 0; evals pmm 350/350. The three replay tests and the gate test were seen failing on the old code first.
+Vendor docs read first: Trigger.dev idempotency, errors and retrying, wait for token, how it works, tasks overview (2026-11-21).
+Deviations from SPEC/PLAN: `runCompanyPipeline` is not cut into separate stage functions; the checkpoints sit in the one function. "queued" and "retrying" on screen (W7) not built.
+Not verified: a real Trigger.dev retry or resume (the tests replay runs with an in-memory token service); whether a wait token's idempotency key is scoped to its run (the docs do not say; the gate lookup makes it not matter).
+Cost so far: none.
+Needs from Manish before next phase: go to deploy.

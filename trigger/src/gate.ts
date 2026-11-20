@@ -13,6 +13,11 @@ export interface GateStore {
   /** Insert the gate row; no-op if a row with this token already exists. */
   openGate(row: { campaignId: string; userCompanyId: string | null; kind: GateKind; tokenId: string; data?: unknown }): Promise<void>;
   markDecided(tokenId: string, decision: GateDecision): Promise<void>;
+  /**
+   * The decision already stored for this gate, or null (audit P2, P5). A run that starts again, including a new run
+   * whose token runtime does not know the old key, takes the decision from here and does not open the gate again.
+   */
+  priorDecision?(gate: { campaignId: string; kind: GateKind; userCompanyId: string | null; round?: number }): Promise<unknown | null>;
   markTimedOut(tokenId: string): Promise<void>;
   pauseCampaign(campaignId: string, reason: "gate_timeout"): Promise<void>;
 }
@@ -42,6 +47,12 @@ export async function gate(
   const isCompanyGate = COMPANY_GATES.includes(input.kind);
   if (isCompanyGate !== (input.userCompanyId !== null)) {
     throw new GateScopeError(`${input.kind} ${isCompanyGate ? "needs" : "must not have"} a userCompanyId (D16)`);
+  }
+
+  const prior = await deps.store.priorDecision?.(input);
+  if (prior) {
+    const decided = GateDecision.parse(prior);
+    if (decided.kind === input.kind) return decided;
   }
 
   const token = await deps.tokens.createToken({

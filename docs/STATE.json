@@ -1,9 +1,9 @@
 {
   "updated_at": "2026-11-21T00:00:00Z",
-  "updated_by_session": "2026-11-21: audit fixes H1 to H4 (truth guardrails, money, the user's work, loud failures), D217 to D222 (Claude Code)",
+  "updated_by_session": "2026-11-21: audit fixes H1 to H5 (truth guardrails, money, the user's work, loud failures, replay safety), D217 to D223 (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (the H4 commit); not pushed since fc06ff4 (about 110 commits)",
-  "phase": "v1 critical path, PMM only (D143). Audit fixes in the audit's order (Q65 answered, D217): H1 truth guardrails (D218), H2 money (D219), H3 the user's work (D220, D221) and H4 loud failures (D222) are done in code with tests and are NOT deployed; H5 to H7 remain. Staging still runs the code from before these fixes: Vercel https://project-x-staging-rose.vercel.app at 3bb0bea, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations; the code now needs 26: 20261121000000 to 20261121000400). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
+  "last_commit": "see git log (the H5 commit); not pushed since fc06ff4 (about 112 commits)",
+  "phase": "v1 critical path, PMM only (D143). Audit fixes in the audit's order (Q65 answered, D217): H1 truth guardrails (D218), H2 money (D219), H3 the user's work (D220, D221), H4 loud failures (D222) and H5 replay safety (D223) are done in code with tests and are NOT deployed; H6 and H7 remain. Staging still runs the code from before these fixes: Vercel https://project-x-staging-rose.vercel.app at 3bb0bea, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations; the code now needs 26: 20261121000000 to 20261121000400). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; not released. Prompts changed 2026-11-21: a14-v2, a8-brief-v8, a10-v2",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -11,8 +11,8 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish's go to deploy H1 to H4 to staging: apply the five migrations 20261121000000 to 20261121000400 first (check that no user has two open campaigns before the unique index), then the worker (pnpm --filter @app/trigger exec trigger deploy --env prod --skip-sync-env-vars), then the site. The permission system blocked the worker deploy on 2026-11-21",
-    "H5 replay safety (read Trigger.dev's retry and idempotency docs first), with the admin resume of a failed or paused cycle (P5) and 'queued' and 'retrying' on screen (W7); H6 account deletion (D2, P10); H7 push and CI (O9)",
+    "Manish's go to deploy H1 to H5 to staging: apply the five migrations 20261121000000 to 20261121000400 first (check that no user has two open campaigns before the unique index), then the worker (pnpm --filter @app/trigger exec trigger deploy --env prod --skip-sync-env-vars), then the site. The permission system blocked the worker deploy on 2026-11-21",
+    "H6 account deletion removes the CV and drafts (D2, P10); H7 push build/v1 so CI runs on what is deployed, deploy scripts and rollback steps (O9, needs Manish's go to push)",
     "Manish signs in to staging as minimanishtic@gmail.com and reviews Gate 5 for Rillet and Mixpanel (V9)",
     "A paid rerun of one company after deploy, to see how often the stricter checks send a draft back (needs Manish's yes on cost)",
     "Manish answers Q66 (5 CV uploads a day), Q67 (what the user can do after three unapproved briefs), Q57 (pricing), Q62 (300-character edits)",
@@ -23,7 +23,7 @@
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
-    "Go to deploy the H1 to H4 fixes to staging (five migrations, worker, site)",
+    "Go to deploy the H1 to H5 fixes to staging (five migrations, worker, site)",
     "Q66: is 5 CV uploads per user in 24 hours right",
     "Q67: what should a user be able to do after turning down three versions of a brief",
     "Review of Gate 5 on staging as minimanishtic@gmail.com (V9)",
@@ -53,12 +53,12 @@
     "note": "2026-11-20: $0.48 on staging from the usage ledger (Claude $0.26, Apify $0.22). Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console on 2026-11-20 (Manish): $29.33 purchased credit and $67.49 promotional credit that expires 2026-11-23; auto-reload off. Running total not recomputed. 2026-11-21: no spend (audit fixes H1 and H2, tests and offline measurement only)."
   },
   "unknowns": [
+    "Whether a Trigger.dev wait token's idempotency key is scoped to its run (the docs do not say); a decided gate is now read from the gates table, so it should not matter. No real Trigger.dev retry or resume has been run",
     "How often the stricter H1 checks send a draft back or use the code repair on a live run; how the reader and writers follow the new prompt rules (a14-v2, a8-brief-v8, a10-v2). No live run since the change",
     "Whether hosted Supabase also caps a response at 1,000 rows (the local stack does: $10 of $20 was counted before the H2 fix)",
     "Razorpay's answer when an already cancelled subscription is cancelled again (cancel keeps the shared retry)",
     "Whether Apify offers an idempotency key for starting a run; the start request is now sent once and never repeated",
     "Why one sign-in request on staging (2026-11-20 14:40 UTC) stayed on \"Sending...\": Supabase answered it in 0.1 seconds with the hourly-limit refusal; not reproduced; the form now gives up with a message",
-    "How Trigger.dev retries a failed task (from the top, or from a checkpoint): decides how severe P2 and P3 are; not verified",
     "Why the old Claude key on the staging worker stopped being accepted between 2026-10-30 and 2026-11-20",
     "What is using the Anthropic account outside the test site ($32.56 spent in November; 43 requests in 24 hours on 2026-11-20); Manish to check the keys' last-used dates",
     "LinkedIn message cost: measured once, about $0.06 a person on Mixpanel (writer plus two reviewer calls), not yet a stable figure",
@@ -73,11 +73,12 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
-    "H1 to H4 are committed locally and not deployed; staging has 21 migrations and the code needs 26",
+    "H1 to H5 are committed locally and not deployed; staging has 21 migrations and the code needs 26",
+    "Running a company again no longer redoes people and drafts once Gate 5 is open (D223). To redo them on purpose (for example the Rillet rerun for the lead fallback), the waiting Gate 5 has to be removed first; there is no button for that",
+    "'queued' and 'retrying' are still not shown on screen (W7); needs the run's state from Trigger.dev",
     "From audit D1, not built: a sweeper for messages stuck in 'sending' and SQL functions for multi-step writes (email sending is off; do before it returns). The lint rules do not cover file storage calls",
     "Read errors now stop the request instead of looking like 'no data' (117 reads changed by a scripted edit, checked by the test suite only); watch the first staging run for a read that used to pass quietly",
     "None of the new screens has been seen in a browser: 'confirming payment', the stopped and on-hold labels, the failed-cycle message, the admin 'Close this cycle' button",
-    "Admin resume of a failed or paused cycle is not built (moved to H5, D221); the only way out today is closing the cycle",
     "The Rillet and Mixpanel briefs at Gate 5 were written before the H1 checks; treat their quotes as unverified until re-run",
     "Company research stored before 2026-11-21 is not reused (tools-v2); the next research of a company collects it again at normal cost",
     "The admin metrics page still loads its non-money tables whole (cut at 1,000 rows); only the cost figures were moved to SQL (W8 partial)",

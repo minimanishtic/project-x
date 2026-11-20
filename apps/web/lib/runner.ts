@@ -25,9 +25,10 @@ async function worker(path: string, body: Record<string, string>): Promise<Recor
 
 export const runner = {
   mode: () => (isLocal() ? "local" : "trigger"),
-  async startCampaign(campaignId: string, userId: string): Promise<string> {
+  /** idempotencyKey: only a resume passes one (audit P5); the default starts one run per campaign. */
+  async startCampaign(campaignId: string, userId: string, idempotencyKey?: string): Promise<string> {
     if (isLocal()) return String((await worker("/campaign", { campaignId })).runId);
-    return triggerCampaignRun(serverEnv().TRIGGER_SECRET_KEY, campaignId, userId);
+    return triggerCampaignRun(serverEnv().TRIGGER_SECRET_KEY, campaignId, userId, idempotencyKey);
   },
   /** Razorpay webhook processing (D129): a Trigger.dev run keyed by razorpay:{event_id}; the local worker when local. */
   async razorpayEvent(event: VerifiedWebhookEvent): Promise<string> {

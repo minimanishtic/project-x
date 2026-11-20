@@ -251,9 +251,13 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
   const gates = { tokens: deps.tokens, store: supabaseGateStore(deps.db), notify: deps.notify };
   const recordRuns = (runs: AgentResult<unknown>[]) => recordAgentRuns(deps.db, { userId: campaign.user_id, campaignId, engineVersionId: engine.id, traceId: trace.traceId }, runs);
 
+  // Audit P3: a run that starts again from the top (a Trigger.dev retry, or a resume) must not move the campaign's
+  // state backwards or redo paid work. A gate already decided is read back from the database.
+  const alreadyDecided = async (kind: "g1" | "g2") => !!(await gates.store.priorDecision?.({ campaignId, kind, userCompanyId: null }));
+
   try {
     // Gate 1: confirm profile, function and preferences.
-    await setCampaign(deps.db, campaignId, { state: "onboarding" });
+    if (!(await alreadyDecided("g1"))) await setCampaign(deps.db, campaignId, { state: "onboarding" });
     const g1 = await gate(gates, { campaignId, kind: "g1", userCompanyId: null });
     if (!g1) return { state: "paused", approved: [] };
 
@@ -267,9 +271,11 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
       await setCampaign(deps.db, campaignId, { paused_reason: null, resume_state: null, payment_token_id: null });
     }
 
-    // Shortlist.
-    await setCampaign(deps.db, campaignId, { state: "shortlisting" });
-    const shortlisted = await guard(deps, { campaignId, userId: campaign.user_id }, async () => {
+    // Shortlist. Checkpoint (audit P3): the saved shortlist rows. When they exist the paid shortlist is not run again;
+    // a second run would search with different input (this cycle's own companies would count as "already seen").
+    const existing = must(await deps.db.from("user_companies").select("id, company_id, role_checked_at").eq("campaign_id", campaignId).order("fit_score", { ascending: false }), "user_companies read") ?? [];
+    if (!existing.length) await setCampaign(deps.db, campaignId, { state: "shortlisting" });
+    const shortlisted = existing.length ? await resumeShortlist(deps, campaign.user_id, existing, engine.config, { ...actx.call, step: "shortlist-roles" }) : await guard(deps, { campaignId, userId: campaign.user_id }, async () => {
       const rejections = await pastRejections(deps.db, campaign.user_id);
       const a2 = rejections.length ? await runAgent(A2PreferenceCompiler, { preferences: profile.preferences, rejections }, actx) : null;
       const filters = compileFilters({ preferences: profile.preferences, rejections }, a2?.output ?? null, engine.config);
@@ -290,20 +296,25 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
     if (!shortlisted) return { state: "paused", approved: [] };
 
     // Gate 2: approve or reject each company.
-    await setCampaign(deps.db, campaignId, { state: "await_g2" });
+    if (!(await alreadyDecided("g2"))) await setCampaign(deps.db, campaignId, { state: "await_g2" });
     const g2 = await gate(gates, { campaignId, kind: "g2", userCompanyId: null, data: { userCompanyIds: shortlisted.map((s) => s.userCompanyId) } });
     if (!g2 || g2.kind !== "g2") return { state: "paused", approved: [] };
     const approved: string[] = [];
+    const toStart: string[] = [];
     for (const d of g2.companies) {
+      // Audit P3: only a company still waiting for this decision changes. Replaying a decided Gate 2 must not put a
+      // company that has moved on (a brief written, messages drafted) back to "researching".
       if (d.approve) {
-        await setCompany(deps.db, d.userCompanyId, "researching");
+        const moved = must(await deps.db.from("user_companies").update({ status: "researching", stop_reason: null }).eq("id", d.userCompanyId).eq("status", "proposed").select("id"), "user_companies update");
         approved.push(d.userCompanyId);
+        if (moved?.length || (await nothingStarted(deps.db, d.userCompanyId))) toStart.push(d.userCompanyId);
       } else {
-        must(await deps.db.from("user_companies").update({ status: "rejected", rejection_reason: [d.reason ?? "other", d.note].filter(Boolean).join(": ") }).eq("id", d.userCompanyId), "user_companies update");
+        must(await deps.db.from("user_companies").update({ status: "rejected", rejection_reason: [d.reason ?? "other", d.note].filter(Boolean).join(": ") }).eq("id", d.userCompanyId).eq("status", "proposed"), "user_companies update");
       }
     }
     await setCampaign(deps.db, campaignId, { state: "active" });
-    for (const id of approved) await deps.startCompanyPipeline(id, campaign.user_id);
+    // The pipeline's own idempotency key (pipeline:{id}) makes a second start within the same run a no-op.
+    for (const id of toStart) await deps.startCompanyPipeline(id, campaign.user_id);
     return { state: "active", approved };
   } finally {
     trace.end();
@@ -314,6 +325,40 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
  * D164: role check per shortlisted company before Gate 2, so "no opening" shows before any brief is written. Same
  * sources as stage 4 (job feed, careers page, then job boards), no AI calls. A failed check is stored as 'unknown'.
  */
+/**
+ * Audit P3 checkpoint: the shortlist is already saved. Returns its rows, and finishes the role labels for any company
+ * an earlier attempt did not get to (the filters are the ones that attempt compiled and saved on the profile).
+ */
+async function resumeShortlist(
+  deps: WorkflowDeps,
+  userId: string,
+  rows: { id: string; company_id: string; role_checked_at: string | null }[],
+  engine: EngineConfig,
+  call: CallContext,
+): Promise<{ userCompanyId: string; companyId: string }[] | null> {
+  const unlabelled = rows.filter((r) => !r.role_checked_at).map((r) => ({ userCompanyId: r.id, companyId: r.company_id }));
+  if (unlabelled.length) {
+    const p = found(await deps.db.from("profiles").select("compiled_filters_json").eq("user_id", userId).single(), "profiles read");
+    const filters = p?.compiled_filters_json as CompiledFilters | null;
+    if (filters) {
+      const done = await guard(deps, { campaignId: call.campaignId!, userId }, async () => (await labelShortlistRoles(deps, userId, unlabelled, filters, engine, call), true));
+      if (!done) return null;
+    }
+  }
+  return rows.map((r) => ({ userCompanyId: r.id, companyId: r.company_id }));
+}
+
+/** True while an approved company has no saved work and no gate: its pipeline has not got anywhere yet. */
+async function nothingStarted(db: Db, userCompanyId: string): Promise<boolean> {
+  const uc = found(await db.from("user_companies").select("status").eq("id", userCompanyId).single(), "user_companies read");
+  if (uc?.status !== "researching") return false;
+  const fits = await db.from("user_problem_fits").select("id", { count: "exact", head: true }).eq("user_company_id", userCompanyId);
+  if (fits.error) throw new Error(`user_problem_fits count: ${fits.error.message}`);
+  const gatesOpen = await db.from("gates").select("id", { count: "exact", head: true }).eq("user_company_id", userCompanyId);
+  if (gatesOpen.error) throw new Error(`gates count: ${gatesOpen.error.message}`);
+  return (fits.count ?? 0) === 0 && (gatesOpen.count ?? 0) === 0;
+}
+
 async function labelShortlistRoles(
   deps: WorkflowDeps,
   userId: string,
@@ -407,30 +452,21 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     // failure there does not pay for research, the brief or the role work again.
     let basis = await resumeAtContacts(deps.db, userCompanyId);
     if (!basis) {
-      // Research (cached per company, 14 days), then problems for this CV.
-      await setCompany(deps.db, userCompanyId, "researching");
-      const researched = await guard(deps, ctx, () => research(deps, actx, company, summary, profile.function, runs));
-      if (!researched) return "stopped";
-      const { brief, synthesis } = researched;
+      // Audit P2: a run that starts again from the top (a Trigger.dev retry or an admin retry) keeps what is saved.
+      // Checkpoints are the rows themselves: the saved problems, and the gate opened at the end of each stage.
+      type Researched = Awaited<ReturnType<typeof research>>;
+      let researched: Researched | null = null;
+      /** The company's research, loaded once. With the problems already saved, no pick is paid for again. */
+      const researchOnce = async (pick: boolean) => (researched ??= await guard(deps, ctx, () => research(deps, actx, company, summary, profile.function, runs, { pick })));
 
-      const problems = await guard(deps, ctx, async () => {
-        const out = researched.problems;
-        if (out.insufficient_public_evidence) {
-          await audit(deps.db, userId, "stage.insufficient_evidence", "user_companies", userCompanyId, { missing: out.missing_evidence });
-          return [];
-        }
-        const saved = [];
-        for (const p of out.problems) {
-          const evidence = brief.claims.filter((c) => p.evidence_claim_ids.includes(c.id));
-          const ps = ok(
-            await deps.db.from("problem_statements").insert({ company_id: company.id, function: profile.function, statement: p.statement, evidence_json: evidence as never }).select("id").single(),
-            "save problem",
-          );
-          must(await deps.db.from("user_problem_fits").insert({ user_company_id: userCompanyId, problem_statement_id: ps.id, matching_win_id: p.matching_win_id }), "user_problem_fits insert");
-          saved.push({ id: ps.id, problem: p });
-        }
-        return saved;
-      });
+      let problems: SavedProblem[] | null = await loadSavedProblems(deps.db, userCompanyId);
+      if (!problems.length) {
+        // Research (cached per company, 14 days), then problems for this CV.
+        await setCompany(deps.db, userCompanyId, "researching");
+        const fresh = await researchOnce(true);
+        if (!fresh) return "stopped";
+        problems = await guard(deps, ctx, () => saveProblems(deps, { userId, userCompanyId, companyId: company.id, fn: profile.function }, fresh.brief, fresh.problems!));
+      }
       if (!problems) return "stopped";
       if (problems.length === 0) {
         // Not enough public evidence for a credible plan: no invented problem. Offer a replacement (like D20).
@@ -443,10 +479,18 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       let chosen = problems[0]!;
       let approvedAssignment = false;
       for (let round = 1; round <= MAX_G3_ROUNDS && !approvedAssignment; round++) {
-        const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief, synthesis, chosen, engine, profile, round, release, runs }));
-        if (!done) return "stopped";
-        must(await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId), "user_companies update");
-        await setCompany(deps.db, userCompanyId, "await_g3");
+        // Checkpoint (audit P2): this round's gate exists once its brief is written. A replay must not write the brief
+        // again: a new version would replace the one the user is reading, has edited or has approved.
+        const opened = await openedGate(deps.db, userCompanyId, "g3", round);
+        if (!opened) {
+          const r = await researchOnce(false);
+          if (!r) return "stopped";
+          const picked = chosen;
+          const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief: r.brief, synthesis: r.synthesis, chosen: picked, engine, profile, round, release, runs }));
+          if (!done) return "stopped";
+          must(await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId), "user_companies update");
+        }
+        if (opened?.status !== "decided") await setCompany(deps.db, userCompanyId, "await_g3");
         const g3 = await gate(gates, { campaignId: campaign.id, kind: "g3", userCompanyId, data: { round }, round });
         if (!g3 || g3.kind !== "g3") return "stopped";
         const pick = problems.find((p) => p.id === g3.problemStatementId) ?? chosen;
@@ -463,8 +507,13 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         }
       }
 
-      // Roles + tailored CVs + Gate 4.
-      const roleIds = await guard(deps, ctx, async () => {
+      // Roles + tailored CVs + Gate 4. Checkpoint (audit P2): Gate 4 exists once the role work is done; a replay reads
+      // the roles it was opened with and does not search, score or tailor again.
+      const g4opened = await openedGate(deps.db, userCompanyId, "g4");
+      // The CV tailor is told the company's tier, which is in the company's research (free when cached).
+      const forRoles = g4opened ? null : await researchOnce(false);
+      if (!g4opened && !forRoles) return "stopped";
+      const roleIds = g4opened ? ((g4opened.data as { roleIds?: string[] } | null)?.roleIds ?? []) : await guard(deps, ctx, async () => {
         const found = await findRoles(deps.sources, { name: company.name, domain: company.domain, careers_url: company.careers_url, ats_provider: company.ats_provider as never, ats_slug: company.ats_slug, markets: company.markets as ("US" | "IN")[] }, laneWords(filters.target_lanes, engine.config.prefilter.lane_title_words), actx.call);
         if (found.detected) await saveAtsDetection(deps.db, company.id, found.detected.provider, found.detected.slug);
         // Audit O2: what each source returned, kept so "no roles" can be told from "a source failed".
@@ -481,7 +530,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           if (cvsUsed >= CYCLE_CAPS.tailoredCvs) break;
           const t = await runAgent(
             A10CvTailor,
-            { cv: profile.cv, role: { title: x.job.title, company: company.name, description: x.job.description }, jd_keywords: [], company_tier: brief.company_tier },
+            { cv: profile.cv, role: { title: x.job.title, company: company.name, description: x.job.description }, jd_keywords: [], company_tier: forRoles!.brief.company_tier },
             { ...actx, call: { ...actx.call, step: "cv" } },
           );
           runs.push(t);
@@ -504,13 +553,25 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         return out;
       });
       if (!roleIds) return "stopped";
-      await setCompany(deps.db, userCompanyId, "await_g4");
+      if (g4opened?.status !== "decided") await setCompany(deps.db, userCompanyId, "await_g4");
       const g4 = await gate(gates, { campaignId: campaign.id, kind: "g4", userCompanyId, data: { roleIds } });
       if (!g4 || g4.kind !== "g4") return "stopped";
       // Audit P1: Gate 4's answer is acted on. The CVs of the roles the user chose are marked approved.
       const g4done = await applyGate4(deps.db, userId, roleIds, g4);
       await audit(deps.db, userId, "gate.g4.applied", "user_companies", userCompanyId, { offered: roleIds.length, chosen: g4.roleIds.length, cv_approved: g4.cvApproved, approved: g4done.approved });
-      basis = { statement: chosen.problem.statement, claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)) };
+      basis = { statement: chosen.problem.statement, claims: chosen.claims };
+    }
+
+    // Checkpoint (audit P2): Gate 5 exists once the messages are drafted. A replay goes straight to the gate: it does
+    // not pick people or pay the writer again, and the drafts the user is reading stay as they are.
+    const g5opened = await openedGate(deps.db, userCompanyId, "g5");
+    if (g5opened) {
+      if (g5opened.status !== "decided") await setCompany(deps.db, userCompanyId, "await_g5");
+      const again = await gate(gates, { campaignId: campaign.id, kind: "g5", userCompanyId, data: g5opened.data });
+      if (!again || again.kind !== "g5") return "stopped";
+      await applyG5(deps.db, userCompanyId, again);
+      await setCompany(deps.db, userCompanyId, "tracking");
+      return "tracking";
     }
 
     // Contacts: the people research found on LinkedIn (D211) or, on the older path, Apollo search and enrichment.
@@ -722,7 +783,9 @@ async function research(
   summary: ReturnType<typeof profileSummary>,
   fn: EngineFunction,
   runs: AgentResult<unknown>[],
-): Promise<{ brief: Brief; synthesis: A8Input["research"]; problems: A7Output }> {
+  /** pick false: only the company's research is wanted (the problems are already saved, audit P2); no pick is paid for. */
+  opts: { pick: boolean } = { pick: true },
+): Promise<{ brief: Brief; synthesis: A8Input["research"]; problems: A7Output | null }> {
   const step = (s: string): AgentContext => ({ ...actx, call: { ...actx.call, step: s } });
   const now = deps.now();
   const asOf = now.toISOString().slice(0, 10);
@@ -763,6 +826,7 @@ async function research(
     }
     // Cached company research (D199, first step): a second user targeting this company within 14 days pays only for
     // the pick against their CV, not for collection and reading.
+    if (!opts.pick) return { brief, synthesis: { symptoms: synth.symptoms, claim_labels: synth.claim_labels, absences: synth.absences }, problems: null };
     const a16 = await runAgent(A16PickAndConfirm, { company: { name: company.name, domain: company.domain }, symptoms: synth.symptoms, brief, claim_types: synth.claim_types, profile: summary }, step("research:pick"));
     runs.push(a16);
     return { brief, synthesis: { symptoms: synth.symptoms, claim_labels: synth.claim_labels, absences: synth.absences }, problems: a16.output };
@@ -777,6 +841,7 @@ async function research(
     brief = finaliseBrief(r.output, company.domain, now);
     await saveBrief(deps.db, company.id, brief, now);
   }
+  if (!opts.pick) return { brief, synthesis: null, problems: null };
   const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, step("problems"));
   runs.push(r);
   return { brief, synthesis: null, problems: r.output };
@@ -788,6 +853,66 @@ async function research(
  */
 export function unresolvedReasons(reasons: string[]): string[] {
   return reasons.flatMap((r) => r.replace(/^critic failed twice: /, "").split(/; (?=\[|Minor \(optional\): \[)/)).map((r) => r.trim()).filter(Boolean);
+}
+
+/** A problem picked for this company and CV, as saved: its id, the pick, and the claims behind it. */
+interface SavedProblem {
+  id: string;
+  problem: { statement: string; evidence_claim_ids: string[]; matching_win_id: string; why_credible: string };
+  claims: Claim[];
+}
+
+/**
+ * Audit P2 checkpoint: the problems already saved for this company and CV, in the order they were picked. A run that
+ * starts again uses these instead of picking again: new rows would get new ids, and a Gate 3 decision that names an
+ * old id would fall back to the first problem. `why_credible` is not stored; it is empty on a replay.
+ */
+async function loadSavedProblems(db: Db, userCompanyId: string): Promise<SavedProblem[]> {
+  const rows = must(
+    await db.from("user_problem_fits").select("problem_statement_id, matching_win_id, problem_statements!inner(statement, evidence_json)").eq("user_company_id", userCompanyId).order("created_at").order("id"),
+    "user_problem_fits read",
+  );
+  return (rows ?? []).map((r) => {
+    const ps = r.problem_statements as unknown as { statement: string; evidence_json: unknown };
+    const claims = Claim.array().parse(ps.evidence_json ?? []);
+    return { id: r.problem_statement_id, problem: { statement: ps.statement, evidence_claim_ids: claims.map((c) => c.id), matching_win_id: r.matching_win_id ?? "", why_credible: "" }, claims };
+  });
+}
+
+/** Saves the picked problems with their evidence. An empty list means not enough public evidence (audited). */
+async function saveProblems(
+  deps: WorkflowDeps,
+  who: { userId: string; userCompanyId: string; companyId: string; fn: EngineFunction },
+  brief: Brief,
+  out: A7Output,
+): Promise<SavedProblem[]> {
+  if (out.insufficient_public_evidence) {
+    await audit(deps.db, who.userId, "stage.insufficient_evidence", "user_companies", who.userCompanyId, { missing: out.missing_evidence });
+    return [];
+  }
+  const saved: SavedProblem[] = [];
+  for (const p of out.problems) {
+    const evidence = brief.claims.filter((c) => p.evidence_claim_ids.includes(c.id));
+    const ps = ok(
+      await deps.db.from("problem_statements").insert({ company_id: who.companyId, function: who.fn, statement: p.statement, evidence_json: evidence as never }).select("id").single(),
+      "save problem",
+    );
+    must(await deps.db.from("user_problem_fits").insert({ user_company_id: who.userCompanyId, problem_statement_id: ps.id, matching_win_id: p.matching_win_id }), "user_problem_fits insert");
+    saved.push({ id: ps.id, problem: p, claims: evidence });
+  }
+  return saved;
+}
+
+/**
+ * Audit P2 checkpoint: the gate a stage opens when its work is done (Gate 3 per round, Gate 4, Gate 5), whether it is
+ * still waiting or already decided; null when the stage has not finished. `data` is what the gate was opened with.
+ */
+async function openedGate(db: Db, userCompanyId: string, kind: "g3" | "g4" | "g5", round = 1): Promise<{ status: string; data: unknown } | null> {
+  const rows = must(await db.from("gates").select("status, data_json, created_at").eq("user_company_id", userCompanyId).eq("kind", kind).in("status", ["waiting", "decided"]).order("created_at"), "gates read") ?? [];
+  // Gate 3 is opened once per round; the round is in its data. A gate opened before rounds were recorded is round 1.
+  const mine = kind === "g3" ? rows.filter((g) => ((g.data_json as { round?: number } | null)?.round ?? 1) === round) : rows;
+  const g = mine[mine.length - 1];
+  return g ? { status: g.status, data: g.data_json } : null;
 }
 
 /** D211: the chosen problem and its evidence, when Gate 4 is already decided for this company; null otherwise. */
@@ -818,7 +943,9 @@ async function companyPeopleFor(deps: WorkflowDeps, call: CallContext, company: 
 async function applyG5(db: Db, userCompanyId: string, g5: Extract<GateDecision, { kind: "g5" }>): Promise<void> {
   for (const m of g5.messages) {
     const status = m.action === "approve" ? "approved" : "skipped";
-    must(await db.from("outreach_messages").update({ status }).eq("id", m.messageId).eq("user_company_id", userCompanyId), "outreach_messages update");
+    // Only a message still waiting for this decision changes (audit P2): replaying a decided Gate 5 must not put a
+    // sent or scheduled message back to "approved", which would send it again.
+    must(await db.from("outreach_messages").update({ status }).eq("id", m.messageId).eq("user_company_id", userCompanyId).in("status", ["draft", "admin_review"]), "outreach_messages update");
     // Follow-ups for a skipped contact are cancelled too.
     if (status === "skipped") {
       const data = found(await db.from("outreach_messages").select("contact_id").eq("id", m.messageId).single(), "outreach_messages read");

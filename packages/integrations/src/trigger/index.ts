@@ -23,10 +23,15 @@ export function triggerCompleteToken(secretKey: string | undefined): CompleteTok
 }
 
 /** Starts the campaign workflow (task id "campaign"), idempotent per campaign. */
-export async function triggerCampaignRun(secretKey: string | undefined, campaignId: string, userId: string): Promise<string> {
+/**
+ * `idempotencyKey`: the default starts one run per campaign. A resume passes its own key (audit P5): Trigger.dev returns
+ * the earlier run for a key whose run completed or was cancelled, and clears the key only when that run failed
+ * (https://trigger.dev/docs/idempotency).
+ */
+export async function triggerCampaignRun(secretKey: string | undefined, campaignId: string, userId: string, idempotencyKey = `campaign:${campaignId}`): Promise<string> {
   ensureConfigured(secretKey);
   const { tasks } = await import("@trigger.dev/sdk");
-  const handle = await tasks.trigger("campaign", { campaignId }, { idempotencyKey: `campaign:${campaignId}`, tags: [`user:${userId}`] });
+  const handle = await tasks.trigger("campaign", { campaignId }, { idempotencyKey, tags: [`user:${userId}`] });
   return handle.id;
 }
 

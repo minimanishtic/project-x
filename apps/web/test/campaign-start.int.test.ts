@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../../supabase/tests/helpers";
 import { SYNTHETIC_CV } from "../../../trigger/test/synthetic";
-import { adminCloseCampaign } from "../lib/admin";
+import { adminCloseCampaign, adminResumeCampaign } from "../lib/admin";
 import { startCycle } from "../lib/campaign-start";
 
 let pgc: pg.Client;
@@ -102,5 +102,76 @@ describe("starting a cycle (audit W2)", () => {
     await pgc.query(`update profiles set cv_json=$2 where user_id=$1`, [other, SYNTHETIC_CV]);
     expect(await startCycle(db, other, { start: vi.fn(), budgetUsd: 30 })).toMatchObject({ status: 402 });
     await pgc.query(`delete from auth.users where id=$1`, [other]);
+  });
+});
+
+// Audit P5, built on the H5 checkpoints: a cycle that failed or was paused can be started again where it stopped.
+// The runs start from the top and skip what is saved, so nothing is paid for or written twice.
+describe("an admin resumes a failed or paused cycle (audit P5)", () => {
+  let admin: string;
+  const NOW = new Date("2031-07-01T10:00:00Z");
+  const starters = () => ({ startCampaign: vi.fn(async () => "run_resumed"), startPipeline: vi.fn(async () => "run_company") });
+  beforeAll(async () => {
+    admin = await createUser(pgc, "resumeadmin");
+  });
+  afterAll(async () => {
+    await pgc.query(`delete from audit_log where actor_id=$1`, [admin]);
+    await pgc.query(`delete from companies where domain like 'resume-%.test'`);
+    await pgc.query(`delete from auth.users where id=$1`, [admin]);
+  });
+
+  it("a cycle that failed before the shortlist was approved: its campaign run is started again", async () => {
+    const id = (await pgc.query(`insert into campaigns (user_id, state, resume_state, run_id) values ($1,'failed','shortlisting','run_dead') returning id`, [userId])).rows[0].id;
+    const s = starters();
+    expect(await adminResumeCampaign(db, admin, id, s, NOW)).toEqual({ ok: true, started: "campaign", companies: 0 });
+    expect(s.startCampaign).toHaveBeenCalledWith(id, userId, `campaign:${id}:resume:${NOW.getTime()}`);
+    expect(s.startPipeline).not.toHaveBeenCalled();
+    const row = (await pgc.query(`select state, paused_reason, resume_state, run_id, run_started_at from campaigns where id=$1`, [id])).rows[0];
+    expect(row).toMatchObject({ state: "shortlisting", paused_reason: null, resume_state: null, run_id: "run_resumed" });
+    expect(new Date(row.run_started_at).toISOString()).toBe(NOW.toISOString());
+    expect((await pgc.query(`select before_json, after_json from audit_log where action='campaign.resumed_by_admin' and entity_id=$1`, [id])).rows[0]).toMatchObject({ before_json: { state: "failed" }, after_json: { state: "shortlisting", started: "campaign" } });
+    // A second click finds the cycle running and does nothing.
+    expect(await adminResumeCampaign(db, admin, id, s, NOW)).toEqual({ ok: false, message: "Only a failed or paused cycle can be resumed." });
+    expect(s.startCampaign).toHaveBeenCalledTimes(1);
+  });
+
+  it("a cycle paused after the shortlist was approved: only the companies whose work was cut off are started again", async () => {
+    const id = (await pgc.query(`insert into campaigns (user_id, state, paused_reason, resume_state) values ($1,'paused','cost_cap','active') returning id`, [userId])).rows[0].id;
+    await pgc.query(`insert into gates (campaign_id, kind, token_id, status, decision_json) values ($1,'g2',$2,'decided','{"kind":"g2","companies":[]}')`, [id, `tok_resume_${id}`]);
+    const add = async (status: string) => {
+      const co = (await pgc.query(`insert into companies (name, domain) values ('Resume Co', $1) returning id`, [`resume-${status}-${id.slice(0, 8)}.test`])).rows[0].id;
+      return (await pgc.query(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,$3) returning id`, [id, co, status])).rows[0].id as string;
+    };
+    const [drafting, researching] = [await add("drafting"), await add("researching")];
+    for (const st of ["await_g3", "tracking", "rejected", "stopped", "failed"]) await add(st);
+    const s = starters();
+    expect(await adminResumeCampaign(db, admin, id, s, NOW)).toEqual({ ok: true, started: "companies", companies: 2 });
+    expect(s.startCampaign).not.toHaveBeenCalled();
+    expect(s.startPipeline.mock.calls.map((c) => c.slice(0, 2)).sort()).toEqual([[drafting, userId], [researching, userId]].sort());
+    expect(s.startPipeline.mock.calls.every((c) => c[2] === `pipeline:${c[0]}:resume:${NOW.getTime()}`)).toBe(true);
+    expect((await pgc.query(`select state, paused_reason, resume_state from campaigns where id=$1`, [id])).rows[0]).toEqual({ state: "active", paused_reason: null, resume_state: null });
+  });
+
+  it("leaves alone a cycle that is running, closed, or waiting for the user's payment", async () => {
+    const s = starters();
+    for (const [state, reason, message] of [
+      ["active", null, "Only a failed or paused cycle can be resumed."],
+      ["closed", null, "Only a failed or paused cycle can be resumed."],
+      ["paused", "no_subscription", "This cycle is waiting for the user's subscription and resumes by itself when they pay."],
+      ["paused", "user_pause", "The user paused this cycle; it is theirs to resume."],
+    ] as const) {
+      await pgc.query(`delete from campaigns where user_id=$1`, [userId]);
+      const id = (await pgc.query(`insert into campaigns (user_id, state, paused_reason) values ($1,$2,$3) returning id`, [userId, state, reason])).rows[0].id;
+      expect(await adminResumeCampaign(db, admin, id, s, NOW)).toEqual({ ok: false, message });
+    }
+    expect(s.startCampaign).not.toHaveBeenCalled();
+    expect(s.startPipeline).not.toHaveBeenCalled();
+  });
+
+  it("puts the cycle back as it was when the run cannot be started", async () => {
+    const id = (await pgc.query(`insert into campaigns (user_id, state, resume_state) values ($1,'failed','shortlisting') returning id`, [userId])).rows[0].id;
+    const s = { startCampaign: vi.fn(async () => { throw new Error("worker unreachable"); }), startPipeline: vi.fn() };
+    expect(await adminResumeCampaign(db, admin, id, s, NOW)).toEqual({ ok: false, message: "The run could not be started: worker unreachable" });
+    expect((await pgc.query(`select state, resume_state from campaigns where id=$1`, [id])).rows[0]).toEqual({ state: "failed", resume_state: "shortlisting" });
   });
 });

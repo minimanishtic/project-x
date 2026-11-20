@@ -203,6 +203,26 @@ describe("gate pause and resume", () => {
     await Promise.race([first, retry]);
   });
 
+  // Audit P2, P5: a new run of the same campaign (an admin resume, not a retry of the same run) has a token runtime
+  // that may not know the old key. The decision is in the gates table, and that is where it is read from.
+  it("returns a decided gate's stored decision to a new run, without opening or notifying again", async () => {
+    const campaignId = await newCampaign();
+    const notified: string[] = [];
+    const notify = { gateReady: async (i: { kind: string }) => void notified.push(i.kind) };
+    const first = new MemoryTokens();
+    const run = gate({ tokens: first, store: supabaseGateStore(db), notify }, { campaignId, kind: "g1", userCompanyId: null });
+    const g = await waitingGate(campaignId);
+    await decideGate({ db, completeToken: first.complete }, userA, g.id, { kind: "g1", approved: true });
+    expect(await run).toEqual({ kind: "g1", approved: true });
+
+    const fresh = new MemoryTokens(); // a runtime that has never seen this gate's key
+    const again = await gate({ tokens: fresh, store: supabaseGateStore(db), notify }, { campaignId, kind: "g1", userCompanyId: null });
+    expect(again).toEqual({ kind: "g1", approved: true });
+    expect(fresh.created).toEqual([]);
+    expect(notified).toEqual(["g1"]);
+    expect((await pgc.query(`select count(*)::int as n from gates where campaign_id = $1`, [campaignId])).rows[0].n).toBe(1);
+  });
+
   it("refuses a company gate without a user_company and a campaign gate with one (D16)", async () => {
     const deps = { tokens: new MemoryTokens(), store: supabaseGateStore(db), notify: { gateReady: async () => {} } };
     await expect(gate(deps, { campaignId: "c", kind: "g3", userCompanyId: null })).rejects.toBeInstanceOf(GateScopeError);

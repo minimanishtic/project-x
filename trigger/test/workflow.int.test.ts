@@ -242,6 +242,115 @@ describe("campaign workflow (headless, demo model)", () => {
     expect((await pgc.query(`select count(*)::int n from audit_log where action='gate.g3.rounds_exhausted' and entity_id=$1`, [first])).rows[0].n).toBe(1);
   }, 90_000);
 
+  // Audit P2. Trigger.dev runs a retried task again from the top (https://trigger.dev/docs/idempotency: "When a run
+  // retries, run() executes again from the top"). Each replay below is such a run: the earlier attempt is dead and the
+  // new one must pick up where the saved work stands, without paying for it or changing it again.
+  it("a company run that starts again from the top keeps the problems, the brief and the role work it already has (audit P2)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("replay", true);
+    const d = deps(tokens);
+    const llm = d.llm as DemoLlm;
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    const run = runCampaign(d, campaignId);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const uc = (await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0].id as string;
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === uc, reason: id === uc ? undefined : "other" })) });
+    await run;
+    const snapshot = async () => ({
+      problems: (await pgc.query(`select problem_statement_id from user_problem_fits where user_company_id=$1 order by problem_statement_id`, [uc])).rows.map((r) => r.problem_statement_id),
+      briefs: (await pgc.query(`select version, status from assignments where user_company_id=$1 order by version`, [uc])).rows,
+      gates: (await pgc.query(`select kind, count(*)::int n from gates where user_company_id=$1 group by kind order by kind`, [uc])).rows,
+      cvs: (await pgc.query(`select count(*)::int n from tailored_cvs where user_id=$1`, [userId])).rows[0].n,
+    });
+    const settle = () => new Promise((r) => setTimeout(r, 600));
+    const paidAgents = (from: number) => llm.calls.slice(from).map((c) => c.agent).filter((a) => ["A6", "A7", "A16", "A8", "A13", "A9", "A10", "A11", "A12", "A18"].includes(a));
+
+    // 1. Waiting at Gate 3: a replay writes no second brief and picks no new problems.
+    const g3 = await waitingGate("g3", campaignId, uc);
+    const atG3 = await snapshot();
+    expect(atG3.problems.length).toBeGreaterThan(0);
+    expect(atG3.briefs).toEqual([{ version: 1, status: "ready" }]);
+    let calls = llm.calls.length;
+    const replay1 = runCompanyPipeline(d, uc);
+    await settle();
+    expect(await snapshot()).toEqual(atG3);
+    expect(paidAgents(calls)).toEqual([]);
+
+    // The user approves the brief; the replay (the live attempt) goes on to roles and waits at Gate 4.
+    const sel = (await pgc.query(`select selected_problem_id from user_companies where id=$1`, [uc])).rows[0].selected_problem_id;
+    await decide(g3.id, { kind: "g3", problemStatementId: sel, assignmentVersion: 1, approve: true });
+    const g4 = await waitingGate("g4", campaignId, uc);
+    const atG4 = await snapshot();
+    expect(atG4.problems).toEqual(atG3.problems);
+    expect(atG4.briefs).toEqual(atG3.briefs);
+
+    // 2. Waiting at Gate 4: a replay does not ask Gate 3 again, rewrite the approved brief or redo the role work.
+    calls = llm.calls.length;
+    const replay2 = runCompanyPipeline(d, uc);
+    await settle();
+    expect(await snapshot()).toEqual(atG4);
+    expect(paidAgents(calls)).toEqual([]);
+    expect((await pgc.query(`select selected_problem_id from user_companies where id=$1`, [uc])).rows[0].selected_problem_id).toBe(sel);
+
+    // 3. After Gate 5 is decided and a message is marked sent, a replay does not put it back to "approved".
+    const roles = await pgc.query(`select r.id from tailored_cvs t join roles r on r.id=t.role_id where t.user_id=$1`, [userId]);
+    await decide(g4.id, { kind: "g4", roleIds: roles.rows.map((r) => r.id), cvApproved: true });
+    const g5 = await waitingGate("g5", campaignId, uc);
+    const msgs = await pgc.query(`select id from outreach_messages where user_company_id=$1 and kind='initial'`, [uc]);
+    await decide(g5.id, { kind: "g5", messages: msgs.rows.map((m) => ({ messageId: m.id, action: "approve" })) });
+    expect(await replay2).toBe("tracking");
+    await pgc.query(`update outreach_messages set status='sent', sent_at=now() where id=$1`, [msgs.rows[0].id]);
+    calls = llm.calls.length;
+    expect(await runCompanyPipeline(d, uc)).toBe("tracking");
+    expect((await pgc.query(`select status from outreach_messages where id=$1`, [msgs.rows[0].id])).rows[0].status).toBe("sent");
+    expect(paidAgents(calls)).toEqual([]);
+    expect((await snapshot()).gates).toEqual([{ kind: "g3", n: 1 }, { kind: "g4", n: 1 }, { kind: "g5", n: 1 }]);
+    void replay1; // the first replay is the attempt that was replaced at Gate 4; it never resumes
+  }, 120_000);
+
+  it("a campaign run that starts again from the top does not shortlist again or reset companies that moved on (audit P3)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("replaycamp", true);
+    const d = deps(tokens);
+    const llm = d.llm as DemoLlm;
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    const settle = () => new Promise((r) => setTimeout(r, 600));
+    const companies = async () => (await pgc.query(`select id, status from user_companies where campaign_id=$1 order by id`, [campaignId])).rows as { id: string; status: string }[];
+    const first = runCampaign(d, campaignId);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const shortlisted = await companies();
+    expect(shortlisted).toHaveLength(15);
+
+    // 1. Waiting at Gate 2: a replay does not pay for a second shortlist or add companies.
+    let calls = llm.calls.length;
+    const replay = runCampaign(d, campaignId);
+    await settle();
+    expect(await companies()).toEqual(shortlisted);
+    expect(llm.calls.slice(calls).map((c) => c.agent)).toEqual([]);
+    expect((await pgc.query(`select count(*)::int n from gates where campaign_id=$1 and kind='g2'`, [campaignId])).rows[0].n).toBe(1);
+
+    // The user approves one company; its pipeline starts and reaches Gate 3.
+    const uc = (await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0].id as string;
+    await decide(g2.id, { kind: "g2", companies: shortlisted.map((c) => ({ userCompanyId: c.id, approve: c.id === uc, reason: c.id === uc ? undefined : "other" })) });
+    expect(await replay).toEqual({ state: "active", approved: [uc] });
+    await waitingGate("g3", campaignId, uc);
+    const moved = await companies();
+    expect(moved.find((c) => c.id === uc)!.status).toBe("await_g3");
+    expect(d.pipelines).toHaveLength(1);
+
+    // 2. After Gate 2: a replay leaves the company at Gate 3 where it is and starts no second pipeline for it.
+    calls = llm.calls.length;
+    expect(await runCampaign(d, campaignId)).toEqual({ state: "active", approved: [uc] });
+    expect(await companies()).toEqual(moved);
+    expect(d.pipelines).toHaveLength(1);
+    expect(llm.calls.slice(calls).map((c) => c.agent)).toEqual([]);
+    expect((await pgc.query(`select state from campaigns where id=$1`, [campaignId])).rows[0].state).toBe("active");
+    void first; // the first attempt was replaced at Gate 2 and never resumes
+  }, 120_000);
+
   it("marks a company insufficient_evidence and offers a replacement when A7 finds no credible problem", async () => {
     const tokens = new MemoryTokens();
     const { userId, campaignId } = await newUser("noevidence", true);
@@ -442,8 +551,8 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     expect(await runCompanyPipeline(d, w.uc)).toBe("tracking"); // Gate 5 is already decided, so the run goes straight through
     expect(await counted()).toBe("2");
     expect(await kept()).toEqual(approved);
-    expect(llm.calls.slice(callsBefore).map((c) => c.agent)).not.toContain("A18");
-    expect((await pgc.query(`select count(*)::int n from audit_log where action='outreach.kept_users_messages' and entity_id=$1`, [w.uc])).rows[0].n).toBe(1);
+    // Gate 5 is this stage's checkpoint (audit P2): the run does not pick people or call the writer or reviewer again.
+    expect(llm.calls.slice(callsBefore).map((c) => c.agent)).toEqual([]);
   }, 120_000);
 
   it("looks the people up on its own when none are saved, without running research again", async () => {

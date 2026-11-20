@@ -30,6 +30,16 @@ export function supabaseGateStore(db: Db): GateStore {
       check(error, "mark gate decided");
       must(await db.from("gates").update({ decided_at: now }).eq("token_id", tokenId).is("decided_at", null), "gates update");
     },
+    async priorDecision(gate) {
+      let q = db.from("gates").select("decision_json, data_json, created_at").eq("campaign_id", gate.campaignId).eq("kind", gate.kind).eq("status", "decided");
+      q = gate.userCompanyId ? q.eq("user_company_id", gate.userCompanyId) : q.is("user_company_id", null);
+      const { data, error } = await q.order("created_at");
+      check(error, "read decided gate");
+      // Gate 3 is opened once per round; the round is in the data it was opened with (a gate without one is round 1).
+      const round = gate.round ?? 1;
+      const mine = (data ?? []).filter((g) => gate.kind !== "g3" || ((g.data_json as { round?: number } | null)?.round ?? 1) === round);
+      return mine[mine.length - 1]?.decision_json ?? null;
+    },
     async markTimedOut(tokenId) {
       const { error } = await db.from("gates").update({ status: "timed_out" }).eq("token_id", tokenId).eq("status", "waiting");
       check(error, "mark gate timed out");

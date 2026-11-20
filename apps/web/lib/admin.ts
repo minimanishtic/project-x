@@ -1,8 +1,7 @@
 // Admin console service (BUILD_PLAN 1.15). Server-side only; every action is audited with the admin as actor.
-import { campaignCostByVendor, type Db } from "@app/integrations/db";
+import { campaignCostByVendor, found, must, soft, type Db } from "@app/integrations/db";
 import type { CompleteToken } from "@app/integrations/trigger";
 import { decideGate } from "./gates";
-import { found, must } from "@app/integrations/db";
 
 async function audit(db: Db, actorId: string, subjectUserId: string, action: string, entity: string, entityId: string, before: unknown, after: unknown) {
   must(await db.from("audit_log").insert({ actor_id: actorId, subject_user_id: subjectUserId, action, entity, entity_id: entityId, before_json: before as never, after_json: after as never }), "audit_log insert");
@@ -85,4 +84,68 @@ export async function adminCloseCampaign(db: Db, adminId: string, campaignId: st
   if (!done?.length) return { ok: false, message: "The cycle changed while closing. Reload and try again." };
   await audit(db, adminId, c.user_id, "campaign.closed_by_admin", "campaigns", campaignId, { state: c.state, paused_reason: c.paused_reason }, { state: "closed" });
   return { ok: true };
+}
+
+export interface ResumeStarters {
+  /** Starts the campaign run under the given idempotency key and returns its id. */
+  startCampaign: (campaignId: string, userId: string, key: string) => Promise<string>;
+  /** Starts one company's pipeline under the given idempotency key. */
+  startPipeline: (userCompanyId: string, userId: string, key: string) => Promise<unknown>;
+}
+
+const WORKING = ["researching", "enriching", "drafting"];
+
+/**
+ * Starts a failed or paused cycle again where it stopped (audit P5). Safe since the H5 checkpoints: a run that starts
+ * from the top reads back decided gates and skips the shortlist, problems, briefs, role work and drafts that are
+ * already saved, so nothing is paid for or written twice.
+ * - Before the shortlist is approved: the campaign run is started again.
+ * - After it: the campaign run has nothing left to do, so the companies whose work was cut off (status researching,
+ *   enriching or drafting) get their pipeline started again. Companies waiting for the user are still waiting.
+ * A fresh idempotency key is used each time: Trigger.dev returns the old run for a key whose run completed
+ * (https://trigger.dev/docs/idempotency). The cycle's cost window starts over (D180).
+ */
+export async function adminResumeCampaign(
+  db: Db,
+  adminId: string,
+  campaignId: string,
+  start: ResumeStarters,
+  now = new Date(),
+): Promise<{ ok: true; started: "campaign" | "companies"; companies: number } | { ok: false; message: string }> {
+  const c = found(await db.from("campaigns").select("user_id, state, paused_reason, resume_state, run_id").eq("id", campaignId).single(), "campaigns read");
+  if (!c) return { ok: false, message: "Cycle not found." };
+  if (c.state !== "failed" && c.state !== "paused") return { ok: false, message: "Only a failed or paused cycle can be resumed." };
+  if (c.paused_reason === "no_subscription") return { ok: false, message: "This cycle is waiting for the user's subscription and resumes by itself when they pay." };
+  if (c.paused_reason === "user_pause") return { ok: false, message: "The user paused this cycle; it is theirs to resume." };
+
+  const g2 = must(await db.from("gates").select("id").eq("campaign_id", campaignId).eq("kind", "g2").eq("status", "decided").limit(1), "gates read");
+  const afterShortlist = (g2 ?? []).length > 0;
+  const target = afterShortlist ? "active" : (c.resume_state && c.resume_state !== "paused" && c.resume_state !== "failed" ? c.resume_state : "draft");
+  // The state change is the claim: of two clicks only one finds the cycle still failed or paused.
+  const claimed = must(
+    await db.from("campaigns").update({ state: target, paused_reason: null, resume_state: null, run_started_at: now.toISOString() }).eq("id", campaignId).eq("state", c.state).select("id"),
+    "campaigns update",
+  );
+  if (!claimed?.length) return { ok: false, message: "Only a failed or paused cycle can be resumed." };
+
+  let companies = 0;
+  try {
+    if (!afterShortlist) {
+      const runId = await start.startCampaign(campaignId, c.user_id, `campaign:${campaignId}:resume:${now.getTime()}`);
+      must(await db.from("campaigns").update({ run_id: runId }).eq("id", campaignId), "campaigns update");
+    } else {
+      const cut = must(await db.from("user_companies").select("id").eq("campaign_id", campaignId).in("status", WORKING), "user_companies read") ?? [];
+      for (const uc of cut) {
+        await start.startPipeline(uc.id, c.user_id, `pipeline:${uc.id}:resume:${now.getTime()}`);
+        companies++;
+      }
+    }
+  } catch (e) {
+    // Nothing (more) is running for it: put the cycle back as it was, so the admin can try again.
+    soft(await db.from("campaigns").update({ state: c.state, paused_reason: c.paused_reason, resume_state: c.resume_state }).eq("id", campaignId), "campaigns update");
+    return { ok: false, message: `The run could not be started: ${e instanceof Error ? e.message : "unknown error"}` };
+  }
+  const started = afterShortlist ? ("companies" as const) : ("campaign" as const);
+  await audit(db, adminId, c.user_id, "campaign.resumed_by_admin", "campaigns", campaignId, { state: c.state, paused_reason: c.paused_reason, resume_state: c.resume_state }, { state: target, started, companies });
+  return { ok: true, started, companies };
 }
