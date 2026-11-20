@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-11-20T14:34:16Z",
-  "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D215), V8 at Gate 5 with LinkedIn drafts, full codebase audit (Claude Code)",
+  "updated_at": "2026-11-20T15:19:37Z",
+  "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D216), V8 at Gate 5 with LinkedIn drafts, full codebase audit, sign-in fixes (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log (journal commit on top of 12ba766); not pushed since fc06ff4 (about 95 commits)",
-  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts and reviewer notes (D213, D214); the lead fallback for informal titles is built but has not run live (D215). A full codebase audit found 70 issues, 19 high (docs/audits/2026-11-20-codebase-audit.md); its 'before any paying user' fixes are H1 to H7 in BUILD_PLAN and wait for Manish's go (Q65). Staging: Vercel https://project-x-staging-rose.vercel.app at 12ba766, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations).",
+  "last_commit": "see git log (journal commit on top of 3bb0bea); not pushed since fc06ff4 (about 97 commits)",
+  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts and reviewer notes (D213, D214); the lead fallback for informal titles is built but has not run live (D215). A full codebase audit found 70 issues, 19 high (docs/audits/2026-11-20-codebase-audit.md); its 'before any paying user' fixes are H1 to H7 in BUILD_PLAN and wait for Manish's go (Q65). Sign-in on staging now asks before sending to a mistyped address, explains each failure and has Sign out (D216). Staging: Vercel https://project-x-staging-rose.vercel.app at 3bb0bea, Trigger.dev worker 20261120.4, Supabase jhgplzqribwkdljmieli (21 migrations).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; linkedin_outreach block, template and lead_fallback_functions, every new item DRAFT; not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -20,7 +20,7 @@
     "Push build/v1 to GitHub after Manish's go (H7: CI has not run on the deployed code)"
   ],
   "blockers": [
-    "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments",
+    "Brand and domain (D7, Q41): Resend domain, Gate 5 for real users, live payments; also sign-in itself: until custom SMTP (I6) the built-in sender allows about 2 sign-in emails an hour for the whole project",
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
@@ -52,6 +52,7 @@
     "note": "2026-11-20: $0.48 on staging from the usage ledger (Claude $0.26, Apify $0.22). Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console on 2026-11-20 (Manish): $29.33 purchased credit and $67.49 promotional credit that expires 2026-11-23; auto-reload off. Running total not recomputed."
   },
   "unknowns": [
+    "Why one sign-in request on staging (2026-11-20 14:40 UTC) stayed on \"Sending...\": Supabase answered it in 0.1 seconds with the hourly-limit refusal; not reproduced; the form now gives up with a message",
     "How Trigger.dev retries a failed task (from the top, or from a checkpoint): decides how severe P2 and P3 are; not verified",
     "Whether hosted Supabase also caps a response at 1,000 rows (I2, W8)",
     "Why the old Claude key on the staging worker stopped being accepted between 2026-10-30 and 2026-11-20",
@@ -68,6 +69,10 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
+    "Staging has an unconfirmed account for the mistyped address (user 51c51f27-2908-4036-808c-6b73a71563e1, one profile row, no campaign); delete after Manish's yes",
+    "After an error the sign-in form clears the address, so it must be retyped; keep the typed address (small follow-up)",
+    "The hourly-limit message and the 25 second 'taking longer' note are covered by unit tests or by reading only, not seen in a browser",
+    "Local Supabase runs with only db, auth, API, storage and the test mailbox (started with -x logflare,vector,studio,realtime,postgres-meta,imgproxy,edge-runtime --ignore-health-check); the laptop's disk is 98% full",
     "V8 campaign 9782840c-bdec-49cb-98a5-8cdc3e139bd1 on staging is pinned to PMM 0.5.13; clear the pin for it to pick up 0.5.14",
     "The daily digest words LinkedIn messages as emails and follow-ups (audit D3)",
     "Reruns bump the cycle's contact counter each time (audit P4); the V8 campaign's counter is inflated by today's reruns",
@@ -82,7 +87,6 @@
     "Rotate the Razorpay test key after Razorpay finishes ticket 21372582; update .env.local, Vercel and Trigger.dev",
     "Untracked 'Project X.code-workspace': left alone",
     "Pro plan for the production Supabase project before the first paying user (D160)",
-    "Local Docker and Supabase were started for pnpm verify on 2026-11-20 and left running",
     "Apify monthly usage limit $140 (raised 2026-10-30)",
     "DEV_MAX_LLM_USD=15 on Trigger.dev prod (V8)"
   ]
