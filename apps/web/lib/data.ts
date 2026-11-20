@@ -1,6 +1,7 @@
 // User-scoped server data access. Global tables (companies, signals, contacts) are closed to clients by RLS, so pages
 // read them here with the secret key and an explicit owner filter. Contact emails are revealed only from Gate 5 on.
 import type { Db } from "@app/integrations/db";
+import { OutreachReview } from "@app/schemas";
 
 export const EMAIL_VISIBLE_STATUSES = ["await_g5", "sending", "tracking", "done"];
 
@@ -109,14 +110,16 @@ export async function rolesWithCvs(db: Db, userId: string, companyId: string) {
 export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
   const { data } = await db
     .from("outreach_messages")
-    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, contacts!inner(name, title, email, linkedin_url)")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, review_json, contacts!inner(name, title, email, linkedin_url)")
     .eq("user_company_id", uc.id)
     .eq("released_to_user", true)
     .order("kind");
   const reveal = EMAIL_VISIBLE_STATUSES.includes(uc.status);
   return (data ?? []).map((m) => {
     const c = m.contacts as unknown as { name: string; title: string; email: string | null; linkedin_url: string | null };
-    return { ...m, contacts: undefined, contact: { name: c.name, title: c.title, email: reveal ? c.email : null, linkedin_url: reveal ? c.linkedin_url : null } };
+    // D214: the reviewer's verdict on the set, kept on its first message. A shape we do not know is ignored.
+    const review = OutreachReview.safeParse(m.review_json);
+    return { ...m, contacts: undefined, review_json: undefined, review: review.success ? review.data : null, contact: { name: c.name, title: c.title, email: reveal ? c.email : null, linkedin_url: reveal ? c.linkedin_url : null } };
   });
 }
 

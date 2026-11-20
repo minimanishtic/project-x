@@ -68,6 +68,53 @@ describe("LinkedIn contacts stage (D211)", () => {
   });
 });
 
+describe("no one holds a lead role by title: the most senior marketing or product person is the lead (D215)", () => {
+  const mia = person("mia", "Mia Chen", "Marketing at Acme");
+  const sam = person("sam2", "Sam Ortiz", "Senior Marketing Manager @ Acme | ex-HubSpot");
+  const pat = person("pat", "Pat Lund", "Head of Product @ Acme | ex-EY | CPA");
+  const cam = person("cam", "Cam Roy", "Community Lead @ Acme");
+  const tess = person("tess", "Tess Wu", "Product Recruiter");
+  const onlyRecruiter = () => ranked([recruiter, "Recruiter"]);
+  const run = (people: LinkedInPerson[], engine = pmm, llm = onlyRecruiter()) => mapLinkedInContacts({ llm, engine, call }, open, { ...input, people });
+
+  it("picks the most senior marketing person, keeps their real headline, and still adds the recruiter", async () => {
+    const r = await run([mia, sam, pat, cam, recruiter]);
+    expect(r.contacts.map((c) => [c.name, c.title])).toEqual([["Sam Ortiz", "Senior Marketing Manager @ Acme | ex-HubSpot"], ["Rita Cole", "Senior Recruiter"]]);
+    expect(r.contacts[0]).toMatchObject({ map_title: "Head of Product Marketing", priority: 1 });
+    expect(r.contacts[0]!.reason).toMatch(/most senior marketing person/);
+    expect(r.others.map((p) => p.name)).toEqual(["Mia Chen", "Pat Lund", "Cam Roy"]);
+  });
+
+  it("falls to the most senior product person when no one is in marketing", async () => {
+    const r = await run([pat, cam, recruiter]);
+    expect(r.contacts.map((c) => c.name)).toEqual(["Pat Lund", "Rita Cole"]);
+    expect(r.contacts[0]).toMatchObject({ title: "Head of Product @ Acme | ex-EY | CPA", map_title: "Director of Product Management" });
+    expect(r.contacts[0]!.reason).toMatch(/most senior product person/);
+  });
+
+  it("never treats a recruiter as the lead, and leaves the lead empty when no one fits", async () => {
+    const r = await run([tess, cam, recruiter]);
+    expect(r.contacts.map((c) => c.name)).toEqual(["Rita Cole"]);
+  });
+
+  it("does not replace a lead the model matched by title", async () => {
+    const r = await run([mia, head, recruiter], pmm, ranked([head, "Head of Product Marketing"], [recruiter, "Recruiter"]));
+    expect(r.contacts.map((c) => c.name)).toEqual(["Dana Reyes", "Rita Cole"]);
+  });
+
+  it("applies the do-not-contact list and the 30-day rule to the fallback lead too", async () => {
+    const r = await mapLinkedInContacts({ llm: onlyRecruiter(), engine: pmm, call }, { ...open, suppressed: async (ref) => ref === sam.ref }, { ...input, people: [mia, sam, recruiter] });
+    expect(r.contacts.map((c) => c.name)).toEqual(["Rita Cole"]);
+    expect(r.blocked).toEqual([{ ref: sam.ref, reason: "on the suppression list" }]);
+  });
+
+  it("an engine without the setting has no fallback", async () => {
+    const r = await run([mia, pat], product, ranked());
+    expect(r.contacts).toEqual([]);
+    expect(r.noContactAvailable).toBe(true);
+  });
+});
+
 describe("contact source setting (D208)", () => {
   it("is LinkedIn unless CONTACTS_SOURCE says apollo; demo mode keeps the Apollo stub", () => {
     expect(contactSourceFor(undefined, false)).toBe("linkedin");

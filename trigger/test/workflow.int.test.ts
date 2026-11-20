@@ -430,7 +430,7 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     expect(await rerun).toBe("tracking");
   }, 90_000);
 
-  it("keeps the rejected draft and the reviewer's reasons when a person's messages fail review twice", async () => {
+  it("keeps a person whose messages fail review twice: the last draft is saved, marked for the user to edit (D214)", async () => {
     const tokens = new MemoryTokens();
     const first = deps(tokens, { contactSource: "linkedin" });
     const w = await throughGate4("lireject", first, tokens);
@@ -440,17 +440,23 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     const llm = {
       structured: (async (req: Parameters<DemoLlm["structured"]>[0]) =>
         req.agent === "A13"
-          ? { output: { pass: false, score: 4, reasons: ["[TEST] the note asks for a call"], findings: [] }, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false }
+          ? { output: { pass: false, score: 4, reasons: [], findings: [{ id: "facts", severity: "blocking", reason: "[TEST] a count is not in the evidence" }, { id: "style", severity: "minor", reason: "[TEST] thin introduction" }] }, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false }
           : demo.structured(req)) as DemoLlm["structured"],
     };
-    // No person could be drafted: the company stops as failed and is flagged for review (it does not throw).
-    expect(await runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc)).toBe("stopped");
-    expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("failed");
-    const audit = (await pgc.query(`select after_json from audit_log where action='outreach.contact_skipped' and subject_user_id=$1`, [w.userId])).rows[0].after_json as { error: string; draft: { connection_note: string; message: string; follow_up: string } };
-    expect(audit.error).toContain("[TEST] the note asks for a call");
-    expect(audit.draft.connection_note).toContain("Vee");
-    expect(audit.draft.message).toContain("Thanks for connecting");
-    expect((await pgc.query(`select count(*)::int n from outreach_messages where user_company_id=$1`, [w.uc])).rows[0].n).toBe(0);
+    const rerun = runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc);
+    const g5 = await waitingGate("g5", w.campaignId, w.uc);
+    const m = await messages(w.uc);
+    expect(m.rows).toHaveLength(3);
+    const reviews = (await pgc.query(`select kind, review_json from outreach_messages where user_company_id=$1 order by kind`, [w.uc])).rows;
+    expect(reviews.find((r) => r.kind === "initial")!.review_json).toEqual({
+      mixed_quality: true,
+      unresolved: ["[facts] [TEST] a count is not in the evidence", "Minor (optional): [style] [TEST] thin introduction"],
+      notes: [],
+    });
+    expect(reviews.filter((r) => r.kind !== "initial").every((r) => r.review_json === null)).toBe(true);
+    expect((await pgc.query(`select count(*)::int n from audit_log where action='outreach.mixed_quality' and subject_user_id=$1`, [w.userId])).rows[0].n).toBe(1);
+    await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
+    expect(await rerun).toBe("tracking");
   }, 90_000);
 
   it("saves the messages when the reviewer has only minor points, and keeps those points as notes", async () => {
@@ -469,8 +475,9 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     const g5 = await waitingGate("g5", w.campaignId, w.uc);
     const m = await messages(w.uc);
     expect(m.rows).toHaveLength(3);
-    const notes = (await pgc.query(`select after_json from audit_log where action='outreach.review_notes' and subject_user_id=$1`, [w.userId])).rows[0].after_json as { notes: string[] };
-    expect(notes.notes).toEqual(["[style] [TEST] the note does not say who the sender is"]);
+    // D214: the notes are stored on the first message of the set, for the Gate 5 screen.
+    const review = (await pgc.query(`select review_json from outreach_messages where user_company_id=$1 and kind='initial'`, [w.uc])).rows[0].review_json;
+    expect(review).toEqual({ mixed_quality: false, unresolved: [], notes: ["[style] [TEST] the note does not say who the sender is"] });
     await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
     expect(await rerun).toBe("tracking");
   }, 90_000);

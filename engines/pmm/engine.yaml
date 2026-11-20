@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.13
+version: 0.5.14
 status: draft
 
 selection_rubric:
@@ -359,6 +359,10 @@ stakeholder_map:
 # D119 (Manish): up to 2 contacts per company at a time: the hiring manager (the top lead for the stage) plus one other per
 # KB §Q12, the recruiter. A referral source comes from the user's own network, not from contact search.
 contact_mix: one_lead_plus_recruiter
+# D215 (Manish, 2026-11-20): at small companies titles are informal. When nobody holds a lead role above by title, the
+# most senior marketing person found is the lead, or failing that the most senior product person. Picked in code; the
+# person's real headline is shown so the user can skip them.
+lead_fallback_functions: [marketing, product]
 
 outreach_angles:
   - id: apply_then_message

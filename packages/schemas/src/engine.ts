@@ -180,6 +180,11 @@ export const EngineConfig = z
     stakeholder_map: z.array(StakeholderTitle).min(1),
     /** any: the top-ranked contacts up to the per-company cap. one_lead_plus_recruiter (D119): at most one lead and one recruiter. */
     contact_mix: z.enum(["any", "one_lead_plus_recruiter"]).default("any"),
+    /**
+     * D215: when nobody at a company holds a lead role by title, the most senior person whose LinkedIn headline names
+     * one of these functions (tried in order) is the lead. Empty: no fallback.
+     */
+    lead_fallback_functions: z.array(z.string().regex(/^[a-z ]+$/)).default([]),
     outreach_angles: z.array(OutreachAngle).min(1),
     outreach_timing: z.object({
       follow_up_1_business_days: z.number().int().positive(),

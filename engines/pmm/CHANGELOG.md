@@ -1,5 +1,8 @@
 # PMM engine changelog
 
+## 0.5.14 (2026-11-20, D215)
+- `lead_fallback_functions: [marketing, product]`: when nobody at a company holds a lead role by title (Rillet: "Marketing at Rillet", "Head of Product"), the most senior marketing person found is the lead, or failing that the most senior product person. Manish's ruling; picked in code.
+
 ## 0.5.13 (2026-11-20, V8 rerun)
 - `linkedin_outreach.rules` after the first live run (Rillet): the reviewer rejected sound drafts on misread rules. "One follow-up only, never a second channel" is removed from the rules (it is how the product works, D211, not a property of a draft). The connection-note rule now says "no request: no call, meeting, referral or job ask" instead of "no ask". New rule for recruiters: the ask is about the hiring process or who owns the role (KB §Q12 Who to contact 4, grade C). All still DRAFT.
 

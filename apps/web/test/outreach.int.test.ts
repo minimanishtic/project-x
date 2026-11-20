@@ -207,4 +207,17 @@ describe("LinkedIn messages sent by hand (D211)", () => {
     expect(await editMessage(db, owner, p.note, { subject: "", body: "x".repeat(301) })).toEqual({ status: 400, body: { error: "A connection note can be at most 300 characters (200 on a free LinkedIn account)." } });
     expect((await editMessage(db, owner, p.message, { subject: "", body: "y".repeat(301) })).status).toBe(200);
   });
+
+  it("returns the reviewer's verdict with the first message, and ignores a malformed one (D214)", async () => {
+    const p = await person("ines");
+    const review = { mixed_quality: true, unresolved: ["[facts] a count is not in the evidence"], notes: ["[style] thin introduction"] };
+    await pgc.query(`update outreach_messages set review_json = $1 where id = $2`, [review, p.note]);
+    await pgc.query(`update outreach_messages set review_json = $1 where id = $2`, [{ unexpected: "shape" }, p.message]);
+    const uc = (await ownedCompany(db, owner, ucId))!;
+    const rows = await outreachFor(db, owner, uc);
+    expect(rows.find((m) => m.id === p.note)!.review).toEqual(review);
+    expect(rows.find((m) => m.id === p.message)!.review).toBeNull();
+    expect(rows.find((m) => m.id === p.followUp)!.review).toBeNull();
+  });
 });
+

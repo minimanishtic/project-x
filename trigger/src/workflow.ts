@@ -8,6 +8,7 @@ import {
   A16PickAndConfirm,
   A12OutreachWriter,
   A18LinkedInWriter,
+  A18Output,
   AgentNeedsHumanError,
   assignmentWriterFor,
   compileFilters,
@@ -53,6 +54,7 @@ import {
   type RejectionRecord,
   CachedResearch,
   Claim,
+  type OutreachReview,
 } from "@app/schemas";
 import { gate, type GateNotifier, type TokenRuntime } from "./gate";
 import {
@@ -550,17 +552,30 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           let claimIds: string[];
           // D168: due dates are set when the message before is marked sent (scheduleNextFollowUp), not from drafting.
           let rows: { kind: "initial" | "follow_up_1" | "follow_up_2"; body: string }[];
+          // The reviewer's verdict on the set, shown at Gate 5 (D214). Kept on the first message.
+          let review: OutreachReview | null = null;
           if (linkedin) {
             // D211: the three kinds are reused. initial = the connection note, follow_up_1 = the message for when the
             // person accepts (it carries the brief link), follow_up_2 = the one follow-up. The user sends each by hand.
             const input = { ...base, template: engine.templates[engine.config.linkedin_outreach?.template.id ?? ""] ?? "" };
-            const r = await runWithCritic(A18LinkedInWriter, input, octx, linkedinCritic(cctx, input, runs));
-            runs.push(r);
-            const li = finaliseLinkedIn(r.output, link);
-            // The reviewer's minor points are kept for the user (shown in the app once Manish rules on Q63).
-            if (r.critic.notes?.length) await audit(deps.db, campaign.user_id, "outreach.review_notes", "contacts", contactId, { notes: r.critic.notes });
+            let output: A18Output;
+            try {
+              const r = await runWithCritic(A18LinkedInWriter, input, octx, linkedinCritic(cctx, input, runs));
+              runs.push(r);
+              output = r.output;
+              review = { mixed_quality: false, unresolved: [], notes: r.critic.notes ?? [] };
+            } catch (e) {
+              // D214: a set that still has a blocking problem after two tries is kept for the user to edit, with the
+              // reasons. Only a set the writer never produced (no draft) skips the person.
+              const kept = e instanceof AgentNeedsHumanError && e.agent === "A18" ? A18Output.safeParse(e.draft) : null;
+              if (!(e instanceof AgentNeedsHumanError) || !kept?.success) throw e;
+              output = kept.data;
+              review = { mixed_quality: true, unresolved: unresolvedReasons(e.reasons), notes: [] };
+              await audit(deps.db, campaign.user_id, "outreach.mixed_quality", "contacts", contactId, { reasons: review.unresolved });
+            }
+            const li = finaliseLinkedIn(output, link);
             subject = null;
-            claimIds = r.output.claim_ids_used;
+            claimIds = output.claim_ids_used;
             rows = [{ kind: "initial", body: li.connection_note }, { kind: "follow_up_1", body: li.message }, { kind: "follow_up_2", body: li.follow_up }];
           } else {
             const angle = engine.config.outreach_angles[0]!;
@@ -575,7 +590,11 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           }
           for (const row of rows) {
             const { error } = await deps.db.from("outreach_messages").upsert(
-              { user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, channel: linkedin ? "linkedin" : "email", subject, body: row.body, eligible_at: null, status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: claimIds },
+              {
+                user_company_id: userCompanyId, contact_id: contactId, kind: row.kind, channel: linkedin ? "linkedin" : "email", subject, body: row.body, eligible_at: null,
+                status: release ? "draft" : "admin_review", released_to_user: release, claim_ids: claimIds,
+                review_json: row.kind === "initial" && review && (review.mixed_quality || review.notes.length) ? (review as never) : null,
+              },
               { onConflict: "user_company_id,contact_id,kind" },
             );
             if (error) throw new Error(`save outreach: ${error.message}`);
@@ -718,6 +737,14 @@ async function research(
   const r = await runAgent(A7ProblemFinder, { brief, profile: summary }, step("problems"));
   runs.push(r);
   return { brief, synthesis: null, problems: r.output };
+}
+
+/**
+ * The reviewer's reasons as a list. runWithCritic joins them into one string ("critic failed twice: a; b"); graded
+ * reasons start with "[id]" or "Minor (optional): [id]", which is where the string is split.
+ */
+export function unresolvedReasons(reasons: string[]): string[] {
+  return reasons.flatMap((r) => r.replace(/^critic failed twice: /, "").split(/; (?=\[|Minor \(optional\): \[)/)).map((r) => r.trim()).filter(Boolean);
 }
 
 /** D211: the chosen problem and its evidence, when Gate 4 is already decided for this company; null otherwise. */

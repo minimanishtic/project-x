@@ -15,6 +15,8 @@ export default tseslint.config(
       "packages/schemas/src/db.generated.ts",
       "apps/web/next-env.d.ts",
       "supabase/.temp/**",
+      // Agent worktrees are full copies of the repo: linting them breaks tsconfig root detection.
+      ".claude/**",
     ],
   },
   js.configs.recommended,

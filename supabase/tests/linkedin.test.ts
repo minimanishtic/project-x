@@ -59,4 +59,13 @@ describe("LinkedIn contacts schema (D211)", () => {
     await expect(db.query(`insert into suppression_list (linkedin_url, reason) values ($1, 'again')`, [profile])).rejects.toThrow(/duplicate/);
     await expect(db.query(`insert into suppression_list (reason) values ('nothing to match on')`)).rejects.toThrow(/suppression_list_has_key/);
   });
+
+  it("keeps the reviewer's verdict on a message as JSON, empty unless set (D214)", async () => {
+    const contact = await one(`select id from contacts where source = 'linkedin' and source_ref = $1`, [profile]);
+    const review = { mixed_quality: true, unresolved: ["[facts] a count is not in the evidence"], notes: [] };
+    await db.query(`update outreach_messages set review_json = $1 where user_company_id = $2 and contact_id = $3 and kind = 'initial'`, [review, userCompany, contact]);
+    const rows = (await db.query(`select kind, review_json from outreach_messages where user_company_id = $1 and contact_id = $2 order by kind`, [userCompany, contact])).rows;
+    expect(rows).toEqual([{ kind: "follow_up_1", review_json: null }, { kind: "initial", review_json: review }]);
+  });
 });
+

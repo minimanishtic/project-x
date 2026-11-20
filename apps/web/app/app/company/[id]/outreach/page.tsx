@@ -44,6 +44,18 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
               <p className="mt-2 font-medium">Connection note</p>
               <pre className="mt-1 whitespace-pre-wrap text-sm">{m.body}</pre>
               <p className="mt-1 text-xs text-neutral-600">{noteLength} of {LINKEDIN_NOTE_MAX_CHARS.free} characters. LinkedIn lets free accounts add a note to only a few invitations a month. If yours are used up, send the invitation without a note and use the message below once they accept.</p>
+              {m.review?.mixed_quality && (
+                <div role="status" className="mt-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p className="font-medium">Edit before you send. Our review found problems it could not fix in two tries:</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">{m.review.unresolved.map((r) => <li key={r}>{r}</li>)}</ul>
+                </div>
+              )}
+              {!!m.review?.notes.length && (
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-neutral-700">Reviewer notes ({m.review.notes.length}): small points you may want to fix</summary>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-neutral-700">{m.review.notes.map((r) => <li key={r}>{r}</li>)}</ul>
+                </details>
+              )}
               {["draft", "approved"].includes(m.status) && <div className="mt-2"><LinkedInEditor id={m.id} body={m.body} max={LINKEDIN_NOTE_MAX_CHARS.free} /></div>}
               {["approved", "sent"].includes(m.status) && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">

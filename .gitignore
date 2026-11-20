@@ -12,8 +12,9 @@ dist/
 coverage/
 .turbo/
 
-# Claude Code local settings
+# Claude Code local settings and agent worktrees (full copies of the repo; never lint, test or commit them)
 .claude/settings.local.json
+.claude/worktrees/
 *.tsbuildinfo
 next-env.d.ts
 .trigger/

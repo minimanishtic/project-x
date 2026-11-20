@@ -3,7 +3,7 @@
 // collision control and the do-not-contact check are code. No enrichment and no email: the user writes to them on
 // LinkedIn by hand.
 import { A11StakeholderMapper, runAgent, stakeholdersFor, type AgentContext, type AgentResult } from "@app/agents";
-import { CYCLE_CAPS, pickContacts, type ContactCandidate, type TouchInfo } from "@app/core";
+import { CYCLE_CAPS, pickContacts, seniorityRank, type ContactCandidate, type TouchInfo } from "@app/core";
 import type { CompanyStage } from "@app/schemas";
 
 /**
@@ -65,6 +65,15 @@ export async function mapLinkedInContacts(
   const roleOf = new Map(targets.map((s) => [s.title, s.role]));
   const order = ranked.output.ranked.filter((r) => byRef.has(r.apollo_id)).sort((a, b) => (priority.get(a.map_title) ?? 99) - (priority.get(b.map_title) ?? 99));
 
+  // D215: nobody matched a lead role by title. The most senior marketing or product person (the engine's
+  // lead_fallback_functions, in order) is the lead. Code, not the model.
+  if (!order.some((r) => roleOf.get(r.map_title) !== "recruiter")) {
+    const fallback = fallbackLead(input.people, engine.lead_fallback_functions, targets);
+    if (fallback) {
+      order.unshift({ apollo_id: fallback.person.ref, map_title: fallback.target.title, reason: `No one holds a lead role by title here; this is the most senior ${fallback.fn} person found.` });
+    }
+  }
+
   const touches = new Map<string, TouchInfo>();
   const suppressed = new Set<string>();
   for (const r of order) {
@@ -96,4 +105,30 @@ export async function mapLinkedInContacts(
   }
   const taken = new Set([...contacts.map((c) => c.ref), ...blocked.map((b) => b.ref)]);
   return { contacts, others: input.people.filter((p) => !taken.has(p.ref)), blocked, noContactAvailable: contacts.length === 0, runs };
+}
+
+/**
+ * D215: the most senior person whose headline names one of the functions (tried in order), and the lead target they
+ * stand in for: the engine's first lead target for that function, else its first lead target. Recruiters are never
+ * leads. Ties keep the order the people were found in (most senior first).
+ */
+export function fallbackLead(
+  people: LinkedInPerson[],
+  functions: string[],
+  targets: { title: string; priority: number; role: "lead" | "recruiter" }[],
+): { person: LinkedInPerson; fn: string; target: { title: string; priority: number } } | null {
+  const leads = targets.filter((t) => t.role !== "recruiter");
+  if (!leads.length) return null;
+  const names = (title: string | null, fn: string) => new RegExp(`\\b${fn}\\b`, "i").test(title ?? "");
+  const candidates = people.filter((p) => !/\b(recruit\w*|talent)\b/i.test(p.title ?? ""));
+  for (const [i, fn] of functions.entries()) {
+    const earlier = functions.slice(0, i);
+    const pool = candidates.filter((p) => names(p.title, fn));
+    if (!pool.length) continue;
+    const person = pool.reduce((best, p) => (seniorityRank(p.title) < seniorityRank(best.title) ? p : best));
+    // "Product Marketing" names marketing, an earlier function; a product target is one that names product only.
+    const target = leads.find((t) => names(t.title, fn) && !earlier.some((e) => names(t.title, e))) ?? leads[0]!;
+    return { person, fn, target: { title: target.title, priority: target.priority } };
+  }
+  return null;
 }

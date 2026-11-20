@@ -15,3 +15,15 @@ export function profileRef(url: string): string {
  * own edit may use the larger one.
  */
 export const LINKEDIN_NOTE_MAX_CHARS = { free: 200, premium: 300 } as const;
+
+/** Seniority order read from a title or LinkedIn headline (code). Lower is more senior. */
+export function seniorityRank(title: string | null): number {
+  const t = (title ?? "").toLowerCase();
+  if (/\b(cmo|chief marketing|founder|ceo|president)\b/.test(t)) return 0;
+  if (/\b(svp|evp|vp|vice president)\b/.test(t)) return 1;
+  if (/\bhead of\b/.test(t)) return 2;
+  if (/\b(senior director|director)\b/.test(t)) return 3;
+  if (/\b(group|principal|lead)\b/.test(t)) return 4;
+  if (/\b(senior|sr\.?)\b/.test(t)) return 5;
+  return 6;
+}

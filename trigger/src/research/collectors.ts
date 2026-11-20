@@ -3,6 +3,7 @@
 // searches (Claude web search finds URLs only; the tools fetch them, D192).
 import type { CallContext } from "@app/integrations/base";
 import type { AtsFeeds, ApifyJobs, CareersPage, JobPosting } from "@app/integrations/jobs";
+import { seniorityRank } from "@app/core";
 import { detectAts } from "@app/integrations/jobs";
 import {
   capterraReviews, companyPeople, crawl, g2Reviews, g2ReviewsFallback, g2ReviewsThird, googleAds, googleAdsFallback, googleSearch,
@@ -399,17 +400,8 @@ export async function collectBuyersSay(d: ResearchDeps, t: CompanyTarget): Promi
 
 // ---------- D: people at the company (kept, private to the user, D190) ----------
 
-/** Seniority order for choosing whose posts to read (code). Lower is more senior. */
-export function seniorityRank(title: string | null): number {
-  const t = (title ?? "").toLowerCase();
-  if (/\b(cmo|chief marketing|founder|ceo|president)\b/.test(t)) return 0;
-  if (/\b(svp|evp|vp|vice president)\b/.test(t)) return 1;
-  if (/\bhead of\b/.test(t)) return 2;
-  if (/\b(senior director|director)\b/.test(t)) return 3;
-  if (/\b(group|principal|lead)\b/.test(t)) return 4;
-  if (/\b(senior|sr\.?)\b/.test(t)) return 5;
-  return 6;
-}
+// Seniority order for choosing whose posts to read: seniorityRank in @app/core (shared with the contacts stage, D215).
+export { seniorityRank };
 
 export const PEOPLE_TITLES = [
   "Chief Marketing Officer",
