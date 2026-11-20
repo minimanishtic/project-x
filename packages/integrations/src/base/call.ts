@@ -51,6 +51,12 @@ export interface VendorCall<T> {
   cacheIf?: (result: T) => boolean;
   /** Marks a result that came from the cache (for example so its cost is reported as 0). */
   markCached?: (result: T) => T;
+  /**
+   * True when `live` must not be run a second time by the shared retry: it starts something that costs money or
+   * creates a record (a paid actor run, a subscription), and a repeat would start or create another (audit I1).
+   * Such a call retries only its own safe steps inside `live`, or fails once and lets the caller decide.
+   */
+  noRetry?: boolean;
 }
 
 /**
@@ -79,7 +85,7 @@ export async function callVendor<T>(rt: AdapterRuntime, call: VendorCall<T>): Pr
   }
 
   await rt.limiter?.take();
-  const live = await withRetry(() => call.live(), rt.retry);
+  const live = call.noRetry ? await call.live() : await withRetry(() => call.live(), rt.retry);
   await rt.ledger.write({ ...call.ctx, vendor: call.vendor, units: live.units, costUsd: live.costUsd, isFixture: false });
   if (cacheKey && (call.cacheIf?.(live.result) ?? true)) {
     await rt.cache!

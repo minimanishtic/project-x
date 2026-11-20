@@ -53,35 +53,51 @@ export class DbResultCache implements ResultCache {
   }
 }
 
-/** Sum of live (non-fixture) spend for a vendor in an environment window, for DEV_MAX_LLM_USD. */
+// Audit I2 and W8: every spend figure is summed in SQL (supabase/migrations/20261121000000_ledger_spend_fns.sql).
+// Adding up fetched rows in code stops at 1,000 rows, the most one request returns.
+// https://supabase.com/docs/reference/javascript/rpc
+async function ledgerSpend(db: Db, args: { p_campaign?: string; p_vendor?: string; p_since?: string; p_no_campaign?: boolean }): Promise<number> {
+  const { data, error } = await db.rpc("ledger_spend", args);
+  if (error) throw new Error(`usage_ledger sum failed: ${error.message}`);
+  return Number(data ?? 0);
+}
+
+/** Sum of live (non-fixture) spend for a vendor, for one campaign or for all. */
 export async function liveSpendUsd(db: Db, vendor: string, campaignId?: string): Promise<number> {
-  let q = db.from("usage_ledger").select("cost_usd").eq("vendor", vendor).eq("is_fixture", false);
-  if (campaignId) q = q.eq("campaign_id", campaignId);
-  const { data, error } = await q;
-  if (error) throw new Error(`usage_ledger read failed: ${error.message}`);
-  return (data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
+  return ledgerSpend(db, { p_vendor: vendor, ...(campaignId ? { p_campaign: campaignId } : {}) });
+}
+
+/** Live spend per vendor for a campaign and its number of fixture calls (admin cost page). */
+export async function campaignCostByVendor(db: Db, campaignId: string): Promise<{ total: number; byVendor: Record<string, number>; fixtureCalls: number }> {
+  const { data, error } = await db.rpc("campaign_cost_by_vendor", { p_campaign: campaignId });
+  if (error) throw new Error(`usage_ledger sum failed: ${error.message}`);
+  const byVendor: Record<string, number> = {};
+  let fixtureCalls = 0;
+  for (const r of data ?? []) {
+    fixtureCalls += Number(r.fixture_calls);
+    if (Number(r.live_usd) > 0) byVendor[r.vendor] = Number(r.live_usd);
+  }
+  return { total: Object.values(byVendor).reduce((a, b) => a + b, 0), byVendor, fixtureCalls };
+}
+
+/** Live spend per user since a time (admin metrics page). One row per user, so it is complete up to 1,000 users with spend. */
+export async function userSpendSince(db: Db, sinceIso: string): Promise<Map<string, number>> {
+  const { data, error } = await db.rpc("user_spend_since", { p_since: sinceIso });
+  if (error) throw new Error(`usage_ledger sum failed: ${error.message}`);
+  return new Map((data ?? []).map((r) => [r.user_id, Number(r.live_usd)]));
 }
 
 /** Ledger-backed spend source for the budget guards. */
 export function dbSpendSource(db: Db) {
   return {
     async liveLlmSpendUsd(campaignId: string | null) {
-      let since: string;
-      if (campaignId) {
-        const { data, error } = await db.from("campaigns").select("run_started_at").eq("id", campaignId).single();
-        if (error) throw new Error(`campaign read failed: ${error.message}`);
-        since = data.run_started_at;
-      } else since = new Date(Date.now() - 24 * 3_600_000).toISOString();
-      let q = db.from("usage_ledger").select("cost_usd").eq("vendor", "anthropic").eq("is_fixture", false).gte("created_at", since);
-      q = campaignId ? q.eq("campaign_id", campaignId) : q.is("campaign_id", null);
-      const { data, error } = await q;
-      if (error) throw new Error(`usage_ledger read failed: ${error.message}`);
-      return (data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
+      if (!campaignId) return ledgerSpend(db, { p_vendor: "anthropic", p_no_campaign: true, p_since: new Date(Date.now() - 24 * 3_600_000).toISOString() });
+      const { data, error } = await db.from("campaigns").select("run_started_at").eq("id", campaignId).single();
+      if (error) throw new Error(`campaign read failed: ${error.message}`);
+      return ledgerSpend(db, { p_vendor: "anthropic", p_campaign: campaignId, p_since: data.run_started_at });
     },
     async campaignSpendUsd(campaignId: string) {
-      const { data, error } = await db.from("usage_ledger").select("cost_usd").eq("campaign_id", campaignId).eq("is_fixture", false);
-      if (error) throw new Error(`usage_ledger read failed: ${error.message}`);
-      return (data ?? []).reduce((s, r) => s + Number(r.cost_usd), 0);
+      return ledgerSpend(db, { p_campaign: campaignId });
     },
     async campaignBudgetUsd(campaignId: string) {
       const { data, error } = await db.from("campaigns").select("budget_usd").eq("id", campaignId).single();

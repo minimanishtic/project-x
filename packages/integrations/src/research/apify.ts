@@ -8,6 +8,7 @@
 import { NeedsKeyError } from "@app/core/env";
 import { callVendor, type AdapterRuntime, type CallContext } from "../base/call";
 import { classifyHttpStatus, VendorError } from "../base/errors";
+import { withRetry } from "../base/retry";
 
 export type Fetch = typeof fetch;
 
@@ -94,6 +95,8 @@ export class ApifyActorRunner {
       cacheTtlHours: 24,
       cacheIf: (r) => r.items.length > 0,
       markCached: (r) => ({ ...r, costUsd: 0 }),
+      // Audit I1: the start request is sent once. Polling and reading results retry on their own inside live().
+      noRetry: true,
       live: async () => {
         const r = await this.gate.run(() => this.live(actor, input, opts));
         return { result: r, units: r.items.length, costUsd: r.costUsd };
@@ -109,11 +112,16 @@ export class ApifyActorRunner {
     const q = new URLSearchParams({ waitForFinish: "60", timeout: String(opts.timeoutSecs ?? 240), maxItems: String(opts.maxItems) });
     // Apify refuses a per-run charge cap below $0.50 (observed 2026-10-28 through the Apify MCP server).
     q.set("maxTotalChargeUsd", String(Math.max(0.5, opts.maxChargeUsd ?? 0.5)));
+    // Sent once and never repeated (audit I1): each start is a paid run. If this request fails, whether a run began
+    // is unknown, so the failure is reported and the next layer of the need takes over.
     let run = await this.json(`https://api.apify.com/v2/acts/${id}/runs?${q}`, { method: "POST", body: JSON.stringify(input) });
+    // Recorded at once, so the run's cost is still read at the end (settledCostUsd) if polling fails below.
+    if (typeof run.id === "string") this.runIds.push(run.id);
     const deadline = Date.now() + ((opts.timeoutSecs ?? 240) + 60) * 1000;
     while (!TERMINAL.has(String(run.status)) && Date.now() < deadline) {
       await this.sleep(1000);
-      run = await this.json(`https://api.apify.com/v2/actor-runs/${String(run.id)}?waitForFinish=60`, { method: "GET" });
+      // Reading a run's state is safe to repeat: a 429, 5xx or timeout here retries the read, not the run.
+      run = await withRetry(() => this.json(`https://api.apify.com/v2/actor-runs/${String(run.id)}?waitForFinish=60`, { method: "GET" }), this.rt.retry);
     }
     // Per-event charges post a moment after the run ends (2026-10-28 sandbox: 69 runs read $0.13 at finish, $1.30 once
     // settled). Read the run again after a short wait and take the largest of the totals it reports.
@@ -139,7 +147,6 @@ export class ApifyActorRunner {
     if (run.status !== "SUCCEEDED" && items.length === 0) {
       throw new VendorError(`apify ${actor} ${String(run.status)}`, "apify", "terminal");
     }
-    if (typeof run.id === "string") this.runIds.push(run.id);
     return { items, costUsd, runId: typeof run.id === "string" ? run.id : null, status: String(run.status) };
   }
 

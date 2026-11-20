@@ -543,6 +543,25 @@ isOneToOne: false
 "mailbox_token_put":
 { Args: { "p_mailbox_id": string,"p_token": string }; Returns: undefined
                            },
+"bump_campaign_counter":
+{ Args: { "p_by"?: number,"p_campaign": string,"p_key": string }; Returns: number
+                           },
+"set_campaign_counter":
+{ Args: { "p_campaign": string,"p_key": string,"p_value": number }; Returns: undefined
+                           },
+"campaign_cost_by_vendor":
+{ Args: { "p_campaign": string }; Returns: {
+              "fixture_calls": number,"live_usd": number,"vendor": string
+            }[]
+                           },
+"ledger_spend":
+{ Args: { "p_campaign"?: string,"p_no_campaign"?: boolean,"p_since"?: string,"p_vendor"?: string }; Returns: number
+                           },
+"user_spend_since":
+{ Args: { "p_since": string }; Returns: {
+              "live_usd": number,"user_id": string
+            }[]
+                           },
 "ops_campaign_spend":
 { Args: Record<PropertyKey, never>; Returns: {
               "budget_usd": number,"campaign_id": string,"spent_usd": number,"state": string,"user_id": string

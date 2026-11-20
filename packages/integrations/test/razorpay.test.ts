@@ -105,6 +105,15 @@ describe("RazorpayAdapter API calls", () => {
     await expect(new RazorpayAdapter(await rt(), cfg, bad).fetchSubscription("sub_x", ctx)).rejects.toMatchObject({ errorClass: "terminal", message: expect.stringContaining("does not exist") });
   });
 
+  it("does not repeat a request that creates something: a second subscription or plan could be made (audit I1)", async () => {
+    const f = vi.fn().mockResolvedValueOnce(json({}, 503)).mockResolvedValue(json(fixture("recorded/subscription-created.json")));
+    await expect(new RazorpayAdapter(await rt(), cfg, f).createSubscription({ userId: "u1" }, ctx)).rejects.toMatchObject({ errorClass: "retryable", status: 503 });
+    expect(f).toHaveBeenCalledTimes(1);
+    const p = vi.fn().mockResolvedValueOnce(json({}, 502)).mockResolvedValue(json({ id: "plan_1" }));
+    await expect(new RazorpayAdapter(await rt(), cfg, p).createPlan({ name: "n", amountMinor: 9900, currency: "USD", description: "d", notes: {} }, ctx)).rejects.toMatchObject({ status: 502 });
+    expect(p).toHaveBeenCalledTimes(1);
+  });
+
   it("records a response and replays it without a network call or keys (fixture mode)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "rzp-rec-"));
     const f = vi.fn().mockResolvedValue(json({ entity: "collection", count: 1, items: [JSON.parse(fixture("recorded/plan.json"))] }));

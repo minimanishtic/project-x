@@ -80,6 +80,7 @@ import { mapLinkedInContacts, type LinkedInPerson } from "./stages/linkedin-cont
 import { mapStakeholders, type StakeholderDeps } from "./stages/stakeholders";
 import { supabaseGateStore } from "./stores";
 import { lookupPeople, type ResearchDeps } from "./research/collectors";
+import { bumpCounter, contactsUsedElsewhere, setCounter, tailoredCvsUsed } from "./counters";
 import { evidenceLabel, runResearchEngine, sourceType, urlFinder } from "./research/engine-run";
 
 export interface WorkflowDeps {
@@ -193,14 +194,6 @@ async function engineFor(deps: WorkflowDeps, loaded: Loaded): Promise<{ id: stri
   const pinned = await pinEngineVersion(reg, loaded.profile.function, deps.appEnv);
   await setCampaign(deps.db, loaded.campaign.id, { engine_version_id: pinned.id });
   return { id: pinned.id, config: pinned.config, templates: pinned.templates };
-}
-
-async function bumpCounter(db: Db, campaignId: string, key: string, by = 1): Promise<number> {
-  const c = ok(await db.from("campaigns").select("counters_json").eq("id", campaignId).single(), "read counters");
-  const counters = { ...((c.counters_json ?? {}) as Record<string, number>) };
-  counters[key] = (counters[key] ?? 0) + by;
-  await setCampaign(db, campaignId, { counters_json: counters as Json });
-  return counters[key]!;
 }
 
 /** Stage failures: budget pauses the campaign; needs-human marks the company failed and alerts admin. */
@@ -335,7 +328,7 @@ async function labelShortlistRoles(
       }),
     );
   }
-  // Counted once after the batches (bumpCounter is read-modify-write). Each search's cost is in usage_ledger.
+  // Counted once after the batches. Each search's cost is in usage_ledger.
   if (paidSearches) await bumpCounter(deps.db, call.campaignId!, "role_check_paid_searches", paidSearches);
 }
 
@@ -461,7 +454,9 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         for (const x of m.matched) {
           const roleId = cached.get(dedupHash(x.job));
           if (!roleId) continue;
-          if ((await bumpCounter(deps.db, campaign.id, "tailored_cvs")) > CYCLE_CAPS.tailoredCvs) break;
+          // Counted from the saved CVs (audit P4): tailoring the same role again on a rerun does not use up the cap.
+          const cvsUsed = await tailoredCvsUsed(deps.db, userId, campaign.id, roleId);
+          if (cvsUsed >= CYCLE_CAPS.tailoredCvs) break;
           const t = await runAgent(
             A10CvTailor,
             { cv: profile.cv, role: { title: x.job.title, company: company.name, description: x.job.description }, jd_keywords: [], company_tier: brief.company_tier },
@@ -481,6 +476,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
             { user_id: userId, role_id: roleId, version: 1, cv_json: t.output as never, fact_map_json: lock.factMap as never, pdf_path: `${base}.pdf`, docx_path: `${base}.docx`, status: release ? "ready" : "admin_review", released_to_user: release },
             { onConflict: "user_id,role_id,version" },
           );
+          await setCounter(deps.db, campaign.id, "tailored_cvs", cvsUsed + 1);
           out.push(roleId);
         }
         return out;
@@ -496,7 +492,9 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
     await setCompany(deps.db, userCompanyId, "enriching");
     const linkedin = deps.contactSource === "linkedin";
     const contacts = await guard(deps, ctx, async () => {
-      const used = (await loadCampaign(deps.db, campaign.id)).campaign.counters_json.contacts ?? 0;
+      // Counted from the people who have messages at the cycle's other companies (audit P4), so running this step
+      // again for the same company does not use up the cycle's allowance.
+      const used = await contactsUsedElsewhere(deps.db, campaign.id, userCompanyId);
       const sctx = { ...actx, call: { ...actx.call, step: "stakeholders" } };
       const stageInput = { company: { name: company.name, domain: company.domain, size: company.size, stage: (company.stage as CompanyStage | null) ?? null }, lanes: profile.preferences.target_lanes, cycleContactsRemaining: CYCLE_CAPS.enrichedContacts - used, now: deps.now() };
       const saved: { id: string; contact: { name: string; title: string } }[] = [];
@@ -515,7 +513,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         for (const c of r.contacts) saved.push({ id: await upsertContact(deps.db, company.id, c), contact: c });
         none = r.noContactAvailable;
       }
-      if (saved.length) await bumpCounter(deps.db, campaign.id, "contacts", saved.length);
+      if (saved.length) await setCounter(deps.db, campaign.id, "contacts", used + saved.length);
       return { saved, none, others };
     });
     if (!contacts) return "stopped";

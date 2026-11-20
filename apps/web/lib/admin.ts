@@ -1,5 +1,5 @@
 // Admin console service (BUILD_PLAN 1.15). Server-side only; every action is audited with the admin as actor.
-import type { Db } from "@app/integrations/db";
+import { campaignCostByVendor, type Db } from "@app/integrations/db";
 import type { CompleteToken } from "@app/integrations/trigger";
 import { decideGate } from "./gates";
 
@@ -58,20 +58,9 @@ export async function adminRelease(db: Db, adminId: string, userCompanyId: strin
   return { ...counts, readyGateIds: (g.data ?? []).map((r) => r.id) };
 }
 
-/** Live spend per vendor for a campaign (usage_ledger; fixtures excluded). */
+/** Live spend per vendor for a campaign (usage_ledger; fixtures excluded). Summed in SQL (audit W8). */
 export async function campaignCost(db: Db, campaignId: string): Promise<{ total: number; byVendor: Record<string, number>; fixtureCalls: number }> {
-  const { data, error } = await db.from("usage_ledger").select("vendor, cost_usd, is_fixture").eq("campaign_id", campaignId);
-  if (error) throw new Error(error.message);
-  const byVendor: Record<string, number> = {};
-  let fixtureCalls = 0;
-  for (const r of data ?? []) {
-    if (r.is_fixture) {
-      fixtureCalls++;
-      continue;
-    }
-    byVendor[r.vendor] = (byVendor[r.vendor] ?? 0) + Number(r.cost_usd);
-  }
-  return { total: Object.values(byVendor).reduce((a, b) => a + b, 0), byVendor, fixtureCalls };
+  return campaignCostByVendor(db, campaignId);
 }
 
 /** Global "pause all sends" switch (BUILD_PLAN 4.6). The dispatcher and copy-to-send both read it. Audited. */

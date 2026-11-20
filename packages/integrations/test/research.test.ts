@@ -90,6 +90,42 @@ describe("ApifyActorRunner", () => {
   });
 });
 
+// Audit I1: starting the run and polling it sat inside one retried block, so a 429, 5xx or timeout while polling
+// started a second paid run and the first was never recorded.
+describe("ApifyActorRunner starts a paid run once (audit I1)", () => {
+  const posts = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => (c[1] as RequestInit).method === "POST");
+  const done = { data: { id: "r1", status: "SUCCEEDED", usageTotalUsd: 0.01, defaultDatasetId: "d" } };
+
+  it("retries a failed poll on its own, without starting the run again", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(json({ data: { id: "r1", status: "RUNNING", defaultDatasetId: "d" } })) // start
+      .mockResolvedValueOnce(json({}, 503)) // poll fails
+      .mockResolvedValueOnce(json(done)) // poll, retried
+      .mockResolvedValueOnce(json(done)) // settled cost
+      .mockResolvedValueOnce(json([{ a: 1 }])); // dataset
+    const r = await rt();
+    const out = await new ApifyActorRunner(r, "tok", new SpendGuard(1), fetchImpl, async () => {}).run("x/y", {}, { maxItems: 5 }, ctx);
+    expect(out).toMatchObject({ items: [{ a: 1 }], runId: "r1", costUsd: 0.01 });
+    expect(posts(fetchImpl)).toHaveLength(1);
+    expect(r.ledger.entries).toHaveLength(1);
+  });
+
+  it("does not send the start request again when it fails: whether a run began is unknown", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(json({}, 503));
+    await expect(new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {}).run("x/y", {}, { maxItems: 5 }, ctx)).rejects.toThrow(/apify HTTP 503/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the run's id when polling never succeeds, so its cost is still read at the end", async () => {
+    const fetchImpl = vi.fn().mockImplementation(async (_u: string, init: RequestInit) => (init.method === "POST" ? json({ data: { id: "r9", status: "RUNNING" } }) : json({}, 503)));
+    const runner = new ApifyActorRunner(await rt(), "tok", new SpendGuard(1), fetchImpl, async () => {});
+    await expect(runner.run("x/y", {}, { maxItems: 5 }, ctx)).rejects.toThrow(/apify HTTP 503/);
+    expect(posts(fetchImpl)).toHaveLength(1);
+    expect(runner.runIds).toEqual(["r9"]);
+  });
+});
+
 describe("runNeed layers (D192 to D194)", () => {
   it("falls back to layer 2 when layer 1 is empty", async () => {
     const l1 = tool("a", []);

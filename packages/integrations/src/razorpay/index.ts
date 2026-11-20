@@ -116,6 +116,9 @@ export function razorpaySignature(rawBody: string, secret: string): string {
   return createHmac("sha256", secret).update(rawBody, "utf8").digest("hex");
 }
 
+/** Operations that make a new record at Razorpay each time they are sent. */
+const CREATES = new Set(["subscriptions.create", "plans.create"]);
+
 export class RazorpayAdapter implements BillingProvider {
   readonly name = "razorpay" as const;
 
@@ -201,6 +204,9 @@ export class RazorpayAdapter implements BillingProvider {
     return callVendor(this.rt, {
       vendor: VENDOR,
       operation,
+      // Audit I1: a request that creates a subscription or a plan is sent once. If the answer is lost, repeating it
+      // would create a second one. Reads and cancel are safe to repeat and keep the shared retry.
+      noRetry: CREATES.has(operation),
       request: { method, path, body: body ?? null }, // no secrets in the fixture key
       ctx,
       requiredKey: { name: "RAZORPAY_KEY_SECRET", value: this.cfg.keySecret },

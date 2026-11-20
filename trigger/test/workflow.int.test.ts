@@ -400,7 +400,13 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
     expect(await rerun).toBe("tracking");
     expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("tracking");
-  }, 90_000);
+
+    // Audit P4: running the contacts step again must not use up the cycle's allowance of contacts.
+    const counted = async () => (await pgc.query(`select counters_json->>'contacts' c from campaigns where id=$1`, [w.campaignId])).rows[0].c;
+    expect(await counted()).toBe("2");
+    expect(await runCompanyPipeline(d, w.uc)).toBe("tracking"); // Gate 5 is already decided, so the run goes straight through
+    expect(await counted()).toBe("2");
+  }, 120_000);
 
   it("looks the people up on its own when none are saved, without running research again", async () => {
     const tokens = new MemoryTokens();

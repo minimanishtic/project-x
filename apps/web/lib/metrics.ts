@@ -1,6 +1,6 @@
 // SPEC 18 metrics and events (BUILD_PLAN 3.9). Events are written where things happen; metrics are computed here.
 import { PRICE_USD_MONTHLY } from "@app/core";
-import type { Db } from "@app/integrations/db";
+import { userSpendSince, type Db } from "@app/integrations/db";
 
 export async function track(db: Db, userId: string, name: string, props: Record<string, unknown> = {}): Promise<void> {
   await db.from("events").insert({ user_id: userId, name, props_json: props as never });
@@ -33,7 +33,8 @@ export async function computeMetrics(db: Db, now = new Date()) {
     db.from("gates").select("kind, created_at, decided_at, status, campaign_id"),
     db.from("outreach_messages").select("kind, status, sent_at, reply_type, contact_id, followup_confirmed_at, created_at, user_companies!inner(campaigns!inner(user_id, created_at))"),
     db.from("subscriptions").select("user_id, status"),
-    db.from("usage_ledger").select("user_id, cost_usd, is_fixture, created_at"),
+    // Summed in SQL (audit W8): fetched ledger rows stop at 1,000.
+    userSpendSince(db, new Date(now.getTime() - 30 * 86_400_000).toISOString()),
     db.from("events").select("props_json").eq("name", "billing.cancel_reason"),
     db.from("applications").select("status"),
     db.from("draft_edits").select("entity"),
@@ -61,10 +62,8 @@ export async function computeMetrics(db: Db, now = new Date()) {
     const u = (m.user_companies as unknown as { campaigns: { user_id: string } }).campaigns.user_id;
     if (!firstSend.has(u) || m.sent_at! < firstSend.get(u)!) firstSend.set(u, m.sent_at!);
   }
-  const live = (ledger.data ?? []).filter((r) => !r.is_fixture);
-  const month = new Date(now.getTime() - 30 * 86_400_000).toISOString();
   const activeSubs = (subs.data ?? []).filter((s) => ["active", "trialing"].includes(s.status));
-  const costPerUser = activeSubs.map((s) => live.filter((r) => r.user_id === s.user_id && r.created_at >= month).reduce((a, r) => a + Number(r.cost_usd), 0));
+  const costPerUser = activeSubs.map((s) => ledger.get(s.user_id) ?? 0);
   const replies = initials.filter((m) => m.reply_type).length;
   const reasons: Record<string, number> = {};
   for (const c of cancels.data ?? []) {
