@@ -8,6 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { costUsd, fallbackTier, MODEL_TIERS, type ModelSpec, type ModelTier } from "@app/core";
+import { NeedsKeyError } from "@app/core/env";
 import { callVendor, type AdapterRuntime, type CallContext } from "../base/call";
 import { classifyHttpStatus, VendorError } from "../base/errors";
 import type { TraceHandle } from "../langfuse";
@@ -136,6 +137,26 @@ export class ClaudeAdapter {
     // Our own retry layer handles backoff (base/retry.ts), so SDK retries are off to avoid double retrying.
     this.client ??= new Anthropic({ apiKey: this.apiKey, maxRetries: 0, timeout: 10 * 60 * 1000 });
     return this.client;
+  }
+
+  /**
+   * Free check that Anthropic accepts the key (worker diagnostics): lists one model through the Models API
+   * (GET /v1/models, `client.models.list`), with no message request and no tokens used.
+   * Models: https://platform.claude.com/docs/en/about-claude/models/overview. A 401 authentication_error means the
+   * key is invalid or missing. The key itself is never part of the result or the error.
+   */
+  async verifyKey(): Promise<string> {
+    if (!this.apiKey) throw new NeedsKeyError("ANTHROPIC_API_KEY");
+    try {
+      const page = await this.sdk().models.list({ limit: 1 });
+      return `accepted; a model is visible (${page.data[0]?.id ?? "none listed"})`;
+    } catch (e) {
+      if (e instanceof Anthropic.AuthenticationError) {
+        const reason = (e.error as { error?: { message?: string } } | undefined)?.error?.message ?? "authentication_error";
+        throw new Error(`rejected by Anthropic (HTTP 401 ${reason}): the key is wrong, deleted or disabled`, { cause: e });
+      }
+      throw e;
+    }
   }
 
   async structured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<StructuredResult<z.infer<S>>> {

@@ -1,9 +1,12 @@
 // Research plumbing check (V8, 2026-10-30): runs each research tool once on the deployed worker and reports pass or
 // fail per tool with the error, so a broken key or vendor shows before a paid research run. Prints no secrets.
-// Cost: one apify/web-fetch run and one Google search page (a few cents); free sources cost nothing; no Claude call.
+// Cost: one apify/web-fetch run and one Google search page (a few cents); free sources cost nothing. The Claude key is
+// checked by listing one model, which is free; no message is sent to Claude.
 import { task } from "@trigger.dev/sdk";
+import { ClaudeAdapter } from "@app/integrations/claude";
 import { googleSearch, webFetch } from "@app/integrations/research";
 import { buildDeps } from "../deps";
+import { describeKey } from "../key-shape";
 
 interface Check {
   check: string;
@@ -75,6 +78,16 @@ export const researchDiagnostic = task({
     await add("Hacker News", async () => `${(await r.env.free.hackerNews("Mixpanel", "2026-01-01", call)).length} hits`);
     await add("Research spend cap (RESEARCH_APIFY_MAX_USD)", async () => `$${process.env.RESEARCH_APIFY_MAX_USD ?? "3 (default)"}`);
     await add("Claude spend cap (DEV_MAX_LLM_USD)", async () => `$${process.env.DEV_MAX_LLM_USD ?? "not set"}`);
+    // Claude key (V8 rerun, 2026-11-20: a rejected key passed this diagnostic because it made no Claude call).
+    await add("ANTHROPIC_API_KEY looks like an Anthropic key", async () => {
+      const shape = describeKey(process.env.ANTHROPIC_API_KEY, "sk-ant-");
+      if (!shape.ok) throw new Error(shape.detail);
+      return shape.detail;
+    });
+    await add("Claude key accepted (GET /v1/models, free)", async () => {
+      if (!(deps.llm instanceof ClaudeAdapter)) throw new Error("this worker is not using the Claude adapter (demo mode)");
+      return deps.llm.verifyKey();
+    });
 
     const failed = checks.filter((c) => !c.ok).length;
     return { passed: checks.length - failed, failed, checks };

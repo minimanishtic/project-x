@@ -189,3 +189,25 @@ describe("ClaudeAdapter", () => {
     await expect(new ClaudeAdapter(replay, undefined).structured(req("small"))).rejects.toMatchObject({ errorClass: "needs_human" });
   });
 });
+
+describe("verifyKey: a free check that Anthropic accepts the key", () => {
+  const modelsClient = (list: () => unknown) => ({ models: { list: vi.fn(async () => list()) } }) as unknown as Anthropic;
+
+  it("lists one model and reports it, with no message request", async () => {
+    const client = modelsClient(() => ({ data: [{ id: "claude-haiku-4-5" }] }));
+    expect(await new ClaudeAdapter(await rt("off"), "key", undefined, client).verifyKey()).toBe("accepted; a model is visible (claude-haiku-4-5)");
+    expect((client.models.list as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![0]).toEqual({ limit: 1 });
+  });
+
+  it("says plainly when Anthropic rejects the key, without repeating the key", async () => {
+    const client = modelsClient(() => {
+      throw Anthropic.APIError.generate(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, "invalid x-api-key", new Headers());
+    });
+    await expect(new ClaudeAdapter(await rt("off"), "sk-ant-secret", undefined, client).verifyKey()).rejects.toThrow("rejected by Anthropic (HTTP 401 invalid x-api-key): the key is wrong, deleted or disabled");
+  });
+
+  it("needs a key", async () => {
+    await expect(new ClaudeAdapter(await rt("off"), undefined).verifyKey()).rejects.toThrow(NeedsKeyError);
+  });
+});
+
