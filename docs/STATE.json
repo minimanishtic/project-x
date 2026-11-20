@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-11-19T22:17:01Z",
+  "updated_at": "2026-11-20T08:04:40Z",
   "updated_by_session": "2026-11-20: contacts without Apollo (D208 to D212), L1 to L8 built, staging deployed; rerun waits for the Apify token (Q61) (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log (journal commit on top of 77356a0); not pushed since fc06ff4 (about 83 commits)",
-  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L8 are built, verified and deployed to staging. V8 is still paused at the contacts step for Rillet and Mixpanel: the Apify token is fixed (diagnostic 11 of 11); the Rillet rerun restarted at contacts and found 8 people, then stopped because the Claude key on the staging worker is rejected, HTTP 401 (Q61); Mixpanel not started. Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261119.1, Supabase jhgplzqribwkdljmieli (20 migrations).",
+  "phase": "v1 critical path, PMM only (D143). Contacts come from the people research finds on LinkedIn; the user sends a connection note, a message and one follow-up by hand; Apollo is off (D208, D211). L1 to L8 are built, verified and deployed to staging. V8 is still paused at the contacts step for Rillet and Mixpanel: the Apify token is fixed (diagnostic 11 of 11); the Rillet rerun restarted at contacts and found 8 people, then stopped because the Claude key on the staging worker is rejected, HTTP 401 (Q61); Mixpanel not started. Staging: Vercel https://project-x-staging-rose.vercel.app, Trigger.dev worker 20261120.1, Supabase jhgplzqribwkdljmieli (20 migrations).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.12 (D211): engines/pmm; linkedin_outreach block and template added, every new item DRAFT; not released",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -11,10 +11,9 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish sets a valid ANTHROPIC_API_KEY on the staging worker (Q61): Trigger.dev, Project X, Production, Environment variables; a dashboard edit applies to new runs without a redeploy",
-    "Rerun Rillet first (its 8 people are saved, so a failed start costs nothing), then Mixpanel",
+    "Manish puts a working ANTHROPIC_API_KEY on the staging worker (Q61): the stored one is well-formed (106 characters) but Anthropic rejects it; simplest is a new key from the Anthropic console pasted into Trigger.dev, Project X, Production, Environment variables",
+    "Run research-diagnostic (13 checks, now includes a free Claude key check) and require 13 of 13; then rerun Rillet (its 8 people are saved) and Mixpanel",
     "Rerun Rillet (user_company 25932026-9f5c-43a9-bd0b-9fa0ac015004) and Mixpanel (eb884ddd-14ca-4852-871b-66125758686e): task company-pipeline with payload {\"userCompanyId\": \"<id>\"} from Trigger.dev's test page, or the admin 'Retry this company' button; it restarts at the contacts step (about $0.50 to $1, approved by Manish 2026-11-20)",
-    "Add a free check of the Claude key to research-diagnostic (it makes no Claude call today, so it missed the rejected key)",
     "Manish reviews Gate 5 as the V8 test user: the LinkedIn messages and the other people list; then tick L9 and V8",
     "Fix the V8 findings list in docs/handoffs/2026-10-30-v8-pricing.md (sign-in first try, running banner, 0 roles, word-count tolerance, assignment status after Gate 3)",
     "Manish decides Q57 (tiers, allowance vs credits, Batch API) and confirms Q62 (300-character edits of the connection note)",
