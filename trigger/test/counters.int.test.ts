@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
 import { bumpCounter, contactsUsedElsewhere, tailoredCvsUsed } from "../src/counters";
+import { contactsWithUsersMessages } from "../src/persist";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
@@ -55,6 +56,20 @@ describe("per-cycle counters (audit P4)", () => {
     // For company A's contacts step, only company B's one person is already taken; A's own two are picked again on a rerun.
     expect(await contactsUsedElsewhere(db, campaign, ucA)).toBe(1);
     expect(await contactsUsedElsewhere(db, campaign, ucB)).toBe(2);
+  });
+
+  // Audit P7: a rerun wrote over messages the user had approved, edited or sent.
+  it("knows which people's messages are the user's now: approved, sent, skipped or edited ones, never plain drafts", async () => {
+    const rows = (await pgc.query(`select m.id, m.kind, c.name from outreach_messages m join contacts c on c.id = m.contact_id where m.user_company_id=$1`, [ucA])).rows as { id: string; kind: string; name: string }[];
+    const idOf = (name: string) => (rows.find((r) => r.name === name)! as unknown as { id: string }) && rows.find((r) => r.name === name && r.kind === "initial")!.id;
+    const contactOf = async (name: string) => (await pgc.query(`select id from contacts where name=$1 and company_id=$2`, [name, companyA])).rows[0].id as string;
+    expect(await contactsWithUsersMessages(db, ucA)).toEqual(new Set());
+    await pgc.query(`update outreach_messages set status='approved' where id=$1`, [idOf("ann")]);
+    expect(await contactsWithUsersMessages(db, ucA)).toEqual(new Set([await contactOf("ann")]));
+    // An edit leaves the status on draft; the edit record marks it as the user's.
+    await pgc.query(`insert into draft_edits (user_id, entity, entity_id, before_text, after_text, diff_json) values ($1,'outreach_message',$2,'x','y','[]')`, [user, idOf("abe")]);
+    expect(await contactsWithUsersMessages(db, ucA)).toEqual(new Set([await contactOf("ann"), await contactOf("abe")]));
+    expect(await contactsWithUsersMessages(db, ucB)).toEqual(new Set());
   });
 
   it("counts the cycle's tailored CVs from the saved CVs, leaving out the role being tailored again", async () => {

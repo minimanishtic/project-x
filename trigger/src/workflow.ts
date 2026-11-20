@@ -63,6 +63,7 @@ import {
   isProfileSuppressed,
   isSuppressed,
   loadCachedBrief,
+  contactsWithUsersMessages,
   loadCompanyPeople,
   recordAgentRuns,
   saveAtsDetection,
@@ -535,7 +536,15 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       // the other contacts' drafts are kept. The company fails only when no contact could be drafted.
       let draftedCount = 0;
       let lastError: unknown = null;
+      // Audit P7: messages the user approved, reworded, sent or skipped are never written over by a rerun.
+      const usersOwn = await contactsWithUsersMessages(deps.db, userCompanyId);
+      const keptFor = contacts.saved.filter((c) => usersOwn.has(c.id));
+      if (keptFor.length) await audit(deps.db, campaign.user_id, "outreach.kept_users_messages", "user_companies", userCompanyId, { contacts: keptFor.length });
       for (const { id: contactId, contact } of contacts.saved) {
+        if (usersOwn.has(contactId)) {
+          draftedCount++;
+          continue;
+        }
         try {
           const base = {
             sender_name: profile.cv.name,

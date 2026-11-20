@@ -120,7 +120,10 @@ export async function retryCompanyAction(_prev: ActionResult, form: FormData): P
   const { data: uc } = await db.from("user_companies").select("status, campaigns!inner(user_id)").eq("id", ucId).single();
   if (!uc || uc.status !== "failed") return { ok: false, message: "Only failed companies can be retried." };
   const userId = (uc.campaigns as unknown as { user_id: string }).user_id;
-  await db.from("user_companies").update({ status: "researching" }).eq("id", ucId);
+  // Audit P7: the status change is the claim. Of two clicks only one finds the company still failed and starts a run.
+  const claim = await db.from("user_companies").update({ status: "researching" }).eq("id", ucId).eq("status", "failed").select("id");
+  if (claim.error) return { ok: false, message: "Retry failed." };
+  if (!claim.data?.length) return { ok: false, message: "This company is already being retried." };
   try {
     await runner.startPipeline(ucId, userId, `pipeline:${ucId}:retry:${Date.now()}`);
   } catch (e) {

@@ -280,3 +280,23 @@ export async function recordTouch(db: Db, contactId: string, userId: string, com
   const { error } = await db.from("contact_touches").insert({ contact_id: contactId, user_id: userId, company_id: companyId });
   check(error, "record touch");
 }
+
+/**
+ * People at this company whose messages are the user's now (audit P7): any message that is no longer a plain draft
+ * (approved, scheduled, sent, skipped, cancelled), or a draft the user has reworded (a draft_edits record). A rerun
+ * leaves these people's whole set alone and does not pay the writer to redo it.
+ */
+export async function contactsWithUsersMessages(db: Db, userCompanyId: string): Promise<Set<string>> {
+  const { data, error } = await db.from("outreach_messages").select("id, contact_id, status").eq("user_company_id", userCompanyId);
+  if (error) throw new Error(`load messages: ${error.message}`);
+  const rows = data ?? [];
+  const kept = new Set(rows.filter((m) => m.status !== "draft" && m.status !== "admin_review").map((m) => m.contact_id));
+  const drafts = rows.filter((m) => !kept.has(m.contact_id));
+  if (drafts.length) {
+    const edits = await db.from("draft_edits").select("entity_id").eq("entity", "outreach_message").in("entity_id", drafts.map((m) => m.id));
+    if (edits.error) throw new Error(`load edits: ${edits.error.message}`);
+    const edited = new Set((edits.data ?? []).map((e) => e.entity_id));
+    for (const m of drafts) if (edited.has(m.id)) kept.add(m.contact_id);
+  }
+  return kept;
+}

@@ -404,8 +404,19 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     // Audit P4: running the contacts step again must not use up the cycle's allowance of contacts.
     const counted = async () => (await pgc.query(`select counters_json->>'contacts' c from campaigns where id=$1`, [w.campaignId])).rows[0].c;
     expect(await counted()).toBe("2");
+    // Audit P7: the user approved these messages. Running the company again must leave them exactly as they are and
+    // must not pay the writer to redo them.
+    const kept = async () => (await pgc.query(`select id, kind, status, body from outreach_messages where user_company_id=$1 order by id`, [w.uc])).rows;
+    expect((await kept()).filter((r) => r.kind === "initial").every((r) => r.status === "approved")).toBe(true);
+    // The user also reworded one of them.
+    await pgc.query(`update outreach_messages set body = body || ' (reworded by the user)' where user_company_id=$1 and kind='initial'`, [w.uc]);
+    const approved = await kept();
+    const callsBefore = llm.calls.length;
     expect(await runCompanyPipeline(d, w.uc)).toBe("tracking"); // Gate 5 is already decided, so the run goes straight through
     expect(await counted()).toBe("2");
+    expect(await kept()).toEqual(approved);
+    expect(llm.calls.slice(callsBefore).map((c) => c.agent)).not.toContain("A18");
+    expect((await pgc.query(`select count(*)::int n from audit_log where action='outreach.kept_users_messages' and entity_id=$1`, [w.uc])).rows[0].n).toBe(1);
   }, 120_000);
 
   it("looks the people up on its own when none are saved, without running research again", async () => {

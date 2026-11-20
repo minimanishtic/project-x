@@ -44,6 +44,8 @@ let userA: string;
 let userB: string;
 
 async function newCampaign(): Promise<string> {
+  // One open cycle per user (campaigns_one_open_per_user, audit W2): the earlier test's cycle is closed first.
+  await pgc.query(`update campaigns set state = 'closed' where user_id = $1 and state <> 'closed'`, [userA]);
   const r = await pgc.query(`insert into campaigns (user_id, state) values ($1, 'onboarding') returning id`, [userA]);
   return r.rows[0].id;
 }
