@@ -57,7 +57,7 @@ describe("A1 Profile Parser", () => {
     expect(cv.roles[0]!.bullets[0]!.id).toMatch(/^r1-b1-[0-9a-f]{6}$/);
     expect(cv.roles[0]!.bullets[0]!.metrics).toEqual(["18%", "2.4m"]);
     expect(cv.facts.employers).toEqual(["Example Payments Pvt Ltd", "Example Retail Tech"]);
-    expect(cv.facts.numbers).toEqual(expect.arrayContaining(["18%", "2.4m", "400k", "12months", "6", "2"]));
+    expect(cv.facts.numbers).toEqual(expect.arrayContaining(["18%", "2.4m", "400k", "12month", "6", "2"]));
     expect(toCanonicalCv(good).roles[0]!.bullets[0]!.id).toBe(cv.roles[0]!.bullets[0]!.id);
     expect(llm.requests[0]!.user).toContain("<untrusted_cv>");
   });

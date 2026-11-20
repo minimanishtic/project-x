@@ -86,7 +86,9 @@ export function factLock(source: CanonicalCv, t: TailoredCv, opts: Partial<FactL
   });
 
   // Every source employer named anywhere must be real; summary and headline numbers must exist in the source.
-  const allowedNumbers = new Set([...source.facts.numbers, String(source.years_experience), `${source.years_experience}+`, `${source.years_experience}years`, `${source.years_experience}+years`]);
+  // Read from the CV's text each time, not from the stored facts: the stored list may predate a change in how numbers are written.
+  const sourceText = [source.headline ?? "", source.summary ?? "", ...source.roles.flatMap((r) => r.bullets.map((b) => b.text))].join("\n");
+  const allowedNumbers = new Set([...extractNumbers(sourceText), String(source.years_experience), `${source.years_experience}year`]);
   for (const [label, text] of [["headline", t.headline], ["summary", t.summary]] as const) {
     const bad = extractNumbers(text).filter((n) => !allowedNumbers.has(n));
     if (bad.length) errors.push(`${label} has numbers not in the CV: ${bad.join(", ")}`);

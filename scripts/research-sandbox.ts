@@ -39,6 +39,7 @@ function collectionMarkdown(cols: CollectorOutput[]): string {
       lines.push(`### ${n.need}: ${n.items.length} kept (minimum ${n.minimum})`, "", "| Layer | Tool | Status | Returned | Usable | Cost USD | Error |", "|---|---|---|---|---|---|---|");
       for (const a of n.attempts) lines.push(`| ${a.layer} | ${a.tool} | ${a.status} | ${a.returned} | ${a.usable} | ${a.cost_usd.toFixed(4)} | ${(a.error ?? "").replace(/\|/g, "/")} |`);
       if (n.absence) lines.push("", `Absence recorded: ${n.absence}`);
+      if (n.unchecked) lines.push("", `Gap, not a finding (${n.unchecked})`);
       lines.push("");
     }
   }

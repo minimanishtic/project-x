@@ -1,7 +1,8 @@
 // Layered collection for one data need (D192 to D194).
 // Tools inside one layer run together and are merged (D193). The next layer runs when the merged usable items are
 // below the need's minimum: that covers both a failed or empty layer (fallback) and a thin one (top-up, D194).
-// When every layer is empty the result says what was searched; nothing is invented to fill the gap.
+// When every layer ran and came back empty the result says what was searched; nothing is invented to fill the gap.
+// A tool that failed or was skipped is a gap in what we know, never "nothing found" (audit O1).
 import { createHash } from "node:crypto";
 import type { CollectorId, EvidenceItem, NeedAttempt, NeedResult } from "@app/schemas";
 
@@ -53,6 +54,15 @@ export function mergeItems(a: EvidenceItem[], b: EvidenceItem[]): EvidenceItem[]
   return out;
 }
 
+/**
+ * True when "searched X: nothing found" can be told to a writer as a finding: nothing was kept, at least one tool ran,
+ * and every tool that was tried answered (empty or thin). Reads the attempts, not the stored text, so research cached
+ * before the audit O1 fix is judged the same way.
+ */
+export function isAbsence(need: Pick<NeedResult, "items" | "attempts" | "absence">): boolean {
+  return !!need.absence && need.items.length === 0 && need.attempts.length > 0 && need.attempts.every((a) => a.status === "empty" || a.status === "thin");
+}
+
 export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
   const usable = spec.usable ?? (() => true);
   let items: EvidenceItem[] = [];
@@ -94,6 +104,10 @@ export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
     if (items.length >= spec.minimum) break;
   }
   if (spec.keep) items = items.slice(0, spec.keep);
+  // Audit O1: an absence is a finding the writers may use, so it needs every tried tool to have answered.
+  const unanswered = attempts.filter((a) => a.status === "failed" || a.status === "skipped");
+  const found = items.length > 0;
+  const absent = !found && attempts.length > 0 && unanswered.length === 0;
   return {
     need: spec.need,
     collector: spec.collector,
@@ -101,9 +115,7 @@ export async function runNeed(spec: NeedSpec): Promise<NeedResult> {
     items,
     attempts,
     // "Returned but none usable" is a finding in itself (Gong's X account: newest post 2024-09-19, 2026-10-29 run).
-    absence:
-      items.length === 0
-        ? `searched ${[...new Set(searched)].join(", ") || "no tool (identifier not found)"}: ${returnedAll === 0 ? "nothing found" : `${returnedAll} returned, none usable${newestRejected ? `; newest dated ${newestRejected}` : ""}`}`
-        : null,
+    absence: absent ? `searched ${[...new Set(searched)].join(", ")}: ${returnedAll === 0 ? "nothing found" : `${returnedAll} returned, none usable${newestRejected ? `; newest dated ${newestRejected}` : ""}`}` : null,
+    unchecked: found || absent ? null : `not checked: ${unanswered.map((a) => `${a.tool} ${a.status} (${a.error ?? "no reason given"})`).join("; ") || "no tool could run (identifier not found)"}`,
   };
 }

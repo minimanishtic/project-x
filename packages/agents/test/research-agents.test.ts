@@ -40,6 +40,101 @@ describe("claimsFromItems (code copies URL and date from the item)", () => {
   });
 });
 
+// Audit A2: the brief's quotes are checked against these claims, so a claim must not say more than its source item.
+describe("claimsFromItems drops what the item does not say (audit A2)", () => {
+  const g2 = item("https://www.g2.com/r/1", {
+    title: "Busy UI, slow setup",
+    text: "The UI is busy and setup took us 3 weeks. Support answered in 2 days, which we liked. We pay about $40k a year.",
+    meta: { rating: "3", company_size: "51-200", reviewer_role: "Compliance Manager" },
+  });
+  const read = (text: string) => claimsFromItems([{ item: 0, section: "product_signals", text, observed_at: null }], [g2], now, 1, { ignore: ["6sense", "6sense.com"] });
+
+  it("keeps a claim whose quote and numbers are in the item", () => {
+    const r = read('A G2 reviewer (Compliance Manager, 51-200 employees) said "the UI is busy" and that setup took 3 weeks.');
+    expect(r.claims).toHaveLength(1);
+    expect(r.unsupported).toEqual([]);
+  });
+
+  it("drops a claim whose quoted words are not in the item", () => {
+    const r = read('A G2 reviewer said "the UI is unusable" and setup took 3 weeks.');
+    expect(r.claims).toEqual([]);
+    expect(r.dropped).toBe(1);
+    expect(r.unsupported).toEqual([{ item: 0, text: 'A G2 reviewer said "the UI is unusable" and setup took 3 weeks.', reason: 'the quote "the UI is unusable" is not in the source item' }]);
+  });
+
+  it("drops a claim with a number the item does not have, or a changed unit", () => {
+    expect(read("A G2 reviewer said setup took 6 weeks.").unsupported[0]!.reason).toBe("the number 6week is not in the source item");
+    expect(read("A G2 reviewer said setup took 3 months.").unsupported[0]!.reason).toBe("the number 3month is not in the source item");
+    expect(read("A G2 reviewer pays about $40M a year.").unsupported[0]!.reason).toBe("the number 40m is not in the source item");
+    expect(read("A G2 reviewer pays about $40k a year.").claims).toHaveLength(1);
+  });
+
+  it("checks passages in single quotes too, without mistaking an apostrophe for one", () => {
+    expect(read("A G2 reviewer's title was 'Busy UI, slow setup' and they said support answered in 2 days.").claims).toHaveLength(1);
+    expect(read("A G2 reviewer's title was 'Clean UI, fast setup'.").unsupported[0]!.reason).toBe('the quote "Clean UI, fast setup" is not in the source item');
+    expect(read("The reviewer's team doesn't like the UI; it's busy.").claims).toHaveLength(1);
+  });
+
+  it("compares words, not punctuation, letter case or quote style, and allows a cut marked with an ellipsis", () => {
+    expect(read("A G2 reviewer said \u201cThe UI is busy \u2026 support answered in 2 days\u201d.").claims).toHaveLength(1);
+    expect(read('A G2 reviewer said "support answered in 2 days which we liked".').claims).toHaveLength(1);
+    expect(read('A G2 reviewer said "support answered ... in a week".').claims).toEqual([]);
+  });
+
+  it("accepts numbers from the item's title, date and extras, and the scale of a rating", () => {
+    expect(read("On 2026-10-20 a reviewer at a 51-200 person company rated it 3/5.").claims).toHaveLength(1);
+    expect(read("A reviewer rated it 3 out of 5 in October 2026.").claims).toHaveLength(1);
+    expect(read("A reviewer rated it 4/5.").claims).toEqual([]);
+  });
+
+  it("checks a date the reader wrote out against the item's own dates or the date as the page words it", () => {
+    const press = item("https://news.test/a", { kind: "page", observed_at: null, fetched_at: "2026-10-28", title: "Zoom buys a startup", text: "July 2, 2026. Terms of the deal were not revealed. The round closed in Sept. 2021.", meta: {} });
+    const say = (text: string) => claimsFromItems([{ item: 0, section: "recent_moves", text, observed_at: null }], [press], now);
+    expect(say("Observed (news site, 2026-07-02): terms of the deal were not revealed.").claims).toHaveLength(1);
+    expect(say("Observed (fetched 2026-10-28): the round closed in 2021-09.").claims).toHaveLength(1);
+    expect(say("Observed (news site, 2026-08-02): terms of the deal were not revealed.").unsupported[0]!.reason).toBe("the date 2026-08-02 is not in the source item");
+    expect(say("Observed (news site, 2026-07-12): terms of the deal were not revealed.").unsupported[0]!.reason).toBe("the date 2026-07-12 is not in the source item");
+    expect(read("A G2 review dated 2026-10-20 says setup took 3 weeks.").claims).toHaveLength(1);
+  });
+
+  // Each case below was a false alarm on a saved research run (Common Room, Gong, Vanta; 2026-10-29).
+  it("does not drop a claim for the way a number, a code, a link or a date is written", () => {
+    const page = item("https://www.g2.com/products/acme/person-360/busy-ui-slow-setup", {
+      kind: "page", observed_at: null, fetched_at: "2026-10-28", title: "2025 in review",
+      text: "Updated 8/12/2026. SOC2 and ISO27001 audits. Ranked #10 of 10 in the 2021-22 guide. Used by 16,000+ teams.", meta: {},
+    });
+    const say = (text: string) => claimsFromItems([{ item: 0, section: "product", text, observed_at: null }], [page], now);
+    expect(say("The page covers SOC 2 and ISO 27001 audits.").unsupported).toEqual([]);
+    expect(say("The guide ranks it 10th of 10.").unsupported).toEqual([]);
+    expect(say("The 2025 year-in-review page says 16,000+ teams use it.").unsupported).toEqual([]);
+    expect(say("The 2021-22 guide ranks it last (updated 2026-08-12).").unsupported).toEqual([]);
+    expect(say('The link ends in "busy-ui-slow-setup" (g2.com/products/acme/person-360/busy-ui-slow-setup, fetched 2026-10-28).').unsupported).toEqual([]);
+    expect(say("See https://www.g2.com/products/acme/person-360/busy-ui-slow-setup for the 10 entries.").unsupported).toEqual([]);
+    // Still caught: a count the page does not have, and a unit it does not use.
+    expect(say("Used by 18,000+ teams.").unsupported[0]!.reason).toBe("the number 18000 is not in the source item");
+    expect(say("SOC 2 audits take 10 weeks.").unsupported[0]!.reason).toBe("the number 10week is not in the source item");
+  });
+
+  it("does not read a company name that carries a digit as a number", () => {
+    expect(read("A G2 reviewer said 6sense setup took 3 weeks.").claims).toHaveLength(1);
+  });
+
+  it("numbers the kept claims without gaps", () => {
+    const r = claimsFromItems(
+      [
+        { item: 0, section: "product_signals", text: "Setup took 3 weeks.", observed_at: null },
+        { item: 0, section: "product_signals", text: "Setup took 9 weeks.", observed_at: null },
+        { item: 0, section: "product_signals", text: "Support answered in 2 days.", observed_at: null },
+      ],
+      [g2],
+      now,
+      5,
+    );
+    expect(r.claims.map((c) => c.id)).toEqual(["c5", "c6"]);
+    expect(r.dropped).toBe(1);
+  });
+});
+
 describe("batching and rendering", () => {
   it("splits items into batches under the size limit with running offsets", () => {
     const items = Array.from({ length: 5 }, (_, i) => item(`https://a.test/${i}`, { text: "x".repeat(400) }));
@@ -144,7 +239,7 @@ describe("writer and critic realigned to the research (D198)", async () => {
 });
 
 describe("writer quality checks (D200)", async () => {
-  const { checkQuotes, checkSentenceCitations, quotedSpans, runAgent, runWithCritic, ScriptedLlm } = await import("../src");
+  const { checkQuotes, checkSentenceCitations, quotedSpans, runAgent, runWithCritic, ScriptedLlm, unquoteResearcherWording } = await import("../src");
   const { z } = await import("zod");
   const claim = (id: string, text: string) => ({ id, section: "product_signals" as const, text, source_url: `https://a.test/${id}`, observed_at: "2026-10-01", source_title: null });
   const brief = { company_domain: "a.test", company_tier: "unclear" as const, verdict: "unverified" as const, verdict_summary: "", claims: [claim("c1", 'A G2 reviewer titled a review "Great tech, but costs can add up fast".'), claim("c2", "The page shows a 'Last chance to register' banner.")], limited_sources: false, dropped_claims: 0, generated_at: "" };
@@ -170,6 +265,32 @@ describe("writer quality checks (D200)", async () => {
     expect(made[0]).toMatch(/not word for word in any claim/);
     const uncited = checkQuotes(input as never, out('The banner says "Last chance to register" [c1].') as never);
     expect(uncited[0]).toMatch(/is in claim c2, which the brief does not cite/);
+  });
+
+  // Audit A2: a claim's quoted passages are checked against the source page when claims are built; the rest of a claim is
+  // the researcher's summary. So a brief may only put in quotation marks what a cited claim itself has in quotation marks.
+  describe("quotes must be the source's words, not the researcher's summary (audit A2)", () => {
+    const c3 = claim("c3", "A G2 reviewer said the setup was slow and painful, and titled the review 'Six weeks to first value'.");
+    const input3 = { ...input, brief: { ...brief, claims: [...brief.claims, c3] } };
+
+    it("fails a quote that is only the researcher's wording in the claim", () => {
+      const errs = checkQuotes(input3 as never, out('One reviewer wrote "the setup was slow and painful" [c3].', ["c1", "c3"]) as never);
+      expect(errs).toHaveLength(1);
+      expect(errs[0]).toMatch(/researcher's wording in claim c3, not a quotation from the source: remove the quotation marks/);
+    });
+
+    it("passes a quote the claim has in single or double quotation marks", () => {
+      expect(checkQuotes(input3 as never, out('One review is titled "Six weeks to first value" [c3].', ["c1", "c3"]) as never)).toEqual([]);
+    });
+
+    it("code can take the quotation marks off the researcher's wording, and nothing else", () => {
+      const draft = out('One reviewer wrote "the setup was slow and painful" [c3]. Teams ask "Will only engineers be able to use it?" [c1]. A title reads "Six weeks to first value" [c3].', ["c1", "c3"]);
+      const fixed = unquoteResearcherWording(input3 as never, draft as never)!;
+      expect(fixed.sections.what_i_see).toBe('One reviewer wrote the setup was slow and painful [c3]. Teams ask "Will only engineers be able to use it?" [c1]. A title reads "Six weeks to first value" [c3].');
+      // The made-up quote is in no claim: code cannot fix it, so the draft still fails.
+      expect(checkQuotes(input3 as never, fixed as never)).toEqual([expect.stringMatching(/not word for word in any claim/)]);
+      expect(unquoteResearcherWording(input3 as never, out("No quotes here [c1].") as never)).toBeNull();
+    });
   });
 
   it("accepts grouped citations in brackets or parentheses", () => {

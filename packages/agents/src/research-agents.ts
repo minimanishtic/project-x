@@ -4,10 +4,12 @@
 //   A16 Pick and Confirm: symptoms, claims and the candidate's wins in; 1 to 3 problems out, held to the evidence bar.
 //   A17 URL Finder: Claude web search used only to find URLs (D192); the tools fetch them.
 import { z } from "zod";
+import { extractNumbers } from "@app/core";
 import { Brief, CollectorId, EvidenceItem, ReadClaim, Symptom, type Claim } from "@app/schemas";
 import { A7Output, checkProblems } from "./a7-problem-finder";
 import { quoted, type AgentDef } from "./framework";
 import type { ProfileSummary } from "./profile-summary";
+import { quoteParts, quotedPassages, wordsOnly } from "./quotes";
 
 // ---------- A14 ----------
 
@@ -99,14 +101,81 @@ export function batchItems(items: EvidenceItem[], maxChars = 95_000): { offset: 
   return out;
 }
 
-/** Turns read claims into brief claims. URL and date come from the item (code), so neither can be invented. */
-export function claimsFromItems(read: ReadClaim[], items: EvidenceItem[], now: Date, startId = 1): { claims: (Claim & { kind: string; tool: string; need: string; date_source: string })[]; dropped: number } {
-  const claims: (Claim & { kind: string; tool: string; need: string; date_source: string })[] = [];
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * Audit A2: why a claim says more than its source item, or null when it does not. Plain code, no model.
+ * - Every passage in quotation marks, double or single, must be in the item word for word (a cut marked "..." or "[...]" splits it into parts
+ *   that must each be there). The item's link counts as part of the item.
+ * - A date written as YYYY-MM-DD or YYYY-MM must be one of the item's dates, or the item must carry that year, month
+ *   (by name or number) and day.
+ * - Every other number must be a number in the item's title, text, extras, link or dates, with the same unit.
+ * `ignore` lists text that is not a number although it carries a digit, such as a company named "6sense".
+ * Tuned on three saved research runs (2026-10-29): what it still drops there is altered quotes, figures the item does
+ * not have, and claims that mix in another item.
+ */
+export function unsupportedByItem(claimText: string, it: EvidenceItem, ignore: string[] = []): string | null {
+  const extras = Object.values(it.meta).filter((v) => v !== null).map(String);
+  const raw = [it.title ?? "", it.text, ...extras, it.url, it.observed_at ?? "", it.fetched_at].join(" \n ");
+  const said = wordsOnly(raw);
+  for (const q of quotedPassages(claimText)) {
+    if (quoteParts(q).some((p) => !said.includes(p))) return `the quote "${q}" is not in the source item`;
+  }
+
+  // Numbers the item has: as written with their unit, and every run of digits on its own ("SOC2" also gives 2).
+  const known = new Set([...extractNumbers(raw), ...(raw.match(/\d+(?:,\d{3})*(?:\.\d+)?/g) ?? []).map((d) => d.replace(/,/g, ""))].map((n) => n.replace(/^0+(?=\d)/, "")));
+  // Links are not figures; the scale of a rating ("3/5", "3 out of 5") is not in a review's text.
+  let text = claimText.replace(/(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*/gi, " ");
+  for (const name of ignore) if (name) text = text.replaceAll(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+  text = text.replace(/(\d)\s*(?:\/|out of)\s*(?:5|10)(?![\d.,]*\d)/gi, "$1");
+
+  for (const m of text.matchAll(/(?<![\d-])(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?(?![\d-])/g)) {
+    const [iso, year, month, day] = m as unknown as [string, string, string, string | undefined];
+    const monthName = MONTHS[Number(month) - 1]!;
+    const worded = known.has(year) && (!day || known.has(String(Number(day)))) && (new RegExp(`\\b${monthName}`, "i").test(raw) || known.has(String(Number(month))));
+    if (!raw.includes(iso) && !worded) return `the date ${iso} is not in the source item`;
+  }
+  text = text.replace(/(?<![\d-])\d{4}-(?:0[1-9]|1[0-2])(?:-\d{2})?(?![\d-])/g, " ");
+
+  for (const n of extractNumbers(text)) {
+    const bare = n.match(/^[\d.]+/)?.[0] ?? n;
+    const unit = n.slice(bare.length);
+    const plain = bare.replace(/^0+(?=\d)/, "");
+    if (known.has(n) || known.has(`${plain}${unit}`)) continue;
+    // An ordinal ("10th") or a year followed by an unrelated word ("2025 year-in-review") is the bare number.
+    if ((/^(st|nd|rd|th)$/.test(unit) || (/^(19|20)\d{2}$/.test(plain) && unit !== "")) && known.has(plain)) continue;
+    return `the number ${n} is not in the source item`;
+  }
+  return null;
+}
+
+export interface ClaimsFromItems {
+  claims: (Claim & { kind: string; tool: string; need: string; date_source: string })[];
+  /** Claims left out: no item, no date, or not supported by the item. */
+  dropped: number;
+  /** The claims left out because the item does not say them (audit A2), with the reason, for the run's records. */
+  unsupported: { item: number; text: string; reason: string }[];
+}
+
+/**
+ * Turns read claims into brief claims. URL and date come from the item (code), so neither can be invented, and a claim
+ * whose quotes or numbers are not in its item is dropped (audit A2): the brief's own quote check compares with these
+ * claims, so this is where a misquote by the reader is stopped.
+ */
+export function claimsFromItems(read: ReadClaim[], items: EvidenceItem[], now: Date, startId = 1, opts: { ignore?: string[] } = {}): ClaimsFromItems {
+  const claims: ClaimsFromItems["claims"] = [];
+  const unsupported: ClaimsFromItems["unsupported"] = [];
   let dropped = 0;
   for (const c of read) {
     const it = items[c.item];
     if (!it) {
       dropped++;
+      continue;
+    }
+    const reason = unsupportedByItem(c.text, it, opts.ignore);
+    if (reason) {
+      dropped++;
+      unsupported.push({ item: c.item, text: c.text, reason });
       continue;
     }
     // Item date first; then a date the reader found in the text; then, for current pages only, the fetch date.
@@ -130,7 +199,7 @@ export function claimsFromItems(read: ReadClaim[], items: EvidenceItem[], now: D
       date_source: it.observed_at ? "source" : fromText ? "text" : "fetched",
     });
   }
-  return { claims, dropped };
+  return { claims, dropped, unsupported };
 }
 
 export function briefFromClaims(domain: string, claims: Claim[], dropped: number, now: Date): Brief {

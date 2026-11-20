@@ -127,7 +127,38 @@ describe("runNeed layers (D192 to D194)", () => {
       layers: [() => [tool("a", [item("https://r.test/1", "short")])], () => [tool("b", [], true)]],
     });
     expect(r.attempts.map((a) => a.status)).toEqual(["thin", "failed"]);
+    // Audit O1: b never answered, so "nothing found" would be a guess. It is a gap, not a finding.
+    expect(r.absence).toBeNull();
+    expect(r.unchecked).toBe("not checked: b failed (b broke)");
+  });
+
+  it("records an absence only when every tool ran and came back empty or thin (audit O1)", async () => {
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, usable: (i) => i.text.length > 100, layers: [() => [tool("a", [item("https://r.test/1", "short")])], () => [tool("b", [])]] });
+    expect(r.attempts.map((a) => a.status)).toEqual(["thin", "empty"]);
     expect(r.absence).toBe("searched a, b: 1 returned, none usable; newest dated 2026-10-01");
+    expect(r.unchecked).toBeNull();
+  });
+
+  it("never turns a failed tool into 'nothing found' (audit O1: a vendor outage must not become a claim)", async () => {
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, layers: [() => [tool("a", [], true)], () => [tool("b", [], true)]] });
+    expect(r.items).toEqual([]);
+    expect(r.absence).toBeNull();
+    expect(r.unchecked).toBe("not checked: a failed (a broke); b failed (b broke)");
+  });
+
+  it("never turns a tool skipped for budget into 'nothing found' (audit O1)", async () => {
+    const skipped: ToolCall = { tool: "paid", run: async () => ({ items: [], returned: 0, costUsd: 0, skipped: "research spend cap reached" }) };
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, layers: [() => [skipped], () => [tool("free", [])]] });
+    expect(r.attempts.map((a) => a.status)).toEqual(["skipped", "empty"]);
+    expect(r.absence).toBeNull();
+    expect(r.unchecked).toBe("not checked: paid skipped (research spend cap reached)");
+  });
+
+  it("leaves both notes empty when items were found, even if a tool failed on the way", async () => {
+    const r = await runNeed({ need: "g2", collector: "buyers_say", minimum: 1, layers: [() => [tool("a", [], true)], () => [tool("b", [item("https://r.test/1")])]] });
+    expect(r.items).toHaveLength(1);
+    expect(r.absence).toBeNull();
+    expect(r.unchecked).toBeNull();
   });
 
   it("dates the newest rejected item, so a dormant account reads as a finding", async () => {
@@ -143,7 +174,9 @@ describe("runNeed layers (D192 to D194)", () => {
 
   it("says when no tool could run because an identifier was missing", async () => {
     const r = await runNeed({ need: "x_posts", collector: "company_says", minimum: 10, layers: [() => [], () => []] });
-    expect(r.absence).toBe("searched no tool (identifier not found): nothing found");
+    // Audit O1: nothing was searched, so there is no finding to report.
+    expect(r.absence).toBeNull();
+    expect(r.unchecked).toBe("not checked: no tool could run (identifier not found)");
   });
 
   it("treats the same page with tracking parameters, www or a trailing slash as one", () => {

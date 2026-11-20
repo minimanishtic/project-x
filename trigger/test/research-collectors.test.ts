@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApifyActorRunner, FreeSources, ToolEnv } from "@app/integrations/research";
 import type { CompanyTarget, EvidenceItem } from "@app/schemas";
-import { collectBuyersSay, collectCompanySays, lookupPeople, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
+import { absences, collectBuyersSay, collectCompanySays, lookupPeople, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
 import { sourceType } from "../src/research/engine-run";
 
 const ctx = { userId: null, campaignId: null, step: "research" };
@@ -42,8 +42,27 @@ describe("buyers collector", () => {
     const g2 = out.needs.find((n) => n.need === "g2_reviews")!;
     expect(g2.items).toHaveLength(10);
     expect(g2.attempts.map((a) => a.tool)).toEqual(["factden/g2-reviews-scraper", "automation-lab/g2-scraper"]);
-    expect(out.needs.find((n) => n.need === "capterra_reviews")!.absence).toBe("searched no tool (identifier not found): nothing found");
+    // Audit O1: a site with no product page was not searched; that is a gap, not "nothing found".
+    expect(out.needs.find((n) => n.need === "capterra_reviews")!.absence).toBeNull();
+    expect(out.needs.find((n) => n.need === "capterra_reviews")!.unchecked).toBe("not checked: no tool could run (identifier not found)");
+    // Reddit and Hacker News were searched and answered with nothing: those are the only absences passed on.
+    expect(absences([out])).toEqual([expect.stringMatching(/^reddit: searched .+: nothing found$/), "hacker_news: searched code:hn-algolia: nothing found"]);
     expect(out.needs.find((n) => n.need === "hacker_news")!.absence).toBe("searched code:hn-algolia: nothing found");
+  });
+});
+
+describe("absences passed to the writers (audit O1)", () => {
+  const attempt = (tool: string, status: "ok" | "empty" | "thin" | "failed" | "skipped") => ({ tool, layer: 1, status, usable: 0, returned: 0, cost_usd: 0, error: status === "failed" ? "timeout" : null });
+  const need = (name: string, attempts: ReturnType<typeof attempt>[], absence: string | null) => ({ need: name, collector: "buyers_say" as const, minimum: 1, items: [], attempts, absence, unchecked: null });
+
+  it("passes on only searches that ran and found nothing, also for research stored before the fix", () => {
+    const stored = [
+      need("g2_reviews", [attempt("a", "empty")], "searched a: nothing found"),
+      need("capterra_reviews", [attempt("a", "empty"), attempt("b", "failed")], "searched a, b: nothing found"),
+      need("reddit", [attempt("a", "skipped")], "searched a: nothing found"),
+      need("people_posts", [], "searched no tool (LinkedIn company page not found on the homepage): nothing found"),
+    ];
+    expect(absences([{ collector: "buyers_say", needs: stored }])).toEqual(["g2_reviews: searched a: nothing found"]);
   });
 });
 
@@ -73,7 +92,9 @@ describe("team sizing and LinkedIn ads layers", () => {
     expect(ads.attempts.map((a) => a.tool)).toEqual(["silva95gustavo/linkedin-ad-library-scraper", "memo23/linkedin-ads-scraper", "scrapesage/linkedin-ad-library-scraper"]);
     expect(ads.items.map((i) => i.url)).toEqual(["https://www.linkedin.com/ad-library/detail/1"]);
     expect(run).toHaveBeenCalledWith("memo23/linkedin-ads-scraper", expect.objectContaining({ startUrls: ["https://www.linkedin.com/ad-library/search?companyIds=35462987"] }), expect.anything(), ctx);
-    expect(out.needs.find((n) => n.need === "linkedin_company_page")!.absence).toMatch(/harvestapi\/linkedin-company/);
+    // Audit O1: the page was not fetched, which says nothing about the company.
+    expect(out.needs.find((n) => n.need === "linkedin_company_page")!.absence).toBeNull();
+    expect(out.needs.find((n) => n.need === "linkedin_company_page")!.unchecked).toMatch(/LinkedIn company page/);
   });
 });
 

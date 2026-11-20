@@ -18,3 +18,4 @@ export * from "./a18-linkedin-writer";
 export * from "./critics";
 export * from "./demo-llm";
 export * from "./research-agents";
+export * from "./quotes";

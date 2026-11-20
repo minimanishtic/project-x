@@ -459,6 +459,29 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     expect(await rerun).toBe("tracking");
   }, 90_000);
 
+  it("never saves messages that fail the writer's code checks twice: an invented number is not shown as mixed quality (audit A3)", async () => {
+    const tokens = new MemoryTokens();
+    const first = deps(tokens, { contactSource: "linkedin" });
+    const w = await throughGate4("licode", first, tokens);
+    expect(w.result).toBe("no_contact_available");
+    await saveCompanyPeople(db, w.companyId, [{ name: "Vee Park", title: "VP Product", profile_url: `https://www.linkedin.com/in/vee-${w.uc.slice(0, 8)}` }], first.now());
+    const demo = new DemoLlm();
+    const llm = {
+      structured: (async (req: Parameters<DemoLlm["structured"]>[0]) => {
+        const r = await demo.structured(req);
+        // The writer adds a figure that is in no claim and not in the win, on both tries.
+        return req.agent === "A18" ? { ...r, output: { ...(r.output as { message: string }), message: `${(r.output as { message: string }).message} We grew pipeline 9731% there.` } } : r;
+      }) as DemoLlm["structured"],
+    };
+    expect(await runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc)).toBe("stopped");
+    expect((await messages(w.uc)).rows).toHaveLength(0);
+    expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("failed");
+    expect((await pgc.query(`select count(*)::int n from audit_log where action='outreach.mixed_quality' and subject_user_id=$1`, [w.userId])).rows[0].n).toBe(0);
+    const skipped = await pgc.query(`select after_json from audit_log where action='outreach.contact_skipped' and subject_user_id=$1`, [w.userId]);
+    expect(skipped.rows).toHaveLength(1);
+    expect(JSON.stringify(skipped.rows[0].after_json)).toContain("9731%");
+  }, 90_000);
+
   it("saves the messages when the reviewer has only minor points, and keeps those points as notes", async () => {
     const tokens = new MemoryTokens();
     const first = deps(tokens, { contactSource: "linkedin" });

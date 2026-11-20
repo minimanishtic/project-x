@@ -22,6 +22,7 @@ import {
   pickTemplate,
   strongestCompetency,
   profileSummary,
+  releasableDraft,
   runAgent,
   runWithCritic,
   type AgentContext,
@@ -565,9 +566,10 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
               output = r.output;
               review = { mixed_quality: false, unresolved: [], notes: r.critic.notes ?? [] };
             } catch (e) {
-              // D214: a set that still has a blocking problem after two tries is kept for the user to edit, with the
-              // reasons. Only a set the writer never produced (no draft) skips the person.
-              const kept = e instanceof AgentNeedsHumanError && e.agent === "A18" ? A18Output.safeParse(e.draft) : null;
+              // D214: a set the reviewer still objects to after two tries is kept for the user to edit, with the reasons.
+              // A set that failed the writer's own code checks is never shown (audit A3): that person is skipped.
+              const draft = releasableDraft(e, "A18");
+              const kept = draft === undefined ? null : A18Output.safeParse(draft);
               if (!(e instanceof AgentNeedsHumanError) || !kept?.success) throw e;
               output = kept.data;
               review = { mixed_quality: true, unresolved: unresolvedReasons(e.reasons), notes: [] };
@@ -656,10 +658,12 @@ async function writeAssignment(
     promptVersion = r.promptVersion;
     body = { ...writer.build(input, r.output), review: { mixed_quality: false, unresolved: [], notes: r.critic.notes ?? [] } };
   } catch (e) {
-    // D202: a brief that fails review twice is kept as mixed quality with the unresolved points, for the user to judge;
-    // the pipeline goes on. Only a draft that the writer's own code checks rejected (no draft) stops the company.
-    if (!(e instanceof AgentNeedsHumanError) || e.agent !== writer.def.id || e.draft === undefined) throw e;
-    body = { ...writer.build(input, e.draft as never), review: { mixed_quality: true, unresolved: e.reasons, notes: [] } };
+    // D202: a brief the reviewer fails twice is kept as mixed quality with the unresolved points, for the user to judge;
+    // the pipeline goes on. A draft that the writer's own code checks rejected stops the company (audit A3): it may
+    // hold an invented quote or a changed number, so it is never released.
+    const draft = releasableDraft(e, writer.def.id);
+    if (!(e instanceof AgentNeedsHumanError) || draft === undefined) throw e;
+    body = { ...writer.build(input, draft as never), review: { mixed_quality: true, unresolved: e.reasons, notes: [] } };
     await audit(deps.db, a.userId, "assignment.mixed_quality", "user_companies", a.userCompanyId, { reasons: e.reasons });
   }
   const { data: latest } = await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle();

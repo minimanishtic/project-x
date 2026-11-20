@@ -8,7 +8,7 @@ import { detectAts } from "@app/integrations/jobs";
 import {
   capterraReviews, companyPeople, crawl, g2Reviews, g2ReviewsFallback, g2ReviewsThird, googleAds, googleAdsFallback, googleSearch,
   hackerNews, homepage, linkedinAds, linkedinAdsById, linkedinAdsByName, linkedinCompany, linkedinCompanyPosts, linkedinCompanyPostsFallback, metaAds, metaAdsByPage, personPosts,
-  personPostsFallback, personComments, personProfiles, personProfilesFallback, companyRecruiters, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, socialFromSearch, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
+  personPostsFallback, personComments, personProfiles, personProfilesFallback, companyRecruiters, plainGet, reddit, redditLite, reviewSiteUrls, runNeed, isAbsence, socialFromSearch, siteLinks, socialLinks, softwareReviews, trustRadiusReviews,
   wayback, webFetch, xPosts, xPostsFallback, youtube, youtubeFallback,
   type NeedSpec, type Person, type ToolCall, type ToolEnv,
 } from "@app/integrations/research";
@@ -160,8 +160,9 @@ export async function collectCompanySays(d: ResearchDeps, t: CompanyTarget, link
     },
   ];
   const page: NeedResult = linkedinPage
-    ? { need: "linkedin_company_page", collector: c, minimum: 1, items: [linkedinPage], attempts: [{ tool: "harvestapi/linkedin-company", layer: 1, status: "ok", usable: 1, returned: 1, cost_usd: 0, error: null }], absence: null }
-    : { need: "linkedin_company_page", collector: c, minimum: 1, items: [], attempts: [], absence: `searched ${t.linkedin_url ? "harvestapi/linkedin-company" : "no tool (LinkedIn company page not found on the homepage)"}: nothing found` };
+    ? { need: "linkedin_company_page", collector: c, minimum: 1, items: [linkedinPage], attempts: [{ tool: "harvestapi/linkedin-company", layer: 1, status: "ok", usable: 1, returned: 1, cost_usd: 0, error: null }], absence: null, unchecked: null }
+    : // Audit O1: no page in hand says nothing about the company, so this is a gap and never "nothing found".
+      { need: "linkedin_company_page", collector: c, minimum: 1, items: [], attempts: [], absence: null, unchecked: `not checked: ${t.linkedin_url ? "LinkedIn company page could not be read (harvestapi/linkedin-company)" : "LinkedIn company page not found on the homepage"}` };
   return { collector: c, needs: [page, ...(await Promise.all(specs.map(runNeed)))] };
 }
 
@@ -456,8 +457,8 @@ export async function collectPeople(d: ResearchDeps, t: CompanyTarget, postsFor 
   const { env } = d;
   const c = "people" as const;
   if (!t.linkedin_url) {
-    const absence = "searched no tool (LinkedIn company page not found on the homepage): nothing found";
-    const empty = (need: string): NeedResult => ({ need, collector: c, minimum: 1, items: [], attempts: [], absence });
+    // Audit O1: nothing was searched, so there is no "nothing found" to report.
+    const empty = (need: string): NeedResult => ({ need, collector: c, minimum: 1, items: [], attempts: [], absence: null, unchecked: "not checked: LinkedIn company page not found on the homepage" });
     return { collector: c, needs: [empty("people_posts"), empty("people_profiles"), empty("people_comments")], people: [], recruiters: [], peopleNote: "LinkedIn company page not found" };
   }
   const { people, max, found, rec } = await findPeople(env, { name: t.name, linkedin_url: t.linkedin_url, employee_count: t.employee_count });
@@ -472,8 +473,9 @@ export async function collectPeople(d: ResearchDeps, t: CompanyTarget, postsFor 
   return { collector: c, needs: [posts, profiles, comments], people, recruiters: rec.people, peopleNote: note };
 }
 
+/** The "searched X: nothing found" lines the readers and writers are given. Only real absences (audit O1). */
 export function absences(outputs: CollectorOutput[]): string[] {
-  return outputs.flatMap((o) => o.needs.filter((n) => n.absence).map((n) => `${n.need}: ${n.absence}`));
+  return outputs.flatMap((o) => o.needs.filter(isAbsence).map((n) => `${n.need}: ${n.absence}`));
 }
 
 export type { CallContext };

@@ -46,8 +46,13 @@ export const NeedResult = z.object({
   minimum: z.number().int(),
   items: z.array(EvidenceItem),
   attempts: z.array(NeedAttempt),
-  /** "searched X, Y, Z: nothing found" when every layer came back empty; null otherwise. */
+  /**
+   * "searched X, Y: nothing found" only when no item was kept and every tool that was tried ran and came back empty or
+   * thin. Null otherwise. An absence can be used as a finding, so a failed or skipped tool never produces one (audit O1).
+   */
   absence: z.string().nullable(),
+  /** Why nothing is known for this need when it is not an absence: tools that failed or were skipped, or no tool could run. */
+  unchecked: z.string().nullable().default(null),
 });
 export type NeedResult = z.infer<typeof NeedResult>;
 

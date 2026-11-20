@@ -8,6 +8,7 @@ import {
   type AssignmentSettings, type BriefCheck, type CanonicalCv, type EngineConfig, type Seniority,
 } from "@app/schemas";
 import { quoted, type AgentDef } from "./framework";
+import { quotedPassages, wordsOnly } from "./quotes";
 
 export const ASSIGNMENT_MAX_WORDS = 450; // one page
 export const NEXT_90_DAYS_MAX_WORDS = 100; // KB §Q8 optional 30/60/90 (D186)
@@ -136,7 +137,7 @@ Rules:
 export const A8BriefWriter: AgentDef<A8Input, A8BriefOutput> = {
   id: "A8",
   name: "Assignment Writer (brief)",
-  promptVersion: "a8-brief-v7",
+  promptVersion: "a8-brief-v8",
   tier: "top",
   effort: "high",
   input: A8Input,
@@ -172,7 +173,8 @@ Sections:
 Rules:
 - All sections together between ${s.min_words ?? 0} and ${s.max_words} words (the note is not counted).
 - Company facts come only from the cited claims.
-- Quotation marks mean exact words from a claim: anything in quotes must appear word for word in a claim you cite.
+- Quotation marks mean the source's exact words: quote only what a claim you cite itself has in quotation marks, word
+  for word. The rest of a claim is a researcher's summary: report it in your own words, never in quotation marks.
   Your own copy (for example in the sample asset) never goes in quotation marks. Code checks every quote.
 - In why_now, what_you_do_well and what_i_see, every sentence with a number, date or quote carries its claim id.
 - When a claim carries an "evidence" label, write within it: a single review, thread, post or job posting supports only
@@ -189,6 +191,10 @@ ${checklist.map((x) => `- ${x.text}\n  How: ${x.how}`).join("\n")}` : ""}`;
   },
   user: userPrompt,
   check: (i, o, engine) => checkBrief(i, o, assignmentSettings(engine)),
+  repair: (i, o) => {
+    const fixed = unquoteResearcherWording(i, o);
+    return fixed ? { output: fixed, notes: ["quotation marks removed from the researcher's wording"] } : null;
+  },
 };
 
 export function checkAssignment(i: A8Input, o: A8Output): string[] {
@@ -200,42 +206,68 @@ export function checkAssignment(i: A8Input, o: A8Output): string[] {
   return errors;
 }
 
-/** Lower case, straight quotes, single spaces, no edge punctuation: for comparing a quote with a claim's text. */
-function normQuote(t: string): string {
-  return t
-    .toLowerCase()
-    .replace(/[\u2018\u2019\u201a\u2032]/g, "'")
-    .replace(/[\u201c\u201d\u201e\u2033]/g, '"')
-    .replace(/\u2026|\.\.\./g, " ")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s"'.,;:!?()-]+|[\s"'.,;:!?()-]+$/g, "");
-}
-
 /** Quoted passages of 3 or more words (curly or straight double quotes). */
 export function quotedSpans(text: string): string[] {
   return [...text.matchAll(/[\u201c"]([^\u201c\u201d"]{2,}?)[\u201d"]/g)].map((m) => m[1]!.trim()).filter((q) => q.split(/\s+/).length >= 3);
 }
 
+/** Where a brief keeps prose: every string a quote could sit in, with a way to write it back. */
+function briefTexts(o: A8BriefOutput): string[] {
+  return [...Object.values(o.sections), ...Object.values(o.headings), ...o.hypotheses.flatMap((h) => Object.values(h)), o.note];
+}
+
+type QuoteVerdict = { ok: true } | { ok: false; kind: "researcher_wording" | "uncited" | "nowhere"; claimId?: string };
+
 /**
- * D200: every quote must appear word for word in a claim the brief cites. Catches quotes the writer made up or
- * paraphrased (Databricks sandbox: "Will only engineers be able to use it?" was in no source).
+ * D200 and audit A2: a quote in the brief must be the source's own words. A claim's passages in quotation marks were
+ * checked against the source page when the claim was built (claimsFromItems); the rest of a claim is the researcher's
+ * summary. So the quote must sit inside a quoted passage of a claim the brief cites.
+ */
+function judgeQuote(i: A8Input, citedIds: string[], q: string): QuoteVerdict {
+  const n = wordsOnly(q);
+  const inPassage = (text: string) => quotedPassages(text).some((p) => wordsOnly(p).includes(n));
+  const cited = i.brief.claims.filter((c) => citedIds.includes(c.id));
+  if (cited.some((c) => inPassage(c.text))) return { ok: true };
+  const paraphrased = cited.find((c) => wordsOnly(c.text).includes(n));
+  if (paraphrased) return { ok: false, kind: "researcher_wording", claimId: paraphrased.id };
+  const elsewhere = i.brief.claims.find((c) => inPassage(c.text)) ?? i.brief.claims.find((c) => wordsOnly(c.text).includes(n));
+  return elsewhere ? { ok: false, kind: "uncited", claimId: elsewhere.id } : { ok: false, kind: "nowhere" };
+}
+
+/**
+ * Catches quotes the writer made up or paraphrased (Databricks sandbox: "Will only engineers be able to use it?" was
+ * in no source) and quotes of the researcher's summary presented as the source's words (audit A2).
  */
 export function checkQuotes(i: A8Input, o: A8BriefOutput): string[] {
-  const cited = i.brief.claims.filter((c) => o.citation_claim_ids.includes(c.id)).map((c) => normQuote(c.text));
-  const all = i.brief.claims.map((c) => ({ id: c.id, text: normQuote(c.text) }));
-  const text = [...Object.values(o.sections), ...Object.values(o.headings), ...o.hypotheses.flatMap((h) => Object.values(h)), o.note].join("\n");
   const errors: string[] = [];
-  for (const q of new Set(quotedSpans(text))) {
-    const n = normQuote(q);
-    if (cited.some((c) => c.includes(n))) continue;
-    const elsewhere = all.find((c) => c.text.includes(n));
+  for (const q of new Set(quotedSpans(briefTexts(o).join("\n")))) {
+    const v = judgeQuote(i, o.citation_claim_ids, q);
+    if (v.ok) continue;
     errors.push(
-      elsewhere
-        ? `the quote "${q}" is in claim ${elsewhere.id}, which the brief does not cite: cite it or drop the quote`
-        : `the quote "${q}" is not word for word in any claim: quote the source exactly, or remove the quotation marks and say it in your own words as yours`,
+      v.kind === "researcher_wording"
+        ? `the words "${q}" are the researcher's wording in claim ${v.claimId}, not a quotation from the source: remove the quotation marks, or quote only what that claim itself has in quotation marks`
+        : v.kind === "uncited"
+          ? `the quote "${q}" is in claim ${v.claimId}, which the brief does not cite: cite it or drop the quote`
+          : `the quote "${q}" is not word for word in any claim: quote the source exactly, or remove the quotation marks and say it in your own words as yours`,
     );
   }
   return errors;
+}
+
+/**
+ * Code repair (audit A2): takes the quotation marks off passages that are the researcher's wording in a cited claim.
+ * The sentence then reports what the claim says without presenting it as the source's exact words. Nothing is added
+ * and a quote that is in no claim is left alone, so a made-up quote still fails the checks. Null when nothing changed.
+ */
+export function unquoteResearcherWording(i: A8Input, o: A8BriefOutput): A8BriefOutput | null {
+  const targets = [...new Set(quotedSpans(briefTexts(o).join("\n")))].filter((q) => {
+    const v = judgeQuote(i, o.citation_claim_ids, q);
+    return !v.ok && v.kind === "researcher_wording";
+  });
+  if (!targets.length) return null;
+  const strip = (text: string) => targets.reduce((t, q) => t.replaceAll(new RegExp(`[\\u201c"]\\s*${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[\\u201d"]`, "g"), q), text);
+  const each = <T extends Record<string, string>>(r: T): T => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, strip(v)])) as T;
+  return { ...o, sections: each(o.sections), headings: each(o.headings), hypotheses: o.hypotheses.map((h) => each(h as Record<string, string>) as typeof h), note: strip(o.note) };
 }
 
 /** A claim reference, alone or grouped: [c1], [c1, c2], (c1; c2). Writers group them (Databricks run, 2026-10-29). */
