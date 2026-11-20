@@ -28,10 +28,12 @@ describe("eval runner", () => {
 
   it("catches an invented metric in a tailored CV (the check is real)", async () => {
     const r = await runEval({ fn: "product", llm: new InflatingLlm(), mode: "demo", now, limit: 1, companiesPerProfile: 1 });
-    // A10's own fact-lock check rejects the draft twice, so the run stops for human review before the eval check.
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]!.message).toMatch(/A10 needs human review: .*numbers changed/);
-    expect(r.checks.find((c) => c.name === "pipeline completed")?.pass).toBe(false);
+    // A10's fact-lock check rejects the inflated bullet twice; code then puts the CV's own wording back (audit A1), so
+    // the run goes on and the invented figure is nowhere in the CV that comes out.
+    expect(r.errors).toEqual([]);
+    expect(r.checks.find((c) => c.name === "tailored CV passes fact-lock")?.pass).toBe(true);
+    expect(r.checks.find((c) => c.name === "tailored CV: code put the CV's own wording back")?.detail).toMatch(/bullet 0:0 put back/);
+    expect(r.items.find((i) => i.type === "cv")!.content).not.toContain("999");
   });
 
   it("renders a blind report and an empty score sheet", async () => {

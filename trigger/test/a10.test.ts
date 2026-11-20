@@ -25,10 +25,25 @@ describe("A10 CV Tailor under fact-lock", () => {
     expect(r.attempts).toBe(1);
   });
 
-  it("retries with the fact-lock errors, then sends to a human if it invents again", async () => {
+  it("retries with the fact-lock errors; if it invents again, code puts the CV's own wording back (audit A1)", async () => {
+    const bad = { ...tailored("Lifted checkout conversion by 35% across 5M monthly users."), headline: "VP Product, ex-Google" };
+    const llm = new ScriptedLlm({ A10: [bad, bad] });
+    const r = await runAgent(A10CvTailor, input, { llm, engine, call });
+    expect(llm.requests[1]!.userTail).toMatch(/numbers changed/);
+    expect(llm.requests[1]!.userTail).toMatch(/headline uses words that are not in the CV: vp, ex, google/);
+    expect(r.output.roles[0]!.bullets[0]!.text).toBe(r1.bullets[0]!.text);
+    expect(r.output.headline).toBe(SYNTHETIC_CV.headline ?? r1.title);
+    expect(r.repaired).toEqual(["headline put back to the CV's own", "bullet 0:0 put back to the CV's own wording"]);
+    // The second role's bullet passed the lock and is kept as the model wrote it.
+    expect(r.output.roles[1]!.bullets[0]!.text).toBe(r2.bullets[0]!.text);
+  });
+
+  it("still sends to a human when code cannot fix it: the CV's own bullets do not fit the page", async () => {
+    const long = { ...SYNTHETIC_CV, roles: SYNTHETIC_CV.roles.map((r, i) => (i === 0 ? { ...r, bullets: r.bullets.map((b, j) => (j === 0 ? { ...b, text: `${b.text} ${"Kept the checkout running. ".repeat(140)}` } : b)) } : r)) };
     const bad = tailored("Lifted checkout conversion by 35% across 5M monthly users.");
     const llm = new ScriptedLlm({ A10: [bad, bad] });
-    await expect(runAgent(A10CvTailor, input, { llm, engine, call })).rejects.toBeInstanceOf(AgentNeedsHumanError);
-    expect(llm.requests[1]!.userTail).toMatch(/numbers changed/);
+    const e = await runAgent(A10CvTailor, { ...input, cv: long }, { llm, engine, call }).then(() => null, (x: unknown) => x);
+    expect(e).toBeInstanceOf(AgentNeedsHumanError);
+    expect((e as AgentNeedsHumanError).rejectedBy).toBe("code_checks");
   });
 });

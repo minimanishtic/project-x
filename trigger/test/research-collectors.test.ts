@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ApifyActorRunner, FreeSources, ToolEnv } from "@app/integrations/research";
-import type { CompanyTarget, EvidenceItem } from "@app/schemas";
+import { CachedResearch, type CompanyTarget, type EvidenceItem } from "@app/schemas";
 import { absences, collectBuyersSay, collectCompanySays, lookupPeople, mentions, peopleTarget, seniorityRank, within, type ResearchDeps } from "../src/research/collectors";
 import { sourceType } from "../src/research/engine-run";
 
@@ -63,6 +63,14 @@ describe("absences passed to the writers (audit O1)", () => {
       need("people_posts", [], "searched no tool (LinkedIn company page not found on the homepage): nothing found"),
     ];
     expect(absences([{ collector: "buyers_say", needs: stored }])).toEqual(["g2_reviews: searched a: nothing found"]);
+  });
+});
+
+describe("research cached before the audit fixes (O1, A2)", () => {
+  it("is not reused: its absences and quotes were never checked against the sources", () => {
+    const stored = { symptoms: [], claim_labels: {}, claim_types: {}, absences: [] };
+    expect(CachedResearch.safeParse({ ...stored, engine: "tools-v1" }).success).toBe(false);
+    expect(CachedResearch.safeParse({ ...stored, engine: "tools-v2" }).success).toBe(true);
   });
 });
 

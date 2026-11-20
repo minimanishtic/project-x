@@ -185,6 +185,7 @@ Rules:
   pages, ads and postings with their capture dates, buyers' own words, and what was searched for and not found.
 - If a clearest core skill is given, the sample asset still has to close the gap; among assets that do, prefer the listed types.
 - List the claim ids you relied on in citation_claim_ids.
+- No links or web addresses anywhere in your text. Code lists the sources from the claim ids you cite.
 ${checklist.length ? `
 Checklist. A reviewer checks the brief against every item below and fails it if any item is not met. Meet each one:
 ${checklist.map((x) => `- ${x.text}\n  How: ${x.how}`).join("\n")}` : ""}`;
@@ -192,14 +193,25 @@ ${checklist.map((x) => `- ${x.text}\n  How: ${x.how}`).join("\n")}` : ""}`;
   user: userPrompt,
   check: (i, o, engine) => checkBrief(i, o, assignmentSettings(engine)),
   repair: (i, o) => {
-    const fixed = unquoteResearcherWording(i, o);
-    return fixed ? { output: fixed, notes: ["quotation marks removed from the researcher's wording"] } : null;
+    const notes: string[] = [];
+    let fixed = o;
+    const unquoted = unquoteResearcherWording(i, fixed);
+    if (unquoted) {
+      fixed = unquoted;
+      notes.push("quotation marks removed from the researcher's wording");
+    }
+    if (checkLinks(fixed).length) {
+      const each = <T extends Record<string, string>>(r: T): T => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, stripLinks(v)])) as T;
+      fixed = { ...fixed, sections: each(fixed.sections), headings: each(fixed.headings), hypotheses: fixed.hypotheses.map((h) => each(h as Record<string, string>) as typeof h), note: stripLinks(fixed.note) };
+      notes.push("links removed from the text");
+    }
+    return notes.length ? { output: fixed, notes } : null;
   },
 };
 
 export function checkAssignment(i: A8Input, o: A8Output): string[] {
   const errors = checkCitations(i, o.citation_claim_ids);
-  errors.push(...checkWinNumbers(i, "matching_win", o.slots.matching_win));
+  errors.push(...checkWinNumbers(i, "matching_win", o.slots.matching_win), ...linkProblems(o.slots));
   const words = countWords(Object.values(o.slots).join(" "));
   if (words > ASSIGNMENT_MAX_WORDS) errors.push(`${words} words; keep it under ${ASSIGNMENT_MAX_WORDS}`);
   if (/—/.test(Object.values(o.slots).join(" "))) errors.push("remove em dashes");
@@ -270,6 +282,29 @@ export function unquoteResearcherWording(i: A8Input, o: A8BriefOutput): A8BriefO
   return { ...o, sections: each(o.sections), headings: each(o.headings), hypotheses: o.hypotheses.map((h) => each(h as Record<string, string>) as typeof h), note: strip(o.note) };
 }
 
+// A web address or a Markdown link. A site named in plain words ("on vanta.com") is not a link.
+const LINK = /\[([^\]]*)\]\(\s*[^)\s]+[^)]*\)|(?:https?:\/\/|www\.)[^\s)\]]+/gi;
+
+function linkProblems(fields: Record<string, string>): string[] {
+  return Object.entries(fields).flatMap(([name, text]) => {
+    const found = text.match(LINK);
+    return found ? [`${name} has a link (${found[0]}): remove it. Sources are listed by code from the claims you cite; the text itself carries no links`] : [];
+  });
+}
+
+/**
+ * Audit A7: no links in the brief's own text. The sources list is built by code from the cited claims; a link in a
+ * section can only come from the writer or from text planted in a page the research read.
+ */
+export function checkLinks(o: Pick<A8BriefOutput, "sections" | "headings" | "hypotheses" | "note">): string[] {
+  return linkProblems({ ...o.sections, headings: Object.values(o.headings).join("\n"), hypotheses: o.hypotheses.flatMap((h) => Object.values(h)).join("\n"), note: o.note });
+}
+
+/** Code repair: takes links out. A Markdown link keeps its label; a bare address is removed. Nothing is added. */
+export function stripLinks(text: string): string {
+  return text.replace(LINK, (_m, label: string | undefined) => label ?? "").replace(/[ \t]{2,}/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
+}
+
 /** A claim reference, alone or grouped: [c1], [c1, c2], (c1; c2). Writers group them (Databricks run, 2026-10-29). */
 const CLAIM_REF = /[[(]\s*c\d+(?:\s*[,;]\s*c\d+)*\s*[\])]/;
 
@@ -295,7 +330,7 @@ export function checkSentenceCitations(o: A8BriefOutput): string[] {
 
 export function checkBrief(i: A8Input, o: A8BriefOutput, s: AssignmentSettings): string[] {
   const errors = checkCitations(i, o.citation_claim_ids);
-  errors.push(...checkQuotes(i, o), ...checkSentenceCitations(o));
+  errors.push(...checkQuotes(i, o), ...checkSentenceCitations(o), ...checkLinks(o));
   errors.push(...checkWinNumbers(i, "who_i_am", o.sections.who_i_am));
   const words = sectionWords("kb_brief", briefSlots(o));
   if (words > s.max_words) errors.push(`${words} words; keep the brief to ${s.max_words} or fewer`);

@@ -19,6 +19,8 @@ export interface EngineRunResult {
   people: { name: string; title: string | null; profile_url: string }[];
   claims: TypedClaim[];
   droppedClaims: number;
+  /** Claims left out because their source item does not say them (audit A2), with the reason. Counted in droppedClaims. */
+  unsupportedClaims: { text: string; reason: string }[];
   symptoms: Symptom[];
   confirm: { queries: string[]; items: EvidenceItem[]; claims: TypedClaim[] };
   brief: Brief;
@@ -61,8 +63,9 @@ export function sourceType(c: { kind: string; source_url: string; need: string }
   return "third_party";
 }
 
-async function readCollector(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string, collector: CollectorId | "confirm", items: EvidenceItem[], absent: string[], now: Date, startId: number, focus: string | null = null, sink?: AgentResult<unknown>[]): Promise<{ claims: TypedClaim[]; dropped: number }> {
+async function readCollector(actx: (step: string) => AgentContext, company: { name: string; domain: string }, asOf: string, collector: CollectorId | "confirm", items: EvidenceItem[], absent: string[], now: Date, startId: number, focus: string | null = null, sink?: AgentResult<unknown>[]): Promise<{ claims: TypedClaim[]; dropped: number; unsupported: { text: string; reason: string }[] }> {
   const claims: TypedClaim[] = [];
+  const unsupported: { text: string; reason: string }[] = [];
   let dropped = 0;
   for (const [n, batch] of batchItems(items).entries()) {
     const a14 = await runAgent(
@@ -71,11 +74,13 @@ async function readCollector(actx: (step: string) => AgentContext, company: { na
       actx(`research:read:${collector}:${n + 1}`),
     );
     sink?.push(a14);
-    const r = claimsFromItems(a14.output.claims, items, now, startId + claims.length);
+    // The company's own name is not a figure even when it carries a digit ("6sense").
+    const r = claimsFromItems(a14.output.claims, items, now, startId + claims.length, { ignore: [company.name, company.domain] });
     claims.push(...r.claims.map((c) => ({ ...c, collector })));
     dropped += r.dropped;
+    unsupported.push(...r.unsupported.map((u) => ({ text: u.text, reason: u.reason })));
   }
-  return { claims, dropped };
+  return { claims, dropped, unsupported };
 }
 
 export async function runResearchEngine(
@@ -101,6 +106,7 @@ export async function runResearchEngine(
 
   log("read: evidence reader per collector");
   const claims: TypedClaim[] = [];
+  const unsupported: { text: string; reason: string }[] = [];
   let dropped = 0;
   for (const col of collectors) {
     // Search results are leads; their fetched pages are read instead (D192).
@@ -109,9 +115,10 @@ export async function runResearchEngine(
     const r = await readCollector(actx, company, asOf, col.collector, items, absent.filter((x) => col.needs.some((n) => x.startsWith(`${n.need}:`))), input.now, claims.length + 1, null, input.sink);
     claims.push(...r.claims);
     dropped += r.dropped;
+    unsupported.push(...r.unsupported);
   }
 
-  log(`symptoms from ${claims.length} claims`);
+  log(`symptoms from ${claims.length} claims (${unsupported.length} dropped: not in their source)`);
   const typed = claims.map((cl) => ({ id: cl.id, section: cl.section, text: cl.text, observed_at: cl.observed_at, source_type: sourceType(cl, input.domain), source_url: cl.source_url }));
   const a15 = await runAgent(A15SymptomLister, { company, as_of: asOf, claims: typed, absences: absent }, actx("research:symptoms"));
   input.sink?.push(a15);
@@ -161,6 +168,7 @@ export async function runResearchEngine(
       const r = await readCollector(actx, company, asOf, "confirm", confirmItems, [], input.now, claims.length + 1, focus, input.sink);
       confirmClaims = r.claims;
       dropped += r.dropped;
+      unsupported.push(...r.unsupported);
     }
   }
 
@@ -179,6 +187,7 @@ export async function runResearchEngine(
     people: [...p.people, ...p.recruiters].map((x) => ({ name: x.name, title: x.title, profile_url: x.profile_url })),
     claims: all,
     droppedClaims: dropped,
+    unsupportedClaims: unsupported,
     symptoms,
     confirm: { queries, items: confirmItems, claims: confirmClaims },
     brief,

@@ -103,7 +103,9 @@ export type Symptom = z.infer<typeof Symptom>;
  * research is reused for 14 days and only the pick against a CV runs again. The web app reads the brief fields only.
  */
 export const CachedResearch = z.object({
-  engine: z.literal("tools-v1"),
+  // v2 (2026-11-21, audit O1 and A2): absences come only from searches that ran, and every claim's quotes, numbers and
+  // dates were checked against its source item. Research stored as v1 does not parse, so it is collected again.
+  engine: z.literal("tools-v2"),
   symptoms: z.array(Symptom),
   claim_labels: z.record(z.string(), z.string()),
   claim_types: z.record(z.string(), z.string()),

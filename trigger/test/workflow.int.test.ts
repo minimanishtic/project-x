@@ -279,7 +279,7 @@ describe("campaign workflow (headless, demo model)", () => {
       company_domain: "cached.example", company_tier: "startup", verdict: "worth_it", verdict_summary: "", limited_sources: false, dropped_claims: 0, generated_at: "2026-10-03T00:00:00Z",
       claims: [claim("c1", "product_signals", "The pricing page lists no customer names.", "https://cached.example/pricing"), claim("c2", "product_signals", "A G2 reviewer asked for proof of ROI.", "https://www.g2.com/products/cached/reviews/1")],
       research: {
-        engine: "tools-v1",
+        engine: "tools-v2",
         symptoms: [{ statement: "Proof is thin at evaluation.", claim_ids: ["c1", "c2"], source_types: ["company_site", "customer_voice"], evidence_level: "inferred", innocent_alternative: "Proof lives in sales decks.", confirm_queries: [] }],
         claim_labels: { c1: "company page: first-hand", c2: "one buyer review (customer_voice): can start a hypothesis, never proves one alone" },
         claim_types: { c1: "company_site", c2: "customer_voice" },
@@ -305,7 +305,7 @@ describe("campaign workflow (headless, demo model)", () => {
     expect((await pgc.query(`select status from user_companies where id=$1`, [first.id])).rows[0].status).toBe("await_g3");
     expect((await pgc.query(`select count(*)::int n from audit_log where action='assignment.mixed_quality' and entity_id=$1`, [first.id])).rows[0].n).toBe(1);
     // The cached research is kept for the next user.
-    expect((await pgc.query(`select brief_json->'research'->>'engine' e from companies where id=$1`, [first.company_id])).rows[0].e).toBe("tools-v1");
+    expect((await pgc.query(`select brief_json->'research'->>'engine' e from companies where id=$1`, [first.company_id])).rows[0].e).toBe("tools-v2");
   }, 60_000);
 
   it("stops a company before any Claude spend when the Apify account has no room left this month (V8, 2026-10-30)", async () => {

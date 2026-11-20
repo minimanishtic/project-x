@@ -468,6 +468,8 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
             { ...actx, call: { ...actx.call, step: "cv" } },
           );
           runs.push(t);
+          // Audit A1: what code put back to the CV's own wording when the tailoring failed the fact lock twice.
+          if (t.repaired?.length) await audit(deps.db, userId, "cv.reverted_to_source", "roles", roleId, { notes: t.repaired });
           const { factLock } = await import("@app/core");
           const lock = factLock(profile.cv, t.output);
           if (lock.errors.length) throw new AgentNeedsHumanError("A10", lock.errors);
@@ -655,6 +657,8 @@ async function writeAssignment(
   try {
     const r = await runWithCritic(writer.def, input, { ...actx, call: { ...actx.call, step: "assignment" } }, critic);
     a.runs.push(r);
+    // Audit A2, A7: what code took out when the writer's draft failed its code checks twice.
+    if (r.repaired?.length) await audit(deps.db, a.userId, "assignment.repaired_by_code", "user_companies", a.userCompanyId, { notes: r.repaired });
     promptVersion = r.promptVersion;
     body = { ...writer.build(input, r.output), review: { mixed_quality: false, unresolved: [], notes: r.critic.notes ?? [] } };
   } catch (e) {
@@ -711,13 +715,17 @@ async function research(
       const r = await runResearchEngine(tools, step, { name: company.name, domain: company.domain, profile: summary, now, sink: runs });
       brief = r.brief;
       synth = {
-        engine: "tools-v1",
+        engine: "tools-v2",
         symptoms: r.symptoms,
         claim_labels: Object.fromEntries(r.claims.map((c) => [c.id, evidenceLabel(c, company.domain)])),
         claim_types: Object.fromEntries(r.claims.map((c) => [c.id, sourceType(c, company.domain)])),
         absences: r.absences,
       };
       await saveBrief(deps.db, company.id, { ...brief, research: synth }, now);
+      // Audit A2: claims the reader wrote that their source does not say, kept for diagnosis (they are in no brief).
+      if (r.unsupportedClaims.length && actx.call.userId) {
+        await audit(deps.db, actx.call.userId, "research.claims_unsupported", "companies", company.id, { count: r.unsupportedClaims.length, kept: r.claims.length, sample: r.unsupportedClaims.slice(0, 20) });
+      }
       // D211: the people found are kept as contacts (source linkedin) for the contacts step.
       await saveCompanyPeople(deps.db, company.id, r.people, now);
       return { brief, synthesis: { symptoms: synth.symptoms, claim_labels: synth.claim_labels, absences: synth.absences }, problems: r.problems };

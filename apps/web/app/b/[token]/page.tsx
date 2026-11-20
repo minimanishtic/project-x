@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { adminDb } from "@/lib/admin-db";
 import { briefForToken, parseBrief } from "@/lib/brief-link";
+import { sourceLinks } from "@/lib/brief-links";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Brief", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-/** Turns bare URLs into links; everything else stays plain text. */
+/** Links the addresses in the code-built sources list; every other address stays plain text (audit A7). */
 function linked(text: string): ReactNode[] {
-  return text.split(/(https?:\/\/[^\s)]+)/g).map((part, i) =>
-    /^https?:\/\//.test(part) ? <a key={i} href={part} rel="noopener noreferrer nofollow" className="break-all underline">{part}</a> : part,
+  return sourceLinks(text).map((part, i) =>
+    typeof part === "string" ? part : <a key={i} href={part.href} rel="noopener noreferrer nofollow" className="break-all underline">{part.href}</a>,
   );
 }
 

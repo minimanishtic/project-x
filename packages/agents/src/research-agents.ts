@@ -51,7 +51,7 @@ export function renderItems(items: EvidenceItem[], offset: number): string {
 export const A14EvidenceReader: AgentDef<A14Input, A14Output> = {
   id: "A14",
   name: "Evidence Reader",
-  promptVersion: "a14-v1",
+  promptVersion: "a14-v2",
   tier: "mid",
   input: A14Input,
   output: A14Output,
@@ -64,6 +64,8 @@ Rules:
 - ${engine.research_rules.map((r) => r.text).join("\n- ")}
 - Each claim is one fact from one item, in plain words, with the item's number in "item". Never combine items in one claim.
 - Say what the item shows, not what it means. Quote buyer and company wording where the exact words matter (category names, complaints, promises).
+- Quotation marks, double or single, mean the item's exact words. Copy them letter for letter and mark a cut with "...". Never put your own summary, a corrected or translated version, a table you describe, or words from another item in quotation marks. Code compares every quoted passage with the item and drops the claim when it differs.
+- Every number and date in a claim must be written in that item. Do not count, add up or estimate, and do not bring in a figure from another item to compare. Code drops a claim with a number its item does not have.
 - Reviews, Reddit threads and single posts: state them as "a G2 reviewer (role, company size) said ..." so the reader can weigh them; never generalise one into a trend.
 - observed_at: leave null when the item header has a date. When the header says "date unknown", give the publication or event date written in the item text (YYYY-MM-DD), or null if there is none; current pages with no date are dated by code with the fetch date.
 - Skip items that are about a different company with a similar name, are boilerplate (navigation, cookie text, legal), or say nothing about positioning, buyers, investment or problems.

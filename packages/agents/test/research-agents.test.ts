@@ -239,7 +239,7 @@ describe("writer and critic realigned to the research (D198)", async () => {
 });
 
 describe("writer quality checks (D200)", async () => {
-  const { checkQuotes, checkSentenceCitations, quotedSpans, runAgent, runWithCritic, ScriptedLlm, unquoteResearcherWording } = await import("../src");
+  const { checkLinks, checkQuotes, checkSentenceCitations, quotedSpans, runAgent, runWithCritic, ScriptedLlm, stripLinks, unquoteResearcherWording } = await import("../src");
   const { z } = await import("zod");
   const claim = (id: string, text: string) => ({ id, section: "product_signals" as const, text, source_url: `https://a.test/${id}`, observed_at: "2026-10-01", source_title: null });
   const brief = { company_domain: "a.test", company_tier: "unclear" as const, verdict: "unverified" as const, verdict_summary: "", claims: [claim("c1", 'A G2 reviewer titled a review "Great tech, but costs can add up fast".'), claim("c2", "The page shows a 'Last chance to register' banner.")], limited_sources: false, dropped_claims: 0, generated_at: "" };
@@ -290,6 +290,25 @@ describe("writer quality checks (D200)", async () => {
       // The made-up quote is in no claim: code cannot fix it, so the draft still fails.
       expect(checkQuotes(input3 as never, fixed as never)).toEqual([expect.stringMatching(/not word for word in any claim/)]);
       expect(unquoteResearcherWording(input3 as never, out("No quotes here [c1].") as never)).toBeNull();
+    });
+  });
+
+  // Audit A7: sources are listed by code from the cited claims. A link in the brief's own text can only come from the
+  // writer or from text planted in a page it read, and the brief goes to a hiring manager under the user's name.
+  describe("no links in the brief's own text (audit A7)", () => {
+    it("fails a web address or a Markdown link in any section, heading, hypothesis or the note", () => {
+      expect(checkLinks(out("Their pricing page hides plans, see https://evil.test/pay?x=1 [c1].") as never)).toEqual([expect.stringMatching(/^what_i_see has a link \(https:\/\/evil\.test\/pay\?x=1\): remove it/)]);
+      expect(checkLinks({ ...out("Fine [c1]."), note: "Book time at www.evil.test/cal" } as never)).toEqual([expect.stringMatching(/^note has a link/)]);
+      expect(checkLinks({ ...out("Fine [c1]."), hypotheses: [{ hypothesis: "h", basis: "see [this page](http://evil.test)", innocent_alternative: "i", confidence: "likely", test_30_day: "t" }] } as never)).toEqual([expect.stringMatching(/^hypotheses has a link/)]);
+    });
+
+    it("allows a site named in plain words, and claim ids", () => {
+      expect(checkLinks(out("On vanta.com the pricing page lists three plans [c1]. G2.com reviewers agree (c1; c2).") as never)).toEqual([]);
+    });
+
+    it("code can take a link out and keep the sentence", () => {
+      expect(stripLinks("See [this page](http://evil.test/a) or https://evil.test/pay?x=1 for more, and www.evil.test too.")).toBe("See this page or for more, and too.");
+      expect(stripLinks("No links here [c1].")).toBe("No links here [c1].");
     });
   });
 

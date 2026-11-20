@@ -135,6 +135,7 @@ export async function runEval(opts: {
         const a10 = await runAgent(A10CvTailor, { cv: p.cv, role: { title: kept[0]!.title, company: pick.company.name, description: kept[0]!.description }, jd_keywords: [], company_tier: brief.company_tier }, actx);
         const lock = factLock(p.cv, a10.output);
         check(p.id, "tailored CV passes fact-lock", lock.errors.length === 0, lock.errors.join("; "));
+        if (a10.repaired?.length) check(p.id, "tailored CV: code put the CV's own wording back", true, a10.repaired.join("; "));
         item(p.id, "cv", [a10.output.headline, a10.output.summary, ...a10.output.roles.flatMap((r) => [`${r.title}, ${r.employer}`, ...r.bullets.map((b) => `- ${b.text}`)])].join("\n"));
 
         const people = [{ apollo_id: "e1", first_name: "Jordan", title: "VP Product" }, { apollo_id: "e2", first_name: "Sam", title: "Product Recruiter" }];

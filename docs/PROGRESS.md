@@ -463,3 +463,19 @@ Status: L9 complete; V8 waits for Manish's review at Gate 5 (V9).
 - Cost: $0.48 on staging from the usage ledger (Claude $0.2624 in 23 calls, Apify $0.2218 in 16 calls).
 - Not verified: the Gate 5 and pipeline screens on staging; whether the drafts read well to Manish; the messages have not been sent to anyone.
 - Open: Q62, Q63, Q64, Q57.
+
+## H1 truth guardrails (audit fixes): 2026-11-21
+Status: complete in code; not yet run live
+Built:
+- O1: `packages/integrations/src/research/layers.ts` (`isAbsence`, `unchecked`), `trigger/src/research/collectors.ts`.
+- A3: `packages/agents/src/framework.ts` (`rejectedBy`, `releasableDraft`), `trigger/src/workflow.ts`.
+- A2: `packages/agents/src/research-agents.ts` (`unsupportedByItem`), `packages/agents/src/quotes.ts`, `packages/agents/src/a8-assignment-writer.ts` (`checkQuotes`, `unquoteResearcherWording`); research cache `tools-v2`; prompts a14-v2, a8-brief-v8.
+- A1: `packages/core/src/facts.ts` (number reader), `packages/core/src/factlock.ts` (`factLock`, `revertToSource`); prompt a10-v2.
+- A7: `checkLinks`, `stripLinks` in the brief writer; `apps/web/lib/brief-links.ts` for the public brief page; data fence escaped in any letter case.
+- Code repair as a last resort: `AgentDef.repair` in the framework; audit rows `cv.reverted_to_source`, `assignment.repaired_by_code`, `research.claims_unsupported`.
+Exit checks: `pnpm verify` exit 0 (490 unit, 209 integration); `pnpm evals` product 310/310, pmm 350/350 (demo model). Each fix has a test that feeds a bad draft and expects a stop or a revert; each was seen failing on the old code first.
+Measured offline on three saved research runs (no cost): the claim check drops 34 of 611 claims (5.6%); the ones looked at were altered quotes, figures the page does not have, and claims mixing two pages.
+Deviations from SPEC/PLAN: the code repair step (D218 f) is not in the audit's fix list.
+Not verified: no live run. How often the stricter checks send a draft back, and how the reader and writers follow the new prompt rules, are unknown until a paid run. CV tailoring has never run live (0 roles found in V8).
+Cost so far: none for H1.
+Needs from Manish before next phase: nothing. The Rillet and Mixpanel briefs at Gate 5 were written before these checks.
