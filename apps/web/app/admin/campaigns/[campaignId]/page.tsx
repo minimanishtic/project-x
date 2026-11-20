@@ -5,6 +5,7 @@ import { adminDb } from "@/lib/admin-db";
 import { closeCampaignAction, decideGateAction } from "../../actions";
 import { ActionForm } from "../../action-form";
 import { requireAdmin } from "@/lib/auth";
+import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function AdminCampaign({ params }: { params: Promise<{ camp
   await requireAdmin();
   const { campaignId } = await params;
   const db = adminDb();
-  const { data: c } = await db.from("campaigns").select("id, user_id, state, paused_reason, resume_state, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle();
+  const c = must(await db.from("campaigns").select("id, user_id, state, paused_reason, resume_state, budget_usd, counters_json, engine_version_id").eq("id", campaignId).maybeSingle(), "campaigns read");
   if (!c) notFound();
   const [{ data: gates }, { data: ucs }, cost] = await Promise.all([
     db.from("gates").select("id, kind, status, user_company_id, created_at").eq("campaign_id", campaignId).order("created_at"),

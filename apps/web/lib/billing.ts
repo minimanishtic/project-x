@@ -3,6 +3,7 @@ import type { Db } from "@app/integrations/db";
 import { snapshotFromSubscription, type Stripe, type SubscriptionSnapshot } from "@app/integrations/stripe";
 import type { HeaderSource, VerifiedWebhookEvent } from "@app/integrations/billing";
 import { ctxFor, hasActiveSubscription, resumeWaitingCampaigns, storeRazorpaySubscription, type RazorpayBillingDeps } from "@app/integrations/billing/events";
+import { must, soft } from "@app/integrations/db";
 
 // Razorpay webhook processing lives in @app/integrations/billing/events (shared with the Trigger.dev task, D129).
 export { handleRazorpayEvent, hasActiveSubscription, type RazorpayBillingDeps, type RazorpayOutcome } from "@app/integrations/billing/events";
@@ -45,7 +46,7 @@ export async function handleStripeEvent(deps: BillingDeps, event: Stripe.Event):
     return "processed";
   } catch (e) {
     // Let Stripe retry: remove the dedupe marker so the retry is processed.
-    await deps.db.from("processed_events").delete().eq("source", "stripe").eq("event_id", event.id);
+    soft(await deps.db.from("processed_events").delete().eq("source", "stripe").eq("event_id", event.id), "processed_events delete");
     throw e;
   }
 }
@@ -75,7 +76,7 @@ function userIdOf(event: Stripe.Event): string | null {
 async function upsertSubscription(db: Db, s: SubscriptionSnapshot): Promise<void> {
   let userId = s.userId;
   if (!userId) {
-    const { data } = await db.from("subscriptions").select("user_id").eq("stripe_customer_id", s.stripeCustomerId).maybeSingle();
+    const data = must(await db.from("subscriptions").select("user_id").eq("stripe_customer_id", s.stripeCustomerId).maybeSingle(), "subscriptions read");
     userId = data?.user_id ?? null;
   }
   if (!userId) throw new Error(`cannot map Stripe subscription ${s.stripeSubscriptionId} to a user`);
@@ -97,11 +98,11 @@ async function upsertSubscription(db: Db, s: SubscriptionSnapshot): Promise<void
 async function resumeUnpaidCampaigns(db: Db, completeToken: NonNullable<BillingDeps["completeToken"]>, s: SubscriptionSnapshot): Promise<void> {
   let userId = s.userId;
   if (!userId) {
-    const { data } = await db.from("subscriptions").select("user_id").eq("stripe_subscription_id", s.stripeSubscriptionId).maybeSingle();
+    const data = must(await db.from("subscriptions").select("user_id").eq("stripe_subscription_id", s.stripeSubscriptionId).maybeSingle(), "subscriptions read");
     userId = data?.user_id ?? null;
   }
   if (!userId) return;
-  const { data } = await db.from("campaigns").select("id, payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
+  const data = must(await db.from("campaigns").select("id, payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null), "campaigns read");
   for (const c of data ?? []) await completeToken(c.payment_token_id!, { paid: true, subscription: s.stripeSubscriptionId });
 }
 
@@ -120,7 +121,7 @@ const ENDED = new Set(["cancelled", "completed", "expired"]);
  */
 export async function startRazorpayCheckout(deps: RazorpayBillingDeps, userId: string): Promise<{ url: string } | { confirming: true; active: boolean } | { error: string; status: 409 }> {
   if (await hasActiveSubscription(deps.db, userId)) return { error: "Your subscription is already active.", status: 409 };
-  const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id").eq("user_id", userId).maybeSingle();
+  const row = must(await deps.db.from("subscriptions").select("provider, razorpay_subscription_id").eq("user_id", userId).maybeSingle(), "subscriptions read");
   if (row?.provider === "razorpay" && row.razorpay_subscription_id) {
     const current = await deps.provider.fetchSubscription(row.razorpay_subscription_id, ctxFor(userId, "billing-checkout"));
     if (current.checkoutUrl) return { url: current.checkoutUrl };
@@ -147,18 +148,18 @@ export async function startRazorpayCheckout(deps: RazorpayBillingDeps, userId: s
  * the user has no access then anyway (D125). Ended subscriptions have nothing to cancel.
  */
 export async function cancelRazorpayAtPeriodEnd(deps: RazorpayBillingDeps, userId: string): Promise<{ ok: true; immediate: boolean } | { error: string; status: 404 | 409 }> {
-  const { data: row } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, status, cancel_at_period_end").eq("user_id", userId).maybeSingle();
+  const row = must(await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, status, cancel_at_period_end").eq("user_id", userId).maybeSingle(), "subscriptions read");
   if (row?.provider !== "razorpay" || !row.razorpay_subscription_id) return { error: "No Razorpay subscription to cancel.", status: 404 };
   if (row.status === "active") {
     if (row.cancel_at_period_end) return { ok: true, immediate: false };
     await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: true }, ctxFor(userId, "billing-cancel"));
-    await deps.db.from("subscriptions").update({ cancel_at_period_end: true }).eq("user_id", userId);
+    must(await deps.db.from("subscriptions").update({ cancel_at_period_end: true }).eq("user_id", userId), "subscriptions update");
     return { ok: true, immediate: false };
   }
   if (["past_due", "unpaid", "paused"].includes(row.status)) {
     await deps.provider.cancelSubscription(row.razorpay_subscription_id, { atPeriodEnd: false }, ctxFor(userId, "billing-cancel"));
     // The subscription.cancelled webhook confirms it; set it now so the page reflects the cancel at once.
-    await deps.db.from("subscriptions").update({ status: "canceled", provider_status: "cancelled", cancel_at_period_end: false }).eq("user_id", userId);
+    must(await deps.db.from("subscriptions").update({ status: "canceled", provider_status: "cancelled", cancel_at_period_end: false }).eq("user_id", userId), "subscriptions update");
     return { ok: true, immediate: true };
   }
   return { error: "This subscription has already ended.", status: 409 };
@@ -176,9 +177,9 @@ export async function adminActivateSubscription(
   days = 30,
   now = new Date(),
 ): Promise<{ ok: true; until: string } | { error: string }> {
-  const { data: profile } = await deps.db.from("profiles").select("user_id").eq("user_id", userId).maybeSingle();
+  const profile = must(await deps.db.from("profiles").select("user_id").eq("user_id", userId).maybeSingle(), "profiles read");
   if (!profile) return { error: "User not found." };
-  const { data: before } = await deps.db.from("subscriptions").select("provider, status, current_period_end, needs_manual_renewal").eq("user_id", userId).maybeSingle();
+  const before = must(await deps.db.from("subscriptions").select("provider, status, current_period_end, needs_manual_renewal").eq("user_id", userId).maybeSingle(), "subscriptions read");
   const flagged = !!before?.needs_manual_renewal;
   const paidActive = !!before && before.provider !== "manual" && (await hasActiveSubscription(deps.db, userId, now));
   if (paidActive && !flagged) return { error: "This user already has an active paid subscription." };
@@ -189,17 +190,17 @@ export async function adminActivateSubscription(
     { onConflict: "user_id" },
   );
   if (error) throw new Error(`manual activation failed: ${error.message}`);
-  await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days, reason: flagged ? "amex_manual_renewal" : "admin_grant" } });
+  must(await deps.db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_activated", entity: "subscriptions", entity_id: userId, before_json: (before ?? null) as never, after_json: { until, days, reason: flagged ? "amex_manual_renewal" : "admin_grant" } }), "audit_log insert");
   if (deps.completeToken) await resumeWaitingCampaigns(deps.db, deps.completeToken, userId, { paid: true, manual: true });
   return { ok: true, until };
 }
 
 /** Ends a manual activation now (admin). Paid subscriptions are not touched. */
 export async function adminDeactivateManual(db: Db, adminId: string, userId: string, now = new Date()): Promise<{ ok: true } | { error: string }> {
-  const { data: before } = await db.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle();
+  const before = must(await db.from("subscriptions").select("provider, status, current_period_end").eq("user_id", userId).maybeSingle(), "subscriptions read");
   if (before?.provider !== "manual") return { error: "No manual activation to end." };
-  await db.from("subscriptions").update({ status: "canceled", current_period_end: now.toISOString() }).eq("user_id", userId);
-  await db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_deactivated", entity: "subscriptions", entity_id: userId, before_json: before as never });
+  must(await db.from("subscriptions").update({ status: "canceled", current_period_end: now.toISOString() }).eq("user_id", userId), "subscriptions update");
+  must(await db.from("audit_log").insert({ actor_id: adminId, subject_user_id: userId, action: "subscription.manual_deactivated", entity: "subscriptions", entity_id: userId, before_json: before as never }), "audit_log insert");
   return { ok: true };
 }
 
@@ -212,7 +213,7 @@ export async function adminDeactivateManual(db: Db, adminId: string, userId: str
 export async function acceptRazorpayWebhook(
   raw: string,
   headers: HeaderSource,
-  deps: { verify: (raw: string, headers: HeaderSource) => VerifiedWebhookEvent; start: (event: VerifiedWebhookEvent) => Promise<string> },
+  deps: { verify: (raw: string, headers: HeaderSource) => VerifiedWebhookEvent; start: (event: VerifiedWebhookEvent) => Promise<string>; report?: (e: unknown) => void },
 ): Promise<{ status: 200 | 400 | 500; body: Record<string, unknown>; event?: VerifiedWebhookEvent }> {
   let event: VerifiedWebhookEvent;
   try {
@@ -223,7 +224,9 @@ export async function acceptRazorpayWebhook(
   try {
     const run = await deps.start(event);
     return { status: 200, body: { received: true, run }, event };
-  } catch {
+  } catch (e) {
+    // Audit O8: a payment event whose processing could not be started is reported, not only answered with a 500.
+    deps.report?.(e);
     return { status: 500, body: { error: "Could not start processing; Razorpay will retry." }, event };
   }
 }

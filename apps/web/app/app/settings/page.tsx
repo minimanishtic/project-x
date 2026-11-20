@@ -5,6 +5,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { BillingButtons, DataControls, GmailDisconnect, TimezoneCapture } from "./settings-client";
+import { found, must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const gmailOn = serverEnv().GMAIL_SEND_ENABLED; // D167
   const user = await requireUser("/app/settings");
   const db = adminDb();
-  const { data: mailbox } = await db.from("mailboxes").select("email, status, connected_at, last_error").eq("user_id", user.id).maybeSingle();
-  const { data: profile } = await db.from("profiles").select("timezone").eq("user_id", user.id).single();
-  const { data: sub } = await db.from("subscriptions").select("provider, status, provider_status, current_period_end, cancel_at_period_end, needs_manual_renewal").eq("user_id", user.id).maybeSingle();
+  const mailbox = must(await db.from("mailboxes").select("email, status, connected_at, last_error").eq("user_id", user.id).maybeSingle(), "mailboxes read");
+  const profile = found(await db.from("profiles").select("timezone").eq("user_id", user.id).single(), "profiles read");
+  const sub = must(await db.from("subscriptions").select("provider, status, provider_status, current_period_end, cancel_at_period_end, needs_manual_renewal").eq("user_id", user.id).maybeSingle(), "subscriptions read");
   return (
     <main className="space-y-4">
       <PageTitle title="Settings" />

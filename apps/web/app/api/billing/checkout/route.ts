@@ -5,6 +5,7 @@ import { createServiceClient } from "@app/integrations/db";
 import { getUser } from "@/lib/auth";
 import { startRazorpayCheckout } from "@/lib/billing";
 import { razorpayAdapter } from "@/lib/razorpay-server";
+import { reportError } from "@/lib/report";
 
 export async function POST() {
   const user = await getUser();
@@ -15,7 +16,8 @@ export async function POST() {
     // The user has paid and Razorpay knows it; the page refreshes and shows the subscription as confirming or active (audit W1).
     if ("confirming" in r) return NextResponse.json({ confirming: true, active: r.active });
     return NextResponse.json({ error: r.error }, { status: r.status });
-  } catch {
+  } catch (e) {
+    reportError("billing.checkout", e);
     return NextResponse.json({ error: "Payments are not available right now. Try again later." }, { status: 503 });
   }
 }

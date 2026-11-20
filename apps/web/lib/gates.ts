@@ -3,13 +3,15 @@ import { hasActiveSubscription } from "@app/integrations/billing/events";
 import type { Db } from "@app/integrations/db";
 import type { CompleteToken } from "@app/integrations/trigger";
 import { GateDecision } from "@app/schemas";
+import { found, must, soft } from "@app/integrations/db";
 
 export type DecideResult =
   | { status: 200; body: { ok: true } }
   | { status: 400 | 402 | 404 | 409 | 502; body: { error: string } };
 
 export async function decideGate(
-  deps: { db: Db; completeToken: CompleteToken },
+  /** report: called with an error this function turns into an answer for the user (audit O8). */
+  deps: { db: Db; completeToken: CompleteToken; report?: (e: unknown) => void },
   userId: string,
   gateId: string,
   rawBody: unknown,
@@ -54,12 +56,13 @@ export async function decideGate(
   try {
     await deps.completeToken(gate.token_id, decision);
   } catch (e) {
-    await deps.db.from("gates").update({ status: "waiting", decision_json: null, decided_at: null }).eq("id", gateId);
+    deps.report?.(e);
+    soft(await deps.db.from("gates").update({ status: "waiting", decision_json: null, decided_at: null }).eq("id", gateId), "gates update");
     return { status: 502, body: { error: `Could not resume the workflow: ${e instanceof Error ? e.message : "unknown error"}` } };
   }
 
-  const { data: g2 } = await deps.db.from("gates").select("created_at").eq("id", gateId).single();
-  await deps.db.from("events").insert({
+  const g2 = found(await deps.db.from("gates").select("created_at").eq("id", gateId).single(), "gates read");
+  soft(await deps.db.from("events").insert({
     user_id: userId,
     name: "gate.decided",
     props_json: {
@@ -69,15 +72,15 @@ export async function decideGate(
       ...(decision.kind === "g2" ? { rejected: decision.companies.filter((c) => !c.approve).map((c) => c.reason ?? "other") } : {}),
       ...(decision.kind === "g3" ? { problemStatementId: decision.problemStatementId, approve: decision.approve } : {}),
     } as never,
-  });
-  await deps.db.from("audit_log").insert({
+  }), "events insert");
+  must(await deps.db.from("audit_log").insert({
     actor_id: actorId,
     subject_user_id: userId,
     action: actorId === userId ? "gate.decided" : "gate.decided_by_admin",
     entity: "gates",
     entity_id: gateId,
     after_json: decision as never,
-  });
+  }), "audit_log insert");
   return { status: 200, body: { ok: true } };
 }
 
@@ -85,20 +88,20 @@ export async function decideGate(
 async function checkScope(db: Db, campaignId: string, userCompanyId: string | null, d: GateDecision): Promise<string | null> {
   if (d.kind === "g2") {
     const ids = d.companies.map((c) => c.userCompanyId);
-    const { data } = await db.from("user_companies").select("id").eq("campaign_id", campaignId).in("id", ids);
+    const data = must(await db.from("user_companies").select("id").eq("campaign_id", campaignId).in("id", ids), "user_companies read");
     if ((data?.length ?? 0) !== new Set(ids).size) return "Unknown company in decision.";
   }
   if (d.kind === "g5" && userCompanyId) {
     const ids = d.messages.map((m) => m.messageId);
-    const { data } = await db.from("outreach_messages").select("id").eq("user_company_id", userCompanyId).in("id", ids);
+    const data = must(await db.from("outreach_messages").select("id").eq("user_company_id", userCompanyId).in("id", ids), "outreach_messages read");
     if ((data?.length ?? 0) !== new Set(ids).size) return "Unknown message in decision.";
   }
   if (d.kind === "g3" && userCompanyId) {
-    const { data } = await db
+    const data = must(await db
       .from("user_problem_fits")
       .select("id")
       .eq("user_company_id", userCompanyId)
-      .eq("problem_statement_id", d.problemStatementId);
+      .eq("problem_statement_id", d.problemStatementId), "user_problem_fits read");
     if (!data?.length) return "Unknown problem statement in decision.";
   }
   return null;

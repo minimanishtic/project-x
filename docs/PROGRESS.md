@@ -510,3 +510,15 @@ Open questions: Q67 (what the user can do after three unapproved briefs).
 Not verified: none of the new screens or admin buttons has been seen in a browser.
 Cost so far: none.
 Needs from Manish before next phase: go to deploy (five migrations 20261121000000 to 20261121000400, then worker and site).
+
+## H4 loud failures (audit fixes): 2026-11-21
+Status: complete in code; not deployed
+Built:
+- D1, P6, W6: `packages/integrations/src/db/must.ts` (`must`, `found`, `soft`); two `no-restricted-syntax` rules in `eslint.config.mjs`; 91 writes and 117 reads changed across 40 files.
+- O2: `trigger/src/stages/roles.ts` (`attempts`, `counts`, `rejected`, status `unknown`); `packages/integrations/src/jobs/apify.ts` (daily cap throws); `role_check_json` and audit row `roles.search` in the pipeline.
+- O8: `apps/web/lib/report.ts`; the checkout, cancel, gate decision, Razorpay webhook, campaigns and CV parse routes.
+Exit checks: `pnpm verify` exit 0 (507 unit, 241 integration); `pnpm lint` exit 0 with both new rules on; `pnpm build` exit 0.
+Deviations from SPEC/PLAN: no sweeper for messages stuck in `sending` and no SQL functions for multi-step writes (D222).
+Not verified: behaviour on a real database error in the hosted environment; Sentry receiving the reported errors (no DSN checked on staging in this session).
+Cost so far: none.
+Needs from Manish before next phase: go to deploy.

@@ -1,5 +1,6 @@
 // Export and deletion (SPEC 7 retention, SPEC 8 "Session + re-auth", BUILD_PLAN 3.7).
 import type { Db } from "@app/integrations/db";
+import { must } from "@app/integrations/db";
 
 export const REAUTH_MAX_AGE_SECONDS = 15 * 60;
 
@@ -55,12 +56,12 @@ export async function exportData(db: Db, userId: string): Promise<Record<string,
 export async function requestDeletion(db: Db, userId: string, now = new Date()): Promise<void> {
   const { error } = await db.from("profiles").update({ deletion_requested_at: now.toISOString() }).eq("user_id", userId);
   if (error) throw new Error(`deletion request failed: ${error.message}`);
-  const { data: open } = await db.from("campaigns").select("id").eq("user_id", userId).neq("state", "closed");
+  const open = must(await db.from("campaigns").select("id").eq("user_id", userId).neq("state", "closed"), "campaigns read");
   for (const c of open ?? []) {
-    await db.from("campaigns").update({ state: "closed" }).eq("id", c.id);
-    const { data: ucs } = await db.from("user_companies").select("id").eq("campaign_id", c.id);
+    must(await db.from("campaigns").update({ state: "closed" }).eq("id", c.id), "campaigns update");
+    const ucs = must(await db.from("user_companies").select("id").eq("campaign_id", c.id), "user_companies read");
     const ids = (ucs ?? []).map((u) => u.id);
-    if (ids.length) await db.from("outreach_messages").update({ status: "cancelled" }).in("user_company_id", ids).in("status", ["draft", "admin_review", "approved", "scheduled"]);
+    if (ids.length) must(await db.from("outreach_messages").update({ status: "cancelled" }).in("user_company_id", ids).in("status", ["draft", "admin_review", "approved", "scheduled"]), "outreach_messages update");
   }
-  await db.from("audit_log").insert({ actor_id: userId, subject_user_id: userId, action: "account.deletion_requested", entity: "profiles", entity_id: userId });
+  must(await db.from("audit_log").insert({ actor_id: userId, subject_user_id: userId, action: "account.deletion_requested", entity: "profiles", entity_id: userId }), "audit_log insert");
 }

@@ -3,6 +3,7 @@ import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
 import { getUser } from "@/lib/auth";
 import { decideGate } from "@/lib/gates";
+import { reportError } from "@/lib/report";
 import { runner } from "@/lib/runner";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ gateId: string }> }) {
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const env = serverEnv();
   const res = await decideGate(
-    { db: createServiceClient(env), completeToken: runner.completeToken() },
+    { db: createServiceClient(env), completeToken: runner.completeToken(), report: (e) => reportError("gates.decision", e) },
     user.id,
     gateId,
     body,

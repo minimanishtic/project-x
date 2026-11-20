@@ -4,6 +4,7 @@ import { ASSIGNMENT_LAYOUTS, AssignmentBody } from "@app/schemas";
 import { editAssignmentAction, editMessageAction, releaseAction, retryCompanyAction } from "../../actions";
 import { ActionForm } from "../../action-form";
 import { requireAdmin } from "@/lib/auth";
+import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -15,11 +16,11 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
   await requireAdmin();
   const { ucId } = await params;
   const db = adminDb();
-  const { data: uc } = await db
+  const uc = must(await db
     .from("user_companies")
     .select("id, status, stop_reason, fit_breakdown_json, why_you, selected_problem_id, campaign_id, companies!inner(id, name, domain, brief_json, brief_refreshed_at), campaigns!inner(user_id)")
     .eq("id", ucId)
-    .maybeSingle();
+    .maybeSingle(), "user_companies read");
   if (!uc) notFound();
   const co = uc.companies as unknown as { id: string; name: string; domain: string; brief_json: { claims?: Claim[]; verdict?: string; limited_sources?: boolean } | null };
   const userId = (uc.campaigns as unknown as { user_id: string }).user_id;

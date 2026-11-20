@@ -10,6 +10,7 @@ import { setReview } from "@/lib/engine-review";
 import { adminReleaseEngine } from "@/lib/engines-admin";
 import { requireAdmin } from "@/lib/auth";
 import { runner } from "@/lib/runner";
+import { found, must, soft } from "@app/integrations/db";
 
 export interface ActionResult {
   ok: boolean;
@@ -45,7 +46,7 @@ export async function editAssignmentAction(_prev: ActionResult, form: FormData):
   const admin = await requireAdmin();
   const db = adminDb();
   const assignmentId = String(form.get("assignmentId"));
-  const { data: a } = await db.from("assignments").select("user_companies!inner(campaigns!inner(user_id))").eq("id", assignmentId).maybeSingle();
+  const a = must(await db.from("assignments").select("user_companies!inner(campaigns!inner(user_id))").eq("id", assignmentId).maybeSingle(), "assignments read");
   if (!a) return { ok: false, message: "Assignment not found." };
   const owner = (a.user_companies as unknown as { campaigns: { user_id: string } }).campaigns.user_id;
   const pick = (prefix: string): Slots => Object.fromEntries([...form.keys()].filter((k) => k.startsWith(prefix)).map((k) => [k.slice(prefix.length), String(form.get(k))]));
@@ -98,17 +99,17 @@ export async function startCampaignAction(_prev: ActionResult, form: FormData): 
   const userId = String(form.get("userId"));
   const db = adminDb();
   const env = serverEnv();
-  const { data: open } = await db.from("campaigns").select("id").eq("user_id", userId).neq("state", "closed").maybeSingle();
+  const open = must(await db.from("campaigns").select("id").eq("user_id", userId).neq("state", "closed").maybeSingle(), "campaigns read");
   if (open) return { ok: false, message: "This user already has an open cycle." };
-  const { data: c } = await db.from("campaigns").insert({ user_id: userId, state: "draft", budget_usd: env.CAMPAIGN_BUDGET_USD }).select("id").single();
+  const c = must(await db.from("campaigns").insert({ user_id: userId, state: "draft", budget_usd: env.CAMPAIGN_BUDGET_USD }).select("id").single(), "campaigns insert");
   if (!c) return { ok: false, message: "Could not create the cycle." };
   try {
     const runId = await runner.startCampaign(c.id, userId);
-    await db.from("campaigns").update({ run_id: runId }).eq("id", c.id);
+    must(await db.from("campaigns").update({ run_id: runId }).eq("id", c.id), "campaigns update");
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : "Could not start the workflow." };
   }
-  await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "campaign.started_by_admin", entity: "campaigns", entity_id: c.id });
+  must(await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "campaign.started_by_admin", entity: "campaigns", entity_id: c.id }), "audit_log insert");
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Cycle started." };
 }
@@ -117,7 +118,7 @@ export async function retryCompanyAction(_prev: ActionResult, form: FormData): P
   const admin = await requireAdmin();
   const ucId = String(form.get("userCompanyId"));
   const db = adminDb();
-  const { data: uc } = await db.from("user_companies").select("status, campaigns!inner(user_id)").eq("id", ucId).single();
+  const uc = found(await db.from("user_companies").select("status, campaigns!inner(user_id)").eq("id", ucId).single(), "user_companies read");
   if (!uc || !["failed", "stopped"].includes(uc.status)) return { ok: false, message: "Only failed or stopped companies can be retried." };
   const from = uc.status;
   const userId = (uc.campaigns as unknown as { user_id: string }).user_id;
@@ -128,10 +129,10 @@ export async function retryCompanyAction(_prev: ActionResult, form: FormData): P
   try {
     await runner.startPipeline(ucId, userId, `pipeline:${ucId}:retry:${Date.now()}`);
   } catch (e) {
-    await db.from("user_companies").update({ status: "failed" }).eq("id", ucId);
+    soft(await db.from("user_companies").update({ status: "failed" }).eq("id", ucId), "user_companies update");
     return { ok: false, message: e instanceof Error ? e.message : "Retry failed." };
   }
-  await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "pipeline.retried_by_admin", entity: "user_companies", entity_id: ucId });
+  must(await db.from("audit_log").insert({ actor_id: admin.id, subject_user_id: userId, action: "pipeline.retried_by_admin", entity: "user_companies", entity_id: ucId }), "audit_log insert");
   revalidatePath("/admin", "layout");
   return { ok: true, message: "Retry started." };
 }

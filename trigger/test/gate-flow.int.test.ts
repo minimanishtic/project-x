@@ -129,13 +129,17 @@ describe("gate pause and resume", () => {
     const campaignId = await newCampaign();
     const run = gate({ tokens, store: supabaseGateStore(db), notify: { gateReady: async () => {} } }, { campaignId, kind: "g1", userCompanyId: null });
     const g = await waitingGate(campaignId);
+    const reported: unknown[] = [];
     const res = await decideGate(
-      { db, completeToken: async () => { throw new Error("trigger down"); } },
+      { db, completeToken: async () => { throw new Error("trigger down"); }, report: (e) => reported.push(e) },
       userA,
       g.id,
       { kind: "g1", approved: true },
     );
     expect(res.status).toBe(502);
+    // Audit O8: the error is turned into an answer for the user, and it is still reported.
+    expect(reported).toHaveLength(1);
+    expect((reported[0] as Error).message).toBe("trigger down");
     const row = await pgc.query(`select status from gates where id = $1`, [g.id]);
     expect(row.rows[0].status).toBe("waiting");
     tokens.timeout(g.token_id);

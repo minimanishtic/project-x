@@ -2,6 +2,7 @@
 // Shows the latest released, non-superseded version (the concierge hold still applies). No view is logged: no tracking.
 import { isBriefToken } from "@app/core";
 import type { Db } from "@app/integrations/db";
+import { must } from "@app/integrations/db";
 
 export interface SharedBrief {
   candidateName: string;
@@ -12,9 +13,9 @@ export interface SharedBrief {
 
 export async function briefForToken(db: Db, token: string): Promise<SharedBrief | null> {
   if (!isBriefToken(token)) return null;
-  const { data: uc } = await db.from("user_companies").select("id, companies!inner(name), campaigns!inner(user_id)").eq("brief_token", token).maybeSingle();
+  const uc = must(await db.from("user_companies").select("id, companies!inner(name), campaigns!inner(user_id)").eq("brief_token", token).maybeSingle(), "user_companies read");
   if (!uc) return null;
-  const { data: a } = await db
+  const a = must(await db
     .from("assignments")
     .select("body_json, file_path")
     .eq("user_company_id", uc.id)
@@ -22,13 +23,13 @@ export async function briefForToken(db: Db, token: string): Promise<SharedBrief 
     .neq("status", "superseded")
     .order("version", { ascending: false })
     .limit(1)
-    .maybeSingle();
+    .maybeSingle(), "assignments read");
   if (!a) return null;
   // Only the rendered text is needed: the same markdown the user saw and approved.
   const markdown = (a.body_json as { markdown?: unknown } | null)?.markdown;
   if (typeof markdown !== "string" || !markdown.trim()) return null;
   const userId = (uc.campaigns as unknown as { user_id: string }).user_id;
-  const { data: p } = await db.from("profiles").select("cv_json").eq("user_id", userId).maybeSingle();
+  const p = must(await db.from("profiles").select("cv_json").eq("user_id", userId).maybeSingle(), "profiles read");
   const name = (p?.cv_json as { name?: string } | null)?.name ?? "";
   return { candidateName: name, companyName: (uc.companies as unknown as { name: string }).name, markdown, filePath: a.file_path };
 }

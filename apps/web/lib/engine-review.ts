@@ -6,6 +6,7 @@ import { RELEASABLE_FUNCTIONS } from "@app/core/config";
 import { loadBundledEngine, type LoadedEngine } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import type { EngineFunction } from "@app/schemas";
+import { must } from "@app/integrations/db";
 
 export const REVIEW_STATUSES = ["open", "approved", "needs_change"] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
@@ -105,6 +106,6 @@ export async function setReview(db: Db, adminId: string, fn: string, key: string
   const row = { function: fn, item_key: key, status, note: trimmed, content_hash: it.hash, engine_version: engine.config.version, reviewed_by: adminId, reviewed_at: new Date().toISOString() };
   const { error } = await db.from("engine_reviews").upsert(row, { onConflict: "function,item_key" });
   if (error) throw new Error(`write engine_reviews: ${error.message}`);
-  await db.from("audit_log").insert({ actor_id: adminId, action: "engine.review", entity: "engine_reviews", entity_id: `${fn}:${key}`, after_json: { status, note: trimmed, engine_version: engine.config.version } });
+  must(await db.from("audit_log").insert({ actor_id: adminId, action: "engine.review", entity: "engine_reviews", entity_id: `${fn}:${key}`, after_json: { status, note: trimmed, engine_version: engine.config.version } }), "audit_log insert");
   return { ok: true };
 }

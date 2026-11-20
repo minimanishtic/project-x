@@ -12,6 +12,7 @@ import { hasActiveSubscription } from "@/lib/billing";
 import { currentCampaign } from "@/lib/data";
 import { TimezoneCapture } from "../app/settings/settings-client";
 import { CvEditor, CvUpload, PayButton, PreferencesForm, StartButton, Waitlist } from "./onboarding-steps";
+import { found, must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,14 @@ export default async function Onboarding() {
   const user = await requireUser("/onboarding");
   const db = adminDb();
   if (await currentCampaign(db, user.id)) redirect("/app");
-  const { data: p } = await db.from("profiles").select("cv_status, cv_error, cv_json, function, preferences_json, timezone").eq("user_id", user.id).single();
+  const p = found(await db.from("profiles").select("cv_status, cv_error, cv_json, function, preferences_json, timezone").eq("user_id", user.id).single(), "profiles read");
   const cv = p?.cv_json as CanonicalCv | null;
   const prefs = (p?.preferences_json ?? null) as Partial<Preferences> | null;
   const hasPrefs = !!prefs?.target_markets?.length;
   const paid = await hasActiveSubscription(db, user.id);
   // Audit W1: the user has authorised the payment at Razorpay and the first charge is not confirmed yet. Showing
   // "Subscribe" again here is how a second subscription was started.
-  const { data: subRow } = await db.from("subscriptions").select("provider_status").eq("user_id", user.id).maybeSingle();
+  const subRow = must(await db.from("subscriptions").select("provider_status").eq("user_id", user.id).maybeSingle(), "subscriptions read");
   const confirming = !paid && subRow?.provider_status === "authenticated";
   const env = serverEnv();
   const localTest = env.APP_ENV === "local" && !env.RAZORPAY_KEY_ID;

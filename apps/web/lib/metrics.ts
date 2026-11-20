@@ -1,9 +1,10 @@
 // SPEC 18 metrics and events (BUILD_PLAN 3.9). Events are written where things happen; metrics are computed here.
 import { PRICE_USD_MONTHLY } from "@app/core";
 import { userSpendSince, type Db } from "@app/integrations/db";
+import { must, soft } from "@app/integrations/db";
 
 export async function track(db: Db, userId: string, name: string, props: Record<string, unknown> = {}): Promise<void> {
-  await db.from("events").insert({ user_id: userId, name, props_json: props as never });
+  soft(await db.from("events").insert({ user_id: userId, name, props_json: props as never }), "events insert");
 }
 
 export const APPLICATION_STATUSES = ["applied", "interviewing", "offer", "not_pursuing", "rejected"] as const;
@@ -12,15 +13,15 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 /** Application status per role (BUILD_PLAN 3.10). Interview outcomes feed the north-star learning per engine version. */
 export async function setApplicationStatus(db: Db, userId: string, input: { userCompanyId: string; roleId: string; status: string }) {
   if (!APPLICATION_STATUSES.includes(input.status as ApplicationStatus)) return { status: 400 as const, body: { error: "Unknown status." } };
-  const { data: uc } = await db.from("user_companies").select("id, company_id, campaigns!inner(user_id, engine_version_id)").eq("id", input.userCompanyId).maybeSingle();
+  const uc = must(await db.from("user_companies").select("id, company_id, campaigns!inner(user_id, engine_version_id)").eq("id", input.userCompanyId).maybeSingle(), "user_companies read");
   const camp = uc?.campaigns as unknown as { user_id: string; engine_version_id: string | null } | undefined;
   if (!uc || camp?.user_id !== userId) return { status: 404 as const, body: { error: "Not found." } };
-  const { data: role } = await db.from("roles").select("id").eq("id", input.roleId).eq("company_id", uc.company_id).maybeSingle();
+  const role = must(await db.from("roles").select("id").eq("id", input.roleId).eq("company_id", uc.company_id).maybeSingle(), "roles read");
   if (!role) return { status: 404 as const, body: { error: "Role not found." } };
-  await db.from("applications").upsert(
+  must(await db.from("applications").upsert(
     { user_id: userId, user_company_id: input.userCompanyId, role_id: input.roleId, status: input.status as ApplicationStatus, status_changed_at: new Date().toISOString() },
     { onConflict: "user_id,role_id" },
-  );
+  ), "applications upsert");
   await track(db, userId, "application.status", { status: input.status, roleId: input.roleId, engineVersionId: camp.engine_version_id });
   return { status: 200 as const, body: { ok: true as const } };
 }

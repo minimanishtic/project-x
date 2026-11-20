@@ -11,6 +11,7 @@ import type { OpsAlerter } from "@app/integrations/ops";
 import type { ResendAdapter } from "@app/integrations/resend";
 import { COMPANY_GATES, type GateKind } from "@app/schemas";
 import type { GateNotifier } from "./gate";
+import { found, must, soft } from "@app/integrations/db";
 
 /** D167: v1 never sends outreach for the user. */
 export const NEVER_SENDS = `${PRODUCT_NAME} never sends outreach. Only you do.`;
@@ -32,7 +33,7 @@ const WHAT: Record<GateKind, string> = {
 };
 
 async function emailOf(db: Db, userId: string): Promise<string | null> {
-  const { data } = await db.from("profiles").select("email").eq("user_id", userId).single();
+  const data = found(await db.from("profiles").select("email").eq("user_id", userId).single(), "profiles read");
   return data?.email ?? null;
 }
 
@@ -44,10 +45,10 @@ async function emailOf(db: Db, userId: string): Promise<string | null> {
 export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string, ops?: OpsAlerter): GateNotifier {
   return {
     async gateReady({ campaignId, kind, userCompanyId }) {
-      const { data: c } = await db.from("campaigns").select("user_id").eq("id", campaignId).single();
+      const c = found(await db.from("campaigns").select("user_id").eq("id", campaignId).single(), "campaigns read");
       if (!c) return;
       if (COMPANY_GATES.includes(kind)) {
-        const { data: p } = await db.from("profiles").select("concierge").eq("user_id", c.user_id).single();
+        const p = found(await db.from("profiles").select("concierge").eq("user_id", c.user_id).single(), "profiles read");
         if (p?.concierge) return; // held: drafts are in admin review (workflow.ts, release = !concierge)
       }
       let ready = db.from("gates").update({ ready_at: new Date().toISOString() }).eq("campaign_id", campaignId).eq("kind", kind).eq("status", "waiting").is("ready_at", null);
@@ -64,7 +65,7 @@ export function gateNotifier(db: Db, resend: ResendAdapter, appUrl: string, ops?
         );
       } catch (e) {
         const error = (e instanceof Error ? e.message : String(e)).slice(0, 300);
-        await db.from("audit_log").insert({ actor_id: null, subject_user_id: c.user_id, action: "notify.failed", entity: "campaigns", entity_id: campaignId, after_json: { kind, error } });
+        soft(await db.from("audit_log").insert({ actor_id: null, subject_user_id: c.user_id, action: "notify.failed", entity: "campaigns", entity_id: campaignId, after_json: { kind, error } }), "audit_log insert");
         await ops?.send({ level: "warning", kind: "notify_failed", title: `Gate ${kind} email failed; the gate is open in the app`, details: { campaignId, error } });
       }
     },
@@ -82,14 +83,14 @@ const waited = (readyAt: string, now: Date) => {
  */
 export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: string, now = new Date()): Promise<{ users: number; steps: number }> {
   const h = (n: number) => new Date(now.getTime() - n * 3_600_000).toISOString();
-  const { data: gates } = await db
+  const gates = must(await db
     .from("gates")
     .select("id, kind, campaign_id, ready_at, campaigns!inner(user_id), user_companies(companies(name))")
     .eq("status", "waiting")
     .not("ready_at", "is", null)
     .is("reminded_24h_at", null)
     .lte("ready_at", h(24))
-    .order("ready_at", { ascending: true });
+    .order("ready_at", { ascending: true }), "gates read");
   const byUser = new Map<string, NonNullable<typeof gates>>();
   for (const g of gates ?? []) {
     const userId = (g.campaigns as unknown as { user_id: string }).user_id;
@@ -97,11 +98,13 @@ export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: s
   }
   let users = 0, steps = 0;
   for (const [userId, mine] of byUser) {
-    const { count: recent } = await db
+    const { count: recent, error: recentError } = await db
       .from("gates")
       .select("id, campaigns!inner(user_id)", { count: "exact", head: true })
       .eq("campaigns.user_id", userId)
       .gt("reminded_24h_at", h(24));
+    // A failed count must not read as "not reminded yet": that would send a second reminder.
+    if (recentError) throw new Error(`gates count: ${recentError.message}`);
     if (recent) continue; // already reminded in the last 24 hours; these steps go in the next one
     const to = await emailOf(db, userId);
     if (!to) continue;
@@ -114,7 +117,7 @@ export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: s
       { to, subject, text: `Waiting for you:\n${lines.join("\n")}\n\nEverything is in your review queue: ${appUrl}/app\n\n${NEVER_SENDS}`, idempotencyKey: `reminder:${userId}:${now.toISOString().slice(0, 10)}` },
       { userId, campaignId: mine[0]!.campaign_id, step: "reminder" },
     );
-    await db.from("gates").update({ reminded_24h_at: now.toISOString() }).in("id", mine.map((g) => g.id));
+    must(await db.from("gates").update({ reminded_24h_at: now.toISOString() }).in("id", mine.map((g) => g.id)), "gates update");
     users++;
     steps += mine.length;
   }
@@ -123,7 +126,7 @@ export async function sendGateReminders(db: Db, resend: ResendAdapter, appUrl: s
 
 /** Daily digest: steps waiting, sends without a recorded outcome, follow-ups now allowed. */
 export async function sendDailyDigests(db: Db, resend: ResendAdapter, appUrl: string, now = new Date()): Promise<number> {
-  const { data: campaigns } = await db.from("campaigns").select("id, user_id").in("state", ["await_g2", "active", "paused"]);
+  const campaigns = must(await db.from("campaigns").select("id, user_id").in("state", ["await_g2", "active", "paused"]), "campaigns read");
   let sent = 0;
   for (const c of campaigns ?? []) {
     const [{ count: waiting }, { data: msgs }] = await Promise.all([
@@ -148,11 +151,11 @@ export async function sendDailyDigests(db: Db, resend: ResendAdapter, appUrl: st
 
 /** One email when an admin releases held drafts (C5). Task "drafts-ready", started by the admin release action. */
 export async function sendDraftsReady(db: Db, resend: ResendAdapter, appUrl: string, gateId: string): Promise<boolean> {
-  const { data: g } = await db
+  const g = found(await db
     .from("gates")
     .select("id, kind, campaign_id, status, ready_at, campaigns!inner(user_id), user_companies(companies(name))")
     .eq("id", gateId)
-    .single();
+    .single(), "gates read");
   if (!g || g.status !== "waiting" || !g.ready_at) return false;
   const userId = (g.campaigns as unknown as { user_id: string }).user_id;
   const company = (g.user_companies as unknown as { companies: { name: string } } | null)?.companies.name;

@@ -10,6 +10,7 @@ import { heldCompanyIds, isHeld, shownStatus } from "@/lib/hold";
 import { reviewQueue } from "@/lib/queue";
 import { effortStats } from "@/lib/scoreboard";
 import { ConfirmProfile } from "./gate-actions";
+import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,10 @@ export default async function Dashboard() {
   if (!campaign) redirect("/onboarding");
   const [gates, companies] = await Promise.all([waitingGates(db, campaign.id), ownedCompanies(db, user.id, campaign.id)]);
   const names = new Map(companies.map((c) => [c.id, c.company.name]));
-  const { data: msgs } = await db
+  const msgs = must(await db
     .from("outreach_messages")
     .select("kind, status, reply_type, user_companies!inner(campaign_id)")
-    .eq("user_companies.campaign_id", campaign.id);
+    .eq("user_companies.campaign_id", campaign.id), "outreach_messages read");
   const stats = effortStats(companies, msgs ?? []);
   // A paused or failed cycle is not running, whatever its companies' last status says (audit W7, P5).
   const stalled = campaign.state === "paused" || campaign.state === "failed";

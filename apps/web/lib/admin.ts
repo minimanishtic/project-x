@@ -2,9 +2,10 @@
 import { campaignCostByVendor, type Db } from "@app/integrations/db";
 import type { CompleteToken } from "@app/integrations/trigger";
 import { decideGate } from "./gates";
+import { found, must } from "@app/integrations/db";
 
 async function audit(db: Db, actorId: string, subjectUserId: string, action: string, entity: string, entityId: string, before: unknown, after: unknown) {
-  await db.from("audit_log").insert({ actor_id: actorId, subject_user_id: subjectUserId, action, entity, entity_id: entityId, before_json: before as never, after_json: after as never });
+  must(await db.from("audit_log").insert({ actor_id: actorId, subject_user_id: subjectUserId, action, entity, entity_id: entityId, before_json: before as never, after_json: after as never }), "audit_log insert");
 }
 
 export async function campaignOwner(db: Db, campaignId: string): Promise<string> {
@@ -15,7 +16,7 @@ export async function campaignOwner(db: Db, campaignId: string): Promise<string>
 
 /** Decide a gate on the user's behalf (concierge, Phase 1 headless runs). */
 export async function adminDecideGate(deps: { db: Db; completeToken: CompleteToken }, adminId: string, gateId: string, decision: unknown) {
-  const { data: g } = await deps.db.from("gates").select("campaign_id").eq("id", gateId).single();
+  const g = found(await deps.db.from("gates").select("campaign_id").eq("id", gateId).single(), "gates read");
   if (!g) return { status: 404 as const, body: { error: "Gate not found." } };
   const owner = await campaignOwner(deps.db, g.campaign_id);
   return decideGate(deps, owner, gateId, decision, adminId);
@@ -23,11 +24,11 @@ export async function adminDecideGate(deps: { db: Db; completeToken: CompleteTok
 
 /** Override a draft email (SPEC 4.3 admin override queue). Keeps before/after in the audit log. */
 export async function adminEditMessage(db: Db, adminId: string, messageId: string, patch: { subject?: string; body?: string }) {
-  const { data: before } = await db
+  const before = found(await db
     .from("outreach_messages")
     .select("id, subject, body, status, user_company_id, user_companies!inner(campaigns!inner(user_id))")
     .eq("id", messageId)
-    .single();
+    .single(), "outreach_messages read");
   if (!before) throw new Error("message not found");
   if (["sent", "scheduled"].includes(before.status)) throw new Error("Sent or scheduled messages cannot be edited.");
   const owner = (before.user_companies as unknown as { campaigns: { user_id: string } }).campaigns.user_id;
@@ -41,12 +42,12 @@ export async function adminEditMessage(db: Db, adminId: string, messageId: strin
  * reminders start now; the caller starts the "drafts-ready" email for each returned gate id.
  */
 export async function adminRelease(db: Db, adminId: string, userCompanyId: string): Promise<{ assignments: number; messages: number; cvs: number; readyGateIds: string[] }> {
-  const { data: uc } = await db.from("user_companies").select("company_id, campaigns!inner(user_id)").eq("id", userCompanyId).single();
+  const uc = found(await db.from("user_companies").select("company_id, campaigns!inner(user_id)").eq("id", userCompanyId).single(), "user_companies read");
   if (!uc) throw new Error("company not found");
   const owner = (uc.campaigns as unknown as { user_id: string }).user_id;
   const a = await db.from("assignments").update({ released_to_user: true, status: "ready" }).eq("user_company_id", userCompanyId).eq("status", "admin_review").select("id");
   const m = await db.from("outreach_messages").update({ released_to_user: true, status: "draft" }).eq("user_company_id", userCompanyId).eq("status", "admin_review").select("id");
-  const { data: roles } = await db.from("roles").select("id").eq("company_id", uc.company_id);
+  const roles = must(await db.from("roles").select("id").eq("company_id", uc.company_id), "roles read");
   const roleIds = (roles ?? []).map((r) => r.id);
   const c = roleIds.length
     ? await db.from("tailored_cvs").update({ released_to_user: true, status: "ready" }).eq("user_id", owner).in("role_id", roleIds).eq("status", "admin_review").select("id")
@@ -67,7 +68,7 @@ export async function campaignCost(db: Db, campaignId: string): Promise<{ total:
 export async function setSendPause(db: Db, adminId: string, paused: boolean): Promise<void> {
   const { error } = await db.from("app_settings").update({ value_json: paused as never, updated_at: new Date().toISOString() }).eq("key", "global_send_pause");
   if (error) throw new Error(`send pause: ${error.message}`);
-  await db.from("audit_log").insert({ actor_id: adminId, action: paused ? "sends.paused" : "sends.resumed", entity: "app_settings" });
+  must(await db.from("audit_log").insert({ actor_id: adminId, action: paused ? "sends.paused" : "sends.resumed", entity: "app_settings" }), "audit_log insert");
 }
 
 /**
@@ -75,7 +76,7 @@ export async function setSendPause(db: Db, adminId: string, paused: boolean): Pr
  * start a new cycle. The work already done stays in the database. A cycle that is running normally is not closed here.
  */
 export async function adminCloseCampaign(db: Db, adminId: string, campaignId: string): Promise<{ ok: true } | { ok: false; message: string }> {
-  const { data: c } = await db.from("campaigns").select("user_id, state, paused_reason").eq("id", campaignId).maybeSingle();
+  const c = must(await db.from("campaigns").select("user_id, state, paused_reason").eq("id", campaignId).maybeSingle(), "campaigns read");
   if (!c) return { ok: false, message: "Cycle not found." };
   if (c.state === "closed") return { ok: false, message: "This cycle is already closed." };
   if (c.state !== "failed" && c.state !== "paused") return { ok: false, message: "Only a failed or paused cycle can be closed here." };

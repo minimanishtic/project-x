@@ -7,6 +7,7 @@ import { PRODUCT_NAME, canSendNow, recipientTimezone } from "@app/core";
 import { globalSendPaused, scheduleNextFollowUp, sendTimeCheck, type Db } from "@app/integrations/db";
 import { MailboxRevokedError, SendRejectedError, messageIdFor, type GmailAdapter } from "@app/integrations/gmail";
 import type { ResendAdapter } from "@app/integrations/resend";
+import { found, must, soft } from "@app/integrations/db";
 
 export interface SendDeps {
   db: Db;
@@ -60,19 +61,19 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
   const now = deps.now();
   const wait = (reason: string) => (report.waiting[reason] = (report.waiting[reason] ?? 0) + 1);
 
-  const { data: recent } = await deps.db
+  const recent = must(await deps.db
     .from("outreach_messages")
     .select("sent_at, user_companies!inner(campaigns!inner(user_id))")
     .eq("user_companies.campaigns.user_id", mb.user_id)
     .eq("send_via", "gmail")
     .gte("sent_at", new Date(now.getTime() - 86_400_000).toISOString())
-    .order("sent_at", { ascending: false });
+    .order("sent_at", { ascending: false }), "outreach_messages read");
   const sentLast24h = recent?.length ?? 0;
   const lastSentAt = recent?.[0]?.sent_at ? new Date(recent[0].sent_at) : null;
 
   const candidates = await loadCandidates(deps.db, mb.user_id, now);
   if (!candidates.length) return;
-  const { data: profile } = await deps.db.from("profiles").select("timezone, cv_json").eq("user_id", mb.user_id).single();
+  const profile = found(await deps.db.from("profiles").select("timezone, cv_json").eq("user_id", mb.user_id).single(), "profiles read");
 
   // Pick the first candidate whose recipient is inside business hours; the rest wait for a later tick.
   let pick: Candidate | null = null;
@@ -91,20 +92,20 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
   if (!check.ok) {
     // Suppressed or contacted by someone else: skip this email and its follow-ups. No email: leave for copy-to-send.
     if (check.reason === "no_email") {
-      await deps.db.from("outreach_messages").update({ send_via: "manual", send_error: "no contact email" }).eq("id", pick.id);
+      must(await deps.db.from("outreach_messages").update({ send_via: "manual", send_error: "no contact email" }).eq("id", pick.id), "outreach_messages update");
     } else {
-      await deps.db.from("outreach_messages").update({ status: "skipped", send_error: check.reason }).eq("id", pick.id).eq("status", "approved");
-      await deps.db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", pick.user_company_id).eq("contact_id", pick.contact_id).neq("kind", "initial").in("status", ["draft", "approved"]);
+      must(await deps.db.from("outreach_messages").update({ status: "skipped", send_error: check.reason }).eq("id", pick.id).eq("status", "approved"), "outreach_messages update");
+      must(await deps.db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", pick.user_company_id).eq("contact_id", pick.contact_id).neq("kind", "initial").in("status", ["draft", "approved"]), "outreach_messages update");
     }
     report.skipped++;
     return;
   }
 
   // Claim. If copy-to-send or another tick got there first, nothing happens.
-  const { data: claimed } = await deps.db.from("outreach_messages").update({ status: "sending", send_attempts: pick.send_attempts + 1 }).eq("id", pick.id).eq("status", "approved").select("id");
+  const claimed = must(await deps.db.from("outreach_messages").update({ status: "sending", send_attempts: pick.send_attempts + 1 }).eq("id", pick.id).eq("status", "approved").select("id"), "outreach_messages update");
   if (!claimed?.length) return;
 
-  const { data: token } = await deps.db.rpc("mailbox_token_get", { p_mailbox_id: mb.id });
+  const token = must(await deps.db.rpc("mailbox_token_get", { p_mailbox_id: mb.id }), "mailbox_token_get rpc");
   const thread = pick.kind === "initial" ? null : await previousInThread(deps.db, pick);
   const name = (profile?.cv_json as { name?: string } | null)?.name?.replace(/[<>"]/g, "") ?? "";
   const rfcId = messageIdFor(pick.id, mb.email);
@@ -131,37 +132,37 @@ async function dispatchMailbox(deps: SendDeps, mb: { id: string; user_id: string
     );
     if (!r.sent) {
       // Outside production and not allowlisted: hand back to copy-to-send so nothing is lost.
-      await deps.db.from("outreach_messages").update({ status: "approved", send_via: "manual", send_error: "not in EMAIL_ALLOWLIST (non-production)" }).eq("id", pick.id);
+      must(await deps.db.from("outreach_messages").update({ status: "approved", send_via: "manual", send_error: "not in EMAIL_ALLOWLIST (non-production)" }).eq("id", pick.id), "outreach_messages update");
       report.skipped++;
       return;
     }
     const at = deps.now().toISOString();
-    await deps.db.from("outreach_messages").update({ status: "sent", sent_at: at, send_via: "gmail", gmail_message_id: r.id, thread_ref: r.threadId, rfc_message_id: rfcId, send_error: null }).eq("id", pick.id);
-    await deps.db.from("contact_touches").insert({ contact_id: pick.contact_id, user_id: mb.user_id, company_id: pick.company_id, touched_at: at });
+    must(await deps.db.from("outreach_messages").update({ status: "sent", sent_at: at, send_via: "gmail", gmail_message_id: r.id, thread_ref: r.threadId, rfc_message_id: rfcId, send_error: null }).eq("id", pick.id), "outreach_messages update");
+    must(await deps.db.from("contact_touches").insert({ contact_id: pick.contact_id, user_id: mb.user_id, company_id: pick.company_id, touched_at: at }), "contact_touches insert");
     await scheduleNextFollowUp(deps.db, pick, new Date(at)); // D168
-    await deps.db.from("events").insert({ user_id: mb.user_id, name: "outreach.sent", props_json: { messageId: pick.id, kind: pick.kind, via: "gmail" } });
+    soft(await deps.db.from("events").insert({ user_id: mb.user_id, name: "outreach.sent", props_json: { messageId: pick.id, kind: pick.kind, via: "gmail" } }), "events insert");
     report.sent++;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (e instanceof MailboxRevokedError) {
       // Nothing went out (the token failed before or at the send). Keep the draft, pause the mailbox, tell the user once.
-      await deps.db.from("outreach_messages").update({ status: "approved", send_error: "mailbox disconnected" }).eq("id", pick.id);
+      soft(await deps.db.from("outreach_messages").update({ status: "approved", send_error: "mailbox disconnected" }).eq("id", pick.id), "outreach_messages update");
       await revokeMailbox(deps, mb, msg);
       report.revoked++;
     } else if (e instanceof SendRejectedError) {
       const giveUp = pick.send_attempts + 1 >= MAX_REJECTED_ATTEMPTS && e.status !== 429;
-      await deps.db.from("outreach_messages").update({ status: "approved", send_error: msg.slice(0, 500), ...(giveUp ? { send_via: "manual" as const } : {}) }).eq("id", pick.id);
+      soft(await deps.db.from("outreach_messages").update({ status: "approved", send_error: msg.slice(0, 500), ...(giveUp ? { send_via: "manual" as const } : {}) }).eq("id", pick.id), "outreach_messages update");
       report.rejected++;
     } else {
-      await deps.db.from("outreach_messages").update({ status: "send_unknown", send_error: msg.slice(0, 500) }).eq("id", pick.id);
-      await deps.db.from("events").insert({ user_id: mb.user_id, name: "outreach.send_unknown", props_json: { messageId: pick.id } });
+      soft(await deps.db.from("outreach_messages").update({ status: "send_unknown", send_error: msg.slice(0, 500) }).eq("id", pick.id), "outreach_messages update");
+      soft(await deps.db.from("events").insert({ user_id: mb.user_id, name: "outreach.send_unknown", props_json: { messageId: pick.id } }), "events insert");
       report.unknown++;
     }
   }
 }
 
 async function loadCandidates(db: Db, userId: string, now: Date): Promise<Candidate[]> {
-  const { data } = await db
+  const data = must(await db
     .from("outreach_messages")
     .select("id, kind, subject, body, contact_id, user_company_id, eligible_at, followup_confirmed_at, send_attempts, send_via, created_at, user_companies!inner(company_id, companies!inner(hq_country), campaigns!inner(user_id, state))")
     .eq("user_companies.campaigns.user_id", userId)
@@ -170,7 +171,7 @@ async function loadCandidates(db: Db, userId: string, now: Date): Promise<Candid
     // D211: LinkedIn messages are sent by the user by hand; only email ever goes out through Gmail.
     .eq("channel", "email")
     .order("created_at", { ascending: true })
-    .limit(50);
+    .limit(50), "outreach_messages read");
   return (data ?? [])
     .filter((m) => m.send_via !== "manual")
     .filter((m) => !["paused", "closed"].includes((m.user_companies as unknown as { campaigns: { state: string } }).campaigns.state))
@@ -184,13 +185,13 @@ async function loadCandidates(db: Db, userId: string, now: Date): Promise<Candid
 
 /** The earlier emails to this contact, for threadId, In-Reply-To and References. Only Gmail-sent ones carry ids. */
 async function previousInThread(db: Db, c: Candidate): Promise<{ thread_ref: string | null; rfc_message_id: string | null; references: string[] } | null> {
-  const { data } = await db
+  const data = must(await db
     .from("outreach_messages")
     .select("kind, thread_ref, rfc_message_id, send_via")
     .eq("user_company_id", c.user_company_id)
     .eq("contact_id", c.contact_id)
     .eq("status", "sent")
-    .order("sent_at", { ascending: true });
+    .order("sent_at", { ascending: true }), "outreach_messages read");
   const sent = (data ?? []).filter((m) => m.send_via === "gmail" && m.rfc_message_id);
   const last = sent.at(-1);
   if (!last) return null;
@@ -198,10 +199,10 @@ async function previousInThread(db: Db, c: Candidate): Promise<{ thread_ref: str
 }
 
 async function revokeMailbox(deps: SendDeps, mb: { id: string; user_id: string }, reason: string) {
-  const { data: row } = await deps.db.from("mailboxes").update({ status: "revoked", revoked_at: deps.now().toISOString(), last_error: reason.slice(0, 300) }).eq("id", mb.id).select("reconnect_notified_at").single();
-  await deps.db.from("events").insert({ user_id: mb.user_id, name: "gmail.revoked", props_json: {} });
+  const row = must(await deps.db.from("mailboxes").update({ status: "revoked", revoked_at: deps.now().toISOString(), last_error: reason.slice(0, 300) }).eq("id", mb.id).select("reconnect_notified_at").single(), "mailboxes update");
+  soft(await deps.db.from("events").insert({ user_id: mb.user_id, name: "gmail.revoked", props_json: {} }), "events insert");
   if (row?.reconnect_notified_at) return;
-  const { data: p } = await deps.db.from("profiles").select("email").eq("user_id", mb.user_id).single();
+  const p = found(await deps.db.from("profiles").select("email").eq("user_id", mb.user_id).single(), "profiles read");
   if (!p?.email) return;
   await deps.resend.send(
     {
@@ -212,7 +213,7 @@ async function revokeMailbox(deps: SendDeps, mb: { id: string; user_id: string }
     },
     { userId: mb.user_id, campaignId: null, step: "notify" },
   );
-  await deps.db.from("mailboxes").update({ reconnect_notified_at: deps.now().toISOString() }).eq("id", mb.id);
+  must(await deps.db.from("mailboxes").update({ reconnect_notified_at: deps.now().toISOString() }).eq("id", mb.id), "mailboxes update");
 }
 
 /** Reconnect email. Covers the weekly expiry while the Google app is in Testing (Google OAuth overview: 7-day tokens). */

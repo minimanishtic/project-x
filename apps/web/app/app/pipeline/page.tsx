@@ -7,6 +7,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, gmailConnected } from "@/lib/data";
 import { ConfirmFollowUp, SendTools } from "../gate-actions";
+import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +19,12 @@ export default async function Pipeline() {
   const gmail = serverEnv().GMAIL_SEND_ENABLED && (await gmailConnected(db, user.id)); // D167
   const t = loadBundledEngine(LAUNCH_FUNCTION).config.outreach_timing;
   const gap2 = t.follow_up_2_business_days - t.follow_up_1_business_days;
-  const { data } = await db
+  const data = must(await db
     .from("outreach_messages")
     .select("id, kind, channel, status, subject, body, sent_at, reply_type, eligible_at, contact_id, user_company_id, send_via, contacts!inner(name, title, email, linkedin_url), user_companies!inner(campaign_id, companies!inner(name))")
     .eq("user_companies.campaign_id", campaign.id)
     .eq("released_to_user", true)
-    .order("sent_at", { ascending: false, nullsFirst: false });
+    .order("sent_at", { ascending: false, nullsFirst: false }), "outreach_messages read");
   const msgs = data ?? [];
   const sent = msgs.filter((m) => m.kind === "initial" && m.status === "sent");
   return (

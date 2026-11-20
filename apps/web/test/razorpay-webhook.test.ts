@@ -22,8 +22,15 @@ describe("acceptRazorpayWebhook (D129)", () => {
   });
 
   it("replies 500 when the run cannot be started, so Razorpay resends", async () => {
-    const r = await acceptRazorpayWebhook("{}", headers, { verify: () => event, start: async () => { throw new Error("trigger down"); } });
+    const reported: unknown[] = [];
+    const r = await acceptRazorpayWebhook("{}", headers, { verify: () => event, start: async () => { throw new Error("trigger down"); }, report: (e) => reported.push(e) });
     expect(r.status).toBe(500);
     expect(r.body).toEqual({ error: "Could not start processing; Razorpay will retry." });
+    // Audit O8: a payment event we could not start processing is reported, not only answered with a 500.
+    expect((reported[0] as Error).message).toBe("trigger down");
+    // A bad signature is the sender's problem and is not reported as our error.
+    const bad = await acceptRazorpayWebhook("{}", headers, { verify: () => { throw new Error("bad signature"); }, start: async () => "run", report: (e) => reported.push(e) });
+    expect(bad.status).toBe(400);
+    expect(reported).toHaveLength(1);
   });
 });

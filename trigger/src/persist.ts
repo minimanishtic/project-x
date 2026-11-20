@@ -4,6 +4,7 @@ import { profileRef } from "@app/core";
 import type { Db } from "@app/integrations/db";
 import type { CompanyCandidate, Json, VerifiedSignal } from "@app/schemas";
 import type { ShortlistItem } from "./stages/shortlist";
+import { must } from "@app/integrations/db";
 
 function check(error: { message: string } | null, what: string): void {
   if (error) throw new Error(`${what}: ${error.message}`);
@@ -184,7 +185,7 @@ export async function upsertContact(
   companyId: string,
   c: { apollo_id: string; name: string; title: string; email: string | null; email_status: string },
 ): Promise<string> {
-  const { data: existing } = await db.from("contacts").select("id").eq("source", "apollo").eq("source_ref", c.apollo_id).maybeSingle();
+  const existing = must(await db.from("contacts").select("id").eq("source", "apollo").eq("source_ref", c.apollo_id).maybeSingle(), "contacts read");
   const row = {
     company_id: companyId,
     name: c.name,
@@ -225,7 +226,7 @@ export async function saveCompanyPeople(db: Db, companyId: string, people: { nam
   for (const p of people) {
     const ref = profileRef(p.profile_url);
     const row = { company_id: companyId, name: p.name, title: p.title ?? "", source: "linkedin", source_ref: ref, linkedin_url: p.profile_url, enriched_at: now.toISOString() };
-    const { data: existing } = await db.from("contacts").select("id").eq("source", "linkedin").eq("source_ref", ref).maybeSingle();
+    const existing = must(await db.from("contacts").select("id").eq("source", "linkedin").eq("source_ref", ref).maybeSingle(), "contacts read");
     const { error } = existing ? await db.from("contacts").update(row).eq("id", existing.id) : await db.from("contacts").insert(row);
     check(error, "save company person");
   }
@@ -258,7 +259,7 @@ export function touchesForApolloId(db: Db, apolloId: string, now: Date): Promise
 
 /** Touches for a cached contact, found by its source and key (Apollo id, or profileRef for LinkedIn). */
 export async function touchesForContact(db: Db, source: "apollo" | "linkedin", ref: string, now: Date): Promise<{ lastTouchedAt: string | null; usersThisWeek: number }> {
-  const { data: c } = await db.from("contacts").select("id").eq("source", source).eq("source_ref", ref).maybeSingle();
+  const c = must(await db.from("contacts").select("id").eq("source", source).eq("source_ref", ref).maybeSingle(), "contacts read");
   if (!c) return { lastTouchedAt: null, usersThisWeek: 0 };
   const { data, error } = await db.from("contact_touches").select("user_id, touched_at").eq("contact_id", c.id).order("touched_at", { ascending: false });
   check(error, "read touches");

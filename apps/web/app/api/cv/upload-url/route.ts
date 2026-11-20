@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { withUser } from "@/lib/api";
 import { cvUploadRefusal } from "@/lib/cv-upload";
+import { must } from "@app/integrations/db";
 
 const Body = z.object({ kind: z.enum(["pdf", "docx"]) });
 
@@ -16,7 +17,7 @@ export async function POST(request: NextRequest) {
     const path = `${user.id}/cv-${Date.now()}.${parsed.data.kind}`;
     const { data, error } = await db.storage.from("cvs").createSignedUploadUrl(path);
     if (error || !data) return NextResponse.json({ error: "Could not prepare the upload. Try again." }, { status: 500 });
-    await db.from("profiles").update({ cv_path: path, cv_status: "uploaded", cv_error: null }).eq("user_id", user.id);
+    must(await db.from("profiles").update({ cv_path: path, cv_status: "uploaded", cv_error: null }).eq("user_id", user.id), "profiles update");
     return NextResponse.json({ path, token: data.token, signedUrl: data.signedUrl });
   });
 }

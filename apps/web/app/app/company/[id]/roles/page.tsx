@@ -6,6 +6,7 @@ import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { ownedCompany, rolesWithCvs, waitingGates } from "@/lib/data";
 import { ApplicationStatus, RolesDecision } from "../../../gate-actions";
+import { found, must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
@@ -17,13 +18,13 @@ export default async function RolesPage({ params }: { params: Promise<{ id: stri
   if (!uc) notFound();
   const [roles, gates] = await Promise.all([rolesWithCvs(db, user.id, uc.company.id), waitingGates(db, uc.campaignId)]);
   const g4 = gates.find((g) => g.kind === "g4" && g.user_company_id === id);
-  const { data: prof } = await db.from("profiles").select("cv_json").eq("user_id", user.id).single();
+  const prof = found(await db.from("profiles").select("cv_json").eq("user_id", user.id).single(), "profiles read");
   const source = prof?.cv_json as CanonicalCv | null;
   const bulletById = new Map((source?.roles ?? []).flatMap((r) => r.bullets.map((b) => [b.id, b.text] as const)));
   const cvIds = roles.map((r) => r.cvs[0]?.id).filter(Boolean) as string[];
   const { data: cvRows } = cvIds.length ? await db.from("tailored_cvs").select("id, cv_json").in("id", cvIds) : { data: [] };
   const tailoredById = new Map((cvRows ?? []).map((c) => [c.id, c.cv_json as unknown as TailoredCv]));
-  const { data: apps } = await db.from("applications").select("role_id, status").eq("user_id", user.id);
+  const apps = must(await db.from("applications").select("role_id, status").eq("user_id", user.id), "applications read");
   const appStatus = new Map((apps ?? []).map((a) => [a.role_id, a.status]));
   const links = await Promise.all(roles.map(async (r) => ({ pdf: await signedUrl(r.cvs[0]?.pdf_path ?? null), docx: await signedUrl(r.cvs[0]?.docx_path ?? null) })));
   return (

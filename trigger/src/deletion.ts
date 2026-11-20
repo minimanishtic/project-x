@@ -1,5 +1,6 @@
 // Account deletion job (SPEC 7: deletion on request within 7 days). Runs daily; completes every pending request.
 import type { Db } from "@app/integrations/db";
+import { must } from "@app/integrations/db";
 
 export interface DeletionDeps {
   db: Db;
@@ -37,7 +38,7 @@ export async function processDeletions(deps: DeletionDeps, now = new Date()): Pr
   const failed: { userId: string; error: string }[] = [];
   for (const { user_id: userId } of data ?? []) {
     try {
-      const { data: sub } = await deps.db.from("subscriptions").select("provider, stripe_subscription_id, razorpay_subscription_id, status, provider_status").eq("user_id", userId).maybeSingle();
+      const sub = must(await deps.db.from("subscriptions").select("provider, stripe_subscription_id, razorpay_subscription_id, status, provider_status").eq("user_id", userId).maybeSingle(), "subscriptions read");
       if (sub?.provider !== "razorpay" && sub?.stripe_subscription_id && ["active", "trialing", "past_due"].includes(sub.status)) {
         if (!deps.cancelSubscription) throw new Error("NEEDS-KEY: STRIPE_SECRET_KEY to cancel the subscription before deleting");
         await deps.cancelSubscription(sub.stripe_subscription_id);
@@ -51,7 +52,7 @@ export async function processDeletions(deps: DeletionDeps, now = new Date()): Pr
       const { error } = await deps.db.auth.admin.deleteUser(userId); // cascades to every per-user row
       if (error) throw new Error(error.message);
       // Audit log kept 24 months (SPEC 7); the user reference is nulled by the cascade.
-      await deps.db.from("audit_log").insert({ action: "account.deleted", entity: "auth.users", entity_id: userId, after_json: { files_removed: files } });
+      must(await deps.db.from("audit_log").insert({ action: "account.deleted", entity: "auth.users", entity_id: userId, after_json: { files_removed: files } }), "audit_log insert");
       deleted.push(userId);
     } catch (e) {
       failed.push({ userId, error: e instanceof Error ? e.message : String(e) });

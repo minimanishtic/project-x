@@ -100,7 +100,8 @@ export class ApifyJobs {
       cacheTtlHours: 24,
       cacheIf: (jobs) => jobs.length > 0,
       live: async () => {
-        if ((await this.counter.increment(source)) > cfg.dailyRunCap) return { result: [], units: 0, costUsd: 0 };
+        // Audit O2: at the cap nothing was searched, and the caller must be able to tell that from "no results".
+        if ((await this.counter.increment(source)) > cfg.dailyRunCap) throw new VendorError(`${source}: daily run cap of ${cfg.dailyRunCap} reached; not searched`, "apify", "terminal");
         let items: Record<string, unknown>[];
         try {
           items = await this.run(cfg.primary, cfg.input(q));

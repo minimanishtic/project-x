@@ -97,7 +97,8 @@ describe("Apify fallback", () => {
 
   it("stops at the daily run cap and needs a token", async () => {
     const fetchImpl = vi.fn();
-    expect(await new ApifyJobs(await rt(), "t", counter(40), fetchImpl).search("apify_naukri", { query: "q", country: "IN", maxItems: 5, company: "A" }, ctx)).toEqual([]);
+    // Audit O2: at the cap the search says so. It used to return an empty list, which read as "no roles".
+    await expect(new ApifyJobs(await rt(), "t", counter(40), fetchImpl).search("apify_naukri", { query: "q", country: "IN", maxItems: 5, company: "A" }, ctx)).rejects.toThrow(/apify_naukri: daily run cap of \d+ reached; not searched/);
     expect(fetchImpl).not.toHaveBeenCalled();
     await expect(new ApifyJobs(await rt(), undefined, counter(), fetchImpl).search("apify_indeed", { query: "q", country: "US", maxItems: 5, company: "A" }, ctx)).rejects.toThrow(/NEEDS-KEY: APIFY_TOKEN/);
   });

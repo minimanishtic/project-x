@@ -51,6 +51,61 @@ describe("findRoles", () => {
   });
 });
 
+// Audit O2: the careers page and each job board failed silently and the result read "no role". This is why "0 roles
+// for every company" in V8 could not be diagnosed.
+describe("role search records every attempt, and a failed source is never 'no role' (audit O2)", () => {
+  it("records what each source returned", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Senior Product Manager"), job("Office Manager")] });
+    const r = await findRoles(s, company, ["product"], ctx);
+    expect(r.attempts).toEqual([
+      { source: "careers_page", status: "ok", found: 0, error: null },
+      { source: "ats:lever", status: "ok", found: 2, error: null },
+    ]);
+  });
+
+  it("records a careers page that could not be read and each job board that failed, and still uses the ones that answered", async () => {
+    const s = sources({});
+    s.spies.careers.mockRejectedValueOnce(new Error("careers page HTTP 403"));
+    s.spies.apify.mockRejectedValueOnce(new Error("apify HTTP 502")).mockResolvedValueOnce([job("Senior Product Manager", { source: "apify_google_jobs" })]);
+    const r = await findRoles(s, company, ["product"], ctx);
+    expect(r.attempts).toEqual([
+      { source: "careers_page", status: "failed", found: 0, error: "careers page HTTP 403" },
+      { source: "apify_naukri", status: "failed", found: 0, error: "apify HTTP 502" },
+      { source: "apify_google_jobs", status: "ok", found: 1, error: null },
+    ]);
+    expect(r.via).toBe("apify");
+  });
+
+  it("records an ATS feed that failed instead of losing the whole search, and goes on to the job boards", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>' });
+    s.spies.ats.mockRejectedValueOnce(new Error("lever HTTP 500"));
+    const r = await findRoles(s, company, ["product"], ctx);
+    expect(r.attempts.map((a) => [a.source, a.status])).toEqual([["careers_page", "ok"], ["ats:lever", "failed"], ["apify_naukri", "empty"], ["apify_google_jobs", "empty"]]);
+  });
+
+  it("says unknown, not none, when nothing was found and a source failed", async () => {
+    const s = sources({});
+    s.spies.apify.mockRejectedValue(new Error("apify HTTP 502"));
+    const r = await checkOpenRoles(s, company, FILTERS, engine, ctx);
+    expect(r.status).toBe("unknown");
+    expect(r.attempts.filter((a) => a.status === "failed").map((a) => a.source)).toEqual(["apify_naukri", "apify_google_jobs"]);
+  });
+
+  it("says none only when every source answered and no posting matched, and keeps why postings were left out", async () => {
+    const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Office Manager"), job("Product Lead", { location: "Delhi" })] });
+    const r = await checkOpenRoles(s, company, FILTERS, engine, ctx);
+    expect(r.status).toBe("none");
+    expect(r.counts).toEqual({ found: 2, title_matches: 1, passed_filters: 0 });
+    expect(r.rejected).toEqual([{ title: "Product Lead", reason: expect.any(String) }]);
+  });
+
+  it("is open when a posting matches even if another source failed", async () => {
+    const s = sources({ pageJobs: [job("Senior Product Manager", { source: "careers_page" })] });
+    s.spies.apify.mockRejectedValue(new Error("apify HTTP 502"));
+    expect((await checkOpenRoles(s, company, FILTERS, engine, ctx)).status).toBe("open");
+  });
+});
+
 describe("checkOpenRoles (D164: Gate 2 label, no AI calls)", () => {
   it("is open when a focus-word title passes the hard filters, and lists it", async () => {
     const s = sources({ html: '<a href="https://jobs.lever.co/acme">Jobs</a>', atsJobs: [job("Senior Product Manager"), job("Product Lead", { location: "Delhi" }), job("Office Manager")] });

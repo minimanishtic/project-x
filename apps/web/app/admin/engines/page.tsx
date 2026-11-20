@@ -7,13 +7,14 @@ import { adminDb } from "@/lib/admin-db";
 import { requireAdmin } from "@/lib/auth";
 import { ActionForm } from "../action-form";
 import { releaseEngineAction } from "../actions";
+import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminEngines() {
   await requireAdmin();
   const db = adminDb();
-  const { data: rows } = await db.from("engine_versions").select("function, semver, status, released_at, created_at").order("created_at", { ascending: false });
+  const rows = must(await db.from("engine_versions").select("function, semver, status, released_at, created_at").order("created_at", { ascending: false }), "engine_versions read");
   const engines = Object.keys(BUNDLED_ENGINES).map((fn) => loadBundledEngine(fn as EngineFunction));
   return (
     <main className="space-y-6">

@@ -2,16 +2,17 @@
 import { LINKEDIN_NOTE_MAX_CHARS, wordDiff } from "@app/core";
 import type { Db } from "@app/integrations/db";
 import { ASSIGNMENT_LAYOUTS, AssignmentBody, assignmentLimits, countWords, sectionWords, type AssignmentLayout } from "@app/schemas";
+import { must } from "@app/integrations/db";
 
 type Result = { status: 200; body: { ok: true; id?: string } } | { status: 400 | 404 | 409; body: { error: string } };
 
 async function recordEdit(db: Db, userId: string, entity: "assignment" | "outreach_message", entityId: string, before: string, after: string) {
-  await db.from("draft_edits").insert({ user_id: userId, entity, entity_id: entityId, before_text: before, after_text: after, diff_json: wordDiff(before, after) as never });
+  must(await db.from("draft_edits").insert({ user_id: userId, entity, entity_id: entityId, before_text: before, after_text: after, diff_json: wordDiff(before, after) as never }), "draft_edits insert");
 }
 
 /** Subject and body of an unsent email, or the body of an unsent LinkedIn message (D211: no subject). */
 export async function editMessage(db: Db, userId: string, messageId: string, input: { subject: string; body: string }): Promise<Result> {
-  const { data: m } = await db.from("outreach_messages").select("id, kind, channel, subject, body, status, released_to_user, user_companies!inner(campaigns!inner(user_id))").eq("id", messageId).maybeSingle();
+  const m = must(await db.from("outreach_messages").select("id, kind, channel, subject, body, status, released_to_user, user_companies!inner(campaigns!inner(user_id))").eq("id", messageId).maybeSingle(), "outreach_messages read");
   const owner = (m?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
   if (!m || owner !== userId || !m.released_to_user) return { status: 404, body: { error: "Email not found." } };
   if (!["draft", "approved"].includes(m.status)) return { status: 409, body: { error: "This email can no longer be edited." } };
@@ -23,14 +24,14 @@ export async function editMessage(db: Db, userId: string, messageId: string, inp
       return { status: 400, body: { error: `A connection note can be at most ${LINKEDIN_NOTE_MAX_CHARS.premium} characters (${LINKEDIN_NOTE_MAX_CHARS.free} on a free LinkedIn account).` } };
     }
     if (body.length > 5000) return { status: 400, body: { error: "This message is too long." } };
-    await db.from("outreach_messages").update({ body }).eq("id", messageId);
+    must(await db.from("outreach_messages").update({ body }).eq("id", messageId), "outreach_messages update");
     await recordEdit(db, userId, "outreach_message", messageId, m.body, body);
     return { status: 200, body: { ok: true } };
   }
   const subject = input.subject.trim();
   if (!subject || !body) return { status: 400, body: { error: "Subject and body cannot be empty." } };
   if (body.length > 5000 || subject.length > 200) return { status: 400, body: { error: "This is too long for a first email." } };
-  await db.from("outreach_messages").update({ subject, body }).eq("id", messageId);
+  must(await db.from("outreach_messages").update({ subject, body }).eq("id", messageId), "outreach_messages update");
   await recordEdit(db, userId, "outreach_message", messageId, `${m.subject ?? ""}\n${m.body}`, `${subject}\n${body}`);
   return { status: 200, body: { ok: true } };
 }
@@ -44,11 +45,11 @@ export type Slots = Record<string, string>;
  * audit log instead of the user's edit history. userId is then the owner, read by the caller.
  */
 export async function editAssignment(db: Db, userId: string, assignmentId: string, slots: Slots, note?: string, headings?: Slots, opts: { adminId?: string } = {}): Promise<Result> {
-  const { data: a } = await db
+  const a = must(await db
     .from("assignments")
     .select("id, user_company_id, version, template_id, body_json, status, released_to_user, prompt_version, engine_version_id, user_companies!inner(campaigns!inner(user_id))")
     .eq("id", assignmentId)
-    .maybeSingle();
+    .maybeSingle(), "assignments read");
   const owner = (a?.user_companies as unknown as { campaigns: { user_id: string } } | undefined)?.campaigns.user_id;
   const admin = opts.adminId;
   if (!a || owner !== userId || (!admin && !a.released_to_user)) return { status: 404, body: { error: "Assignment not found." } };
@@ -85,7 +86,7 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     if (old && old !== h) markdown = markdown.replace(`## ${old}\n`, `## ${h}\n`);
   }
   const next = { ...body, slots: clean, markdown, word_count: words, ...(nextNote !== undefined ? { note: nextNote } : {}), ...(nextHeadings ? { headings: nextHeadings } : {}) };
-  await db.from("assignments").update({ status: "superseded" }).eq("id", assignmentId);
+  must(await db.from("assignments").update({ status: "superseded" }).eq("id", assignmentId), "assignments update");
   const { data: created, error } = await db
     .from("assignments")
     .insert({
@@ -95,13 +96,13 @@ export async function editAssignment(db: Db, userId: string, assignmentId: strin
     .select("id")
     .single();
   if (error || !created) {
-    await db.from("assignments").update({ status: a.status }).eq("id", assignmentId);
+    must(await db.from("assignments").update({ status: a.status }).eq("id", assignmentId), "assignments update");
     return { status: 409, body: { error: "Could not save. Try again." } };
   }
   const text = (s: Slots, n?: string, h?: Slots) => [...keys.map((k) => (h?.[k] ? `${h[k]}\n` : "") + (s[k] ?? "")), ...(n !== undefined ? [n] : [])].join("\n");
   const before = text(body.slots, body.note, body.headings), after = text(clean, nextNote, nextHeadings);
   if (admin) {
-    await db.from("audit_log").insert({ actor_id: admin, subject_user_id: userId, action: "assignment.admin_edit", entity: "assignments", entity_id: created.id, before_json: { id: assignmentId, text: before } as never, after_json: { text: after } as never });
+    must(await db.from("audit_log").insert({ actor_id: admin, subject_user_id: userId, action: "assignment.admin_edit", entity: "assignments", entity_id: created.id, before_json: { id: assignmentId, text: before } as never, after_json: { text: after } as never }), "audit_log insert");
   } else {
     await recordEdit(db, userId, "assignment", created.id, before, after);
   }

@@ -5,6 +5,7 @@ import { RELEASABLE_FUNCTIONS } from "@app/core/config";
 import { loadBundledEngine, type LoadedEngine } from "@app/engines";
 import type { Db } from "@app/integrations/db";
 import { EngineConfig, type EngineFunction } from "@app/schemas";
+import { must } from "@app/integrations/db";
 
 export type ReleaseResult = { ok: true; semver: string; id: string } | { error: string };
 
@@ -39,6 +40,6 @@ export async function releaseEngineVersion(db: Db, adminId: string, e: LoadedEng
     .select("id")
     .single();
   if (error || !data) throw new Error(`release engine: ${error?.message ?? "no row"}`);
-  await db.from("audit_log").insert({ actor_id: adminId, action: "engine.released", entity: "engine_versions", entity_id: data.id, after_json: { function: fn, semver } });
+  must(await db.from("audit_log").insert({ actor_id: adminId, action: "engine.released", entity: "engine_versions", entity_id: data.id, after_json: { function: fn, semver } }), "audit_log insert");
   return { ok: true, semver, id: data.id };
 }

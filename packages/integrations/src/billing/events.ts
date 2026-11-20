@@ -4,6 +4,7 @@ import { grantsAccess, idempotencyKey } from "@app/core";
 import type { Db } from "../db";
 import { isAmex } from "../razorpay";
 import type { BillingProvider, ProviderSubscription, VerifiedWebhookEvent } from "./index";
+import { must } from "../db/must";
 
 export type RazorpayOutcome = "processed" | "duplicate" | "ignored";
 
@@ -30,7 +31,7 @@ export const ctxFor = (userId: string | null, step: string) => ({ userId, campai
  */
 export async function storeRazorpaySubscription(deps: RazorpayBillingDeps, sub: ProviderSubscription): Promise<{ outcome: "stored" | "ignored"; userId: string; before: string | null }> {
   const userId = await razorpayOwner(deps.db, sub);
-  const { data: existing } = await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, cancel_at_period_end, provider_status").eq("user_id", userId).maybeSingle();
+  const existing = must(await deps.db.from("subscriptions").select("provider, razorpay_subscription_id, cancel_at_period_end, provider_status").eq("user_id", userId).maybeSingle(), "subscriptions read");
   // A late event about a different (older or abandoned) subscription must not take away access the user has now.
   const other = existing && (existing.provider !== "razorpay" || existing.razorpay_subscription_id !== sub.subscriptionId);
   if (other && sub.status !== "active" && (await hasActiveSubscription(deps.db, userId))) return { outcome: "ignored", userId, before: existing?.provider_status ?? null };
@@ -134,21 +135,21 @@ async function flagAmex(deps: RazorpayBillingDeps, userId: string, subscriptionI
   const network = p.cardNetwork ?? (await deps.provider.fetchCardNetwork(p.id, ctxFor(userId, "billing-webhook")));
   if (!network) return;
   const amex = isAmex(network);
-  const { data: before } = await deps.db.from("subscriptions").select("needs_manual_renewal").eq("user_id", userId).maybeSingle();
-  await deps.db.from("subscriptions").update({ card_network: network, ...(amex ? { needs_manual_renewal: true } : {}) }).eq("user_id", userId);
+  const before = must(await deps.db.from("subscriptions").select("needs_manual_renewal").eq("user_id", userId).maybeSingle(), "subscriptions read");
+  must(await deps.db.from("subscriptions").update({ card_network: network, ...(amex ? { needs_manual_renewal: true } : {}) }).eq("user_id", userId), "subscriptions update");
   if (amex && !before?.needs_manual_renewal) {
-    await deps.db.from("audit_log").insert({ subject_user_id: userId, action: "subscription.amex_manual_renewal", entity: "subscriptions", entity_id: userId, after_json: { subscription: subscriptionId, payment: p.id } });
+    must(await deps.db.from("audit_log").insert({ subject_user_id: userId, action: "subscription.amex_manual_renewal", entity: "subscriptions", entity_id: userId, after_json: { subscription: subscriptionId, payment: p.id } }), "audit_log insert");
   }
 }
 
 async function razorpayOwner(db: Db, sub: ProviderSubscription): Promise<string> {
-  const { data } = await db.from("subscriptions").select("user_id").eq("razorpay_subscription_id", sub.subscriptionId).maybeSingle();
+  const data = must(await db.from("subscriptions").select("user_id").eq("razorpay_subscription_id", sub.subscriptionId).maybeSingle(), "subscriptions read");
   const userId = data?.user_id ?? sub.userId;
   if (!userId) throw new Error(`cannot map Razorpay subscription ${sub.subscriptionId} to a user`);
   return userId;
 }
 
 export async function resumeWaitingCampaigns(db: Db, completeToken: NonNullable<RazorpayBillingDeps["completeToken"]>, userId: string, output: unknown): Promise<void> {
-  const { data } = await db.from("campaigns").select("payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null);
+  const data = must(await db.from("campaigns").select("payment_token_id").eq("user_id", userId).eq("paused_reason", "no_subscription").not("payment_token_id", "is", null), "campaigns read");
   for (const c of data ?? []) await completeToken(c.payment_token_id!, output);
 }

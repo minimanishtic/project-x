@@ -84,6 +84,7 @@ import { supabaseGateStore } from "./stores";
 import { lookupPeople, type ResearchDeps } from "./research/collectors";
 import { bumpCounter, contactsUsedElsewhere, setCounter, tailoredCvsUsed } from "./counters";
 import { evidenceLabel, runResearchEngine, sourceType, urlFinder } from "./research/engine-run";
+import { found, must, soft } from "@app/integrations/db";
 
 export interface WorkflowDeps {
   db: Db;
@@ -146,14 +147,14 @@ async function stopCompany(db: Db, id: string, reason: StopReason) {
 }
 
 async function audit(db: Db, userId: string, action: string, entity: string, entityId: string, after: unknown) {
-  await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action, entity, entity_id: entityId, after_json: after as Json });
+  must(await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action, entity, entity_id: entityId, after_json: after as Json }), "audit_log insert");
 }
 
 export function engineRegistry(db: Db): EngineRegistryDb {
   return {
     async upsertVersion(row) {
       // A released version is never overwritten: registering a draft with the same semver keeps the release (C2).
-      const { data: existing } = await db.from("engine_versions").select("id, status").eq("function", row.function).eq("semver", row.semver).maybeSingle();
+      const existing = must(await db.from("engine_versions").select("id, status").eq("function", row.function).eq("semver", row.semver).maybeSingle(), "engine_versions read");
       if (existing && existing.status !== "draft") return { id: existing.id };
       const { data, error } = await db
         .from("engine_versions")
@@ -214,7 +215,7 @@ async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: s
     return await fn();
   } catch (e) {
     if (e instanceof BudgetExceededError) {
-      const { data } = await deps.db.from("campaigns").select("state").eq("id", ctx.campaignId).single();
+      const data = soft(await deps.db.from("campaigns").select("state").eq("id", ctx.campaignId).single(), "campaigns read");
       await setCampaign(deps.db, ctx.campaignId, { state: "paused", paused_reason: "cost_cap", resume_state: data?.state === "paused" ? null : (data?.state ?? null) });
       await deps.ops.send({ level: "warning", kind: "cost_over_budget", title: e.message, details: { campaignId: ctx.campaignId } });
       return null;
@@ -272,7 +273,7 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
       const rejections = await pastRejections(deps.db, campaign.user_id);
       const a2 = rejections.length ? await runAgent(A2PreferenceCompiler, { preferences: profile.preferences, rejections }, actx) : null;
       const filters = compileFilters({ preferences: profile.preferences, rejections }, a2?.output ?? null, engine.config);
-      await deps.db.from("profiles").update({ compiled_filters_json: filters as never }).eq("user_id", campaign.user_id);
+      must(await deps.db.from("profiles").update({ compiled_filters_json: filters as never }).eq("user_id", campaign.user_id), "profiles update");
       const leads = deps.liveSearch
         ? (await collectHiringLeads(deps.sources.apify, { lanes: filters.target_lanes, markets: filters.markets, maxPerQuery: 30, excludeTitles: profile.preferences.role_families_out }, { ...actx.call, step: "discovery-listings" })).leads
         : [];
@@ -298,7 +299,7 @@ export async function runCampaign(deps: WorkflowDeps, campaignId: string): Promi
         await setCompany(deps.db, d.userCompanyId, "researching");
         approved.push(d.userCompanyId);
       } else {
-        await deps.db.from("user_companies").update({ status: "rejected", rejection_reason: [d.reason ?? "other", d.note].filter(Boolean).join(": ") }).eq("id", d.userCompanyId);
+        must(await deps.db.from("user_companies").update({ status: "rejected", rejection_reason: [d.reason ?? "other", d.note].filter(Boolean).join(": ") }).eq("id", d.userCompanyId), "user_companies update");
       }
     }
     await setCampaign(deps.db, campaignId, { state: "active" });
@@ -331,12 +332,13 @@ async function labelShortlistRoles(
           const r = await checkOpenRoles(deps.sources, { ...c, ats_provider: c.ats_provider as never, markets: c.markets as ("US" | "IN")[] }, filters, engine, call);
           if (r.detected) await saveAtsDetection(deps.db, s.companyId, r.detected.provider, r.detected.slug);
           paidSearches += r.paidSearches;
-          patch = { role_check: r.status, role_check_json: { postings: r.postings, via: r.via, paid_searches: r.paidSearches } };
+          // Audit O2: every source tried, what it returned or why it failed, and how the postings narrowed.
+          patch = { role_check: r.status, role_check_json: { postings: r.postings, via: r.via, paid_searches: r.paidSearches, attempts: r.attempts, counts: r.counts, rejected: r.rejected } as unknown as Json };
         } catch (e) {
           await audit(deps.db, userId, "shortlist.role_check_failed", "user_companies", s.userCompanyId, { error: e instanceof Error ? e.message : String(e) });
           patch = { role_check: "unknown", role_check_json: null };
         }
-        await deps.db.from("user_companies").update({ ...patch, role_checked_at: deps.now().toISOString() }).eq("id", s.userCompanyId);
+        must(await deps.db.from("user_companies").update({ ...patch, role_checked_at: deps.now().toISOString() }).eq("id", s.userCompanyId), "user_companies update");
       }),
     );
   }
@@ -345,21 +347,21 @@ async function labelShortlistRoles(
 }
 
 async function hasActiveSubscriptionDb(db: Db, userId: string, now: Date): Promise<boolean> {
-  const { data } = await db.from("subscriptions").select("provider, status, provider_status, current_period_end").eq("user_id", userId).maybeSingle();
+  const data = must(await db.from("subscriptions").select("provider, status, provider_status, current_period_end").eq("user_id", userId).maybeSingle(), "subscriptions read");
   return grantsAccess(data, now); // D126: Razorpay `pending` keeps access until `halted`
 }
 
 async function seenDomains(db: Db, userId: string): Promise<string[]> {
-  const { data } = await db.from("user_companies").select("companies!inner(domain), campaigns!inner(user_id)").eq("campaigns.user_id", userId);
+  const data = must(await db.from("user_companies").select("companies!inner(domain), campaigns!inner(user_id)").eq("campaigns.user_id", userId), "user_companies read");
   return (data ?? []).map((r) => (r.companies as unknown as { domain: string }).domain);
 }
 
 async function pastRejections(db: Db, userId: string): Promise<RejectionRecord[]> {
-  const { data } = await db
+  const data = must(await db
     .from("user_companies")
     .select("rejection_reason, companies!inner(name, stage), campaigns!inner(user_id)")
     .eq("campaigns.user_id", userId)
-    .eq("status", "rejected");
+    .eq("status", "rejected"), "user_companies read");
   return (data ?? []).map((r) => {
     const c = r.companies as unknown as { name: string; stage: string | null };
     const [reason, ...note] = (r.rejection_reason ?? "other").split(": ");
@@ -424,7 +426,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
             await deps.db.from("problem_statements").insert({ company_id: company.id, function: profile.function, statement: p.statement, evidence_json: evidence as never }).select("id").single(),
             "save problem",
           );
-          await deps.db.from("user_problem_fits").insert({ user_company_id: userCompanyId, problem_statement_id: ps.id, matching_win_id: p.matching_win_id });
+          must(await deps.db.from("user_problem_fits").insert({ user_company_id: userCompanyId, problem_statement_id: ps.id, matching_win_id: p.matching_win_id }), "user_problem_fits insert");
           saved.push({ id: ps.id, problem: p });
         }
         return saved;
@@ -443,7 +445,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       for (let round = 1; round <= MAX_G3_ROUNDS && !approvedAssignment; round++) {
         const done = await guard(deps, ctx, () => writeAssignment(deps, actx, { userId, userCompanyId, companyName: company.name, brief, synthesis, chosen, engine, profile, round, release, runs }));
         if (!done) return "stopped";
-        await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId);
+        must(await deps.db.from("user_companies").update({ selected_problem_id: chosen.id }).eq("id", userCompanyId), "user_companies update");
         await setCompany(deps.db, userCompanyId, "await_g3");
         const g3 = await gate(gates, { campaignId: campaign.id, kind: "g3", userCompanyId, data: { round }, round });
         if (!g3 || g3.kind !== "g3") return "stopped";
@@ -465,6 +467,8 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       const roleIds = await guard(deps, ctx, async () => {
         const found = await findRoles(deps.sources, { name: company.name, domain: company.domain, careers_url: company.careers_url, ats_provider: company.ats_provider as never, ats_slug: company.ats_slug, markets: company.markets as ("US" | "IN")[] }, laneWords(filters.target_lanes, engine.config.prefilter.lane_title_words), actx.call);
         if (found.detected) await saveAtsDetection(deps.db, company.id, found.detected.provider, found.detected.slug);
+        // Audit O2: what each source returned, kept so "no roles" can be told from "a source failed".
+        await audit(deps.db, userId, "roles.search", "user_companies", userCompanyId, { via: found.via, found: found.jobs.length, attempts: found.attempts });
         const m = await matchRoles({ ...actx, call: { ...actx.call, step: "roles" } }, { jobs: found.jobs, cv: profile.cv, filters, preferences: profile.preferences, maxScored: 10, keep: 3 });
         runs.push(...m.runs);
         const cached = await cacheRoles(deps.db, company.id, m.matched.map((x) => ({ ...x.job, dedup_hash: dedupHash(x.job) })));
@@ -490,10 +494,10 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           const base = `${userId}/cvs/${roleId}/v1`;
           await deps.storage.upload(`${base}.pdf`, await renderCvPdf(layout), "application/pdf");
           await deps.storage.upload(`${base}.docx`, await renderCvDocx(layout), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
-          await deps.db.from("tailored_cvs").upsert(
+          must(await deps.db.from("tailored_cvs").upsert(
             { user_id: userId, role_id: roleId, version: 1, cv_json: t.output as never, fact_map_json: lock.factMap as never, pdf_path: `${base}.pdf`, docx_path: `${base}.docx`, status: release ? "ready" : "admin_review", released_to_user: release },
             { onConflict: "user_id,role_id,version" },
-          );
+          ), "tailored_cvs upsert");
           await setCounter(deps.db, campaign.id, "tailored_cvs", cvsUsed + 1);
           out.push(roleId);
         }
@@ -697,12 +701,12 @@ async function writeAssignment(
     body = { ...writer.build(input, draft as never), review: { mixed_quality: true, unresolved: e.reasons, notes: [] } };
     await audit(deps.db, a.userId, "assignment.mixed_quality", "user_companies", a.userCompanyId, { reasons: e.reasons });
   }
-  const { data: latest } = await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle();
+  const latest = must(await deps.db.from("assignments").select("version").eq("user_company_id", a.userCompanyId).order("version", { ascending: false }).limit(1).maybeSingle(), "assignments read");
   const version = (latest?.version ?? 0) + 1;
   // Idempotency key render:{doc_id}:{version} is the storage path.
   const path = `${a.userId}/assignments/${a.userCompanyId}/v${version}.pdf`;
   await deps.storage.upload(path, await renderAssignmentPdf(body, { candidateName: a.profile.cv.name, companyName: a.companyName }), "application/pdf");
-  await deps.db.from("assignments").update({ status: "superseded" }).eq("user_company_id", a.userCompanyId).neq("status", "approved");
+  must(await deps.db.from("assignments").update({ status: "superseded" }).eq("user_company_id", a.userCompanyId).neq("status", "approved"), "assignments update");
   const { error } = await deps.db.from("assignments").insert({
     user_company_id: a.userCompanyId, version, template_id: tpl.id, body_json: body as never, file_path: path,
     status: a.release ? "ready" : "admin_review", released_to_user: a.release, prompt_version: promptVersion, engine_version_id: a.engine.id,
@@ -788,9 +792,9 @@ export function unresolvedReasons(reasons: string[]): string[] {
 
 /** D211: the chosen problem and its evidence, when Gate 4 is already decided for this company; null otherwise. */
 async function resumeAtContacts(db: Db, userCompanyId: string): Promise<{ statement: string; claims: Claim[] } | null> {
-  const { data: g4 } = await db.from("gates").select("id").eq("user_company_id", userCompanyId).eq("kind", "g4").eq("status", "decided").limit(1);
+  const g4 = must(await db.from("gates").select("id").eq("user_company_id", userCompanyId).eq("kind", "g4").eq("status", "decided").limit(1), "gates read");
   if (!g4?.length) return null;
-  const { data: uc } = await db.from("user_companies").select("selected_problem_id").eq("id", userCompanyId).single();
+  const uc = found(await db.from("user_companies").select("selected_problem_id").eq("id", userCompanyId).single(), "user_companies read");
   if (!uc?.selected_problem_id) return null;
   const ps = ok(await db.from("problem_statements").select("statement, evidence_json").eq("id", uc.selected_problem_id).single(), "load selected problem");
   return { statement: ps.statement, claims: Claim.array().parse(ps.evidence_json ?? []) };
@@ -814,11 +818,11 @@ async function companyPeopleFor(deps: WorkflowDeps, call: CallContext, company: 
 async function applyG5(db: Db, userCompanyId: string, g5: Extract<GateDecision, { kind: "g5" }>): Promise<void> {
   for (const m of g5.messages) {
     const status = m.action === "approve" ? "approved" : "skipped";
-    await db.from("outreach_messages").update({ status }).eq("id", m.messageId).eq("user_company_id", userCompanyId);
+    must(await db.from("outreach_messages").update({ status }).eq("id", m.messageId).eq("user_company_id", userCompanyId), "outreach_messages update");
     // Follow-ups for a skipped contact are cancelled too.
     if (status === "skipped") {
-      const { data } = await db.from("outreach_messages").select("contact_id").eq("id", m.messageId).single();
-      if (data) await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", userCompanyId).eq("contact_id", data.contact_id).neq("kind", "initial");
+      const data = found(await db.from("outreach_messages").select("contact_id").eq("id", m.messageId).single(), "outreach_messages read");
+      if (data) must(await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", userCompanyId).eq("contact_id", data.contact_id).neq("kind", "initial"), "outreach_messages update");
     }
   }
 }
@@ -840,12 +844,12 @@ export async function recordRunFailure(db: Db, ops: OpsAlerter, a: { campaignId?
   let userId: string | null = null;
   let campaignId = a.campaignId ?? null;
   if (a.userCompanyId) {
-    const { data } = await db.from("user_companies").select("campaign_id, campaigns!inner(user_id)").eq("id", a.userCompanyId).maybeSingle();
+    const data = must(await db.from("user_companies").select("campaign_id, campaigns!inner(user_id)").eq("id", a.userCompanyId).maybeSingle(), "user_companies read");
     campaignId = data?.campaign_id ?? campaignId;
     userId = (data?.campaigns as unknown as { user_id: string } | undefined)?.user_id ?? null;
-    await db.from("user_companies").update({ status: "failed" }).eq("id", a.userCompanyId);
+    must(await db.from("user_companies").update({ status: "failed" }).eq("id", a.userCompanyId), "user_companies update");
   } else if (campaignId) {
-    const { data } = await db.from("campaigns").select("user_id, state").eq("id", campaignId).maybeSingle();
+    const data = must(await db.from("campaigns").select("user_id, state").eq("id", campaignId).maybeSingle(), "campaigns read");
     userId = data?.user_id ?? null;
     // Audit P5: the campaign's own run failed after its retries. Say so, and keep the state it was in. The filter
     // on the old state makes a second report a no-op, so resume_state is not overwritten with "failed".
@@ -854,13 +858,13 @@ export async function recordRunFailure(db: Db, ops: OpsAlerter, a: { campaignId?
       if (error) throw new Error(`mark campaign failed: ${error.message}`);
     }
   }
-  await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action: "stage.failed", entity: a.userCompanyId ? "user_companies" : "campaigns", entity_id: a.userCompanyId ?? campaignId, after_json: { error: message.slice(0, 500) } as never });
+  must(await db.from("audit_log").insert({ actor_id: null, subject_user_id: userId, action: "stage.failed", entity: a.userCompanyId ? "user_companies" : "campaigns", entity_id: a.userCompanyId ?? campaignId, after_json: { error: message.slice(0, 500) } as never }), "audit_log insert");
   await ops.send({ level: "warning", kind: "run_failed", title: `${a.userCompanyId ? "Company pipeline" : "Campaign"} failed after retries`, details: { campaignId, userCompanyId: a.userCompanyId ?? null, error: message.slice(0, 300) } });
 }
 
 /** D158: one unguessable brief token per company in the user's list, created once (safe to call again). */
 export async function ensureBriefToken(db: Db, userCompanyId: string): Promise<string> {
-  await db.from("user_companies").update({ brief_token: newBriefToken() }).eq("id", userCompanyId).is("brief_token", null);
+  must(await db.from("user_companies").update({ brief_token: newBriefToken() }).eq("id", userCompanyId).is("brief_token", null), "user_companies update");
   const row = ok(await db.from("user_companies").select("brief_token").eq("id", userCompanyId).single(), "load brief token");
   if (!row.brief_token) throw new Error("brief token not set");
   return row.brief_token;

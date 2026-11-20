@@ -1,22 +1,23 @@
 // Copy-to-send, reply capture and follow-up confirmation (SPEC 8, 13; BUILD_PLAN 2.3, 2.5). Owner-checked.
 import { contactEmail as lookupEmail, globalSendPaused, scheduleNextFollowUp, sendTimeCheck, type Db } from "@app/integrations/db";
+import { found, must, soft } from "@app/integrations/db";
 
 type Result = { status: 200; body: { ok: true } } | { status: 400 | 404 | 409; body: { error: string } };
 const notFound: Result = { status: 404, body: { error: "Message not found." } };
 
 async function ownedMessage(db: Db, userId: string, messageId: string) {
-  const { data } = await db
+  const data = must(await db
     .from("outreach_messages")
     .select("id, kind, channel, status, sent_at, reply_type, eligible_at, contact_id, user_company_id, user_companies!inner(company_id, campaigns!inner(user_id))")
     .eq("id", messageId)
-    .maybeSingle();
+    .maybeSingle(), "outreach_messages read");
   if (!data) return null;
   const uc = data.user_companies as unknown as { company_id: string; campaigns: { user_id: string } };
   return uc.campaigns.user_id === userId ? { ...data, companyId: uc.company_id } : null;
 }
 
 async function event(db: Db, userId: string, name: string, props: Record<string, unknown>) {
-  await db.from("events").insert({ user_id: userId, name, props_json: props as never });
+  soft(await db.from("events").insert({ user_id: userId, name, props_json: props as never }), "events insert");
 }
 
 /** "Mark as sent" (copy-to-send). Records the touch used by collision control. */
@@ -31,7 +32,7 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
   if (m.status === "approved") {
     const check = await sendTimeCheck(db, { userId, contactId: m.contact_id, kind: m.kind, now });
     if (!check.ok && check.reason === "suppressed") {
-      await db.from("outreach_messages").update({ status: "skipped" }).eq("id", messageId);
+      must(await db.from("outreach_messages").update({ status: "skipped" }).eq("id", messageId), "outreach_messages update");
       return { status: 409, body: { error: "This person asked not to be contacted. We skipped this email." } };
     }
     if (!check.ok && check.reason === "collision") {
@@ -39,9 +40,9 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
     }
   }
   // Conditional update: the Gmail dispatcher claims rows the same way, so only one of them can win.
-  const { data: won } = await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString(), send_via: "manual" }).eq("id", messageId).in("status", ["approved", "send_unknown"]).select("id");
+  const won = must(await db.from("outreach_messages").update({ status: "sent", sent_at: now.toISOString(), send_via: "manual" }).eq("id", messageId).in("status", ["approved", "send_unknown"]).select("id"), "outreach_messages update");
   if (!won?.length) return { status: 409, body: { error: "This email changed while you were looking. Refresh the page." } };
-  await db.from("contact_touches").insert({ contact_id: m.contact_id, user_id: userId, company_id: m.companyId, touched_at: now.toISOString() });
+  must(await db.from("contact_touches").insert({ contact_id: m.contact_id, user_id: userId, company_id: m.companyId, touched_at: now.toISOString() }), "contact_touches insert");
   await scheduleNextFollowUp(db, m, now); // D168: the next follow-up is due from this "I sent it"
   await event(db, userId, "outreach.marked_sent", { messageId, kind: m.kind });
   return { status: 200, body: { ok: true } };
@@ -56,14 +57,14 @@ export async function markReply(db: Db, userId: string, messageId: string, type:
   const m = await ownedMessage(db, userId, messageId);
   if (!m) return notFound;
   if (m.status !== "sent") return { status: 409, body: { error: "Only sent emails can get a reply." } };
-  await db.from("outreach_messages").update({ reply_type: type as ReplyType, reply_marked_at: now.toISOString() }).eq("id", messageId);
-  await db
+  must(await db.from("outreach_messages").update({ reply_type: type as ReplyType, reply_marked_at: now.toISOString() }).eq("id", messageId), "outreach_messages update");
+  must(await db
     .from("outreach_messages")
     .update({ status: "cancelled" })
     .eq("user_company_id", m.user_company_id)
     .eq("contact_id", m.contact_id)
     .neq("kind", "initial")
-    .in("status", ["draft", "admin_review", "approved", "scheduled"]);
+    .in("status", ["draft", "admin_review", "approved", "scheduled"]), "outreach_messages update");
   if (type === "no") await doNotContact(db, m.contact_id, "replied no");
   await event(db, userId, "outreach.reply_marked", { messageId, type });
   return { status: 200, body: { ok: true } };
@@ -75,12 +76,12 @@ async function contactEmail(db: Db, contactId: string): Promise<string> {
 
 /** Adds a contact to the do-not-contact list: by profile for a person found on LinkedIn (D211), by email otherwise. */
 async function doNotContact(db: Db, contactId: string, reason: string): Promise<void> {
-  const { data: c } = await db.from("contacts").select("email, source, source_ref").eq("id", contactId).maybeSingle();
+  const c = must(await db.from("contacts").select("email, source, source_ref").eq("id", contactId).maybeSingle(), "contacts read");
   if (!c?.email && c?.source === "linkedin" && c.source_ref) {
-    await db.from("suppression_list").upsert({ linkedin_url: c.source_ref, reason }, { onConflict: "linkedin_url" });
+    must(await db.from("suppression_list").upsert({ linkedin_url: c.source_ref, reason }, { onConflict: "linkedin_url" }), "suppression_list upsert");
     return;
   }
-  await db.from("suppression_list").upsert({ email: await contactEmail(db, contactId), reason }, { onConflict: "email" });
+  must(await db.from("suppression_list").upsert({ email: await contactEmail(db, contactId), reason }, { onConflict: "email" }), "suppression_list upsert");
 }
 
 /** "No reply yet": the follow-up may go out, only after the previous email was sent and its wait time passed. */
@@ -90,11 +91,11 @@ export async function confirmFollowUp(db: Db, userId: string, followUpId: string
   if (m.kind === "initial") return { status: 400, body: { error: "This is not a follow-up." } };
   if (!["draft", "approved"].includes(m.status)) return { status: 409, body: { error: "This follow-up is no longer pending." } };
   const previousKind = m.kind === "follow_up_1" ? "initial" : "follow_up_1";
-  const { data: prev } = await db.from("outreach_messages").select("status, reply_type").eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).eq("kind", previousKind).single();
+  const prev = found(await db.from("outreach_messages").select("status, reply_type").eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).eq("kind", previousKind).single(), "outreach_messages read");
   if (!prev || prev.status !== "sent") return { status: 409, body: { error: "Send the previous email first." } };
   if (prev.reply_type) return { status: 409, body: { error: "This contact already replied." } };
   if (m.eligible_at && Date.parse(m.eligible_at) > now.getTime()) return { status: 409, body: { error: `Wait until ${m.eligible_at.slice(0, 10)} before following up.` } };
-  await db.from("outreach_messages").update({ status: "approved", followup_confirmed_at: now.toISOString() }).eq("id", followUpId);
+  must(await db.from("outreach_messages").update({ status: "approved", followup_confirmed_at: now.toISOString() }).eq("id", followUpId), "outreach_messages update");
   await event(db, userId, "outreach.followup_confirmed", { messageId: followUpId });
   return { status: 200, body: { ok: true } };
 }
@@ -121,10 +122,10 @@ export async function markBounce(db: Db, userId: string, messageId: string, now 
   const m = await ownedMessage(db, userId, messageId);
   if (!m) return notFound;
   if (m.status !== "sent" || m.channel === "linkedin") return { status: 409, body: { error: "Only sent emails can bounce." } };
-  await db.from("outreach_messages").update({ status: "bounced", bounced_at: now.toISOString() }).eq("id", messageId);
-  await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).neq("kind", "initial").in("status", ["draft", "admin_review", "approved", "scheduled"]);
-  await db.from("suppression_list").upsert({ email: await contactEmail(db, m.contact_id), reason: "bounced" }, { onConflict: "email" });
-  await db.from("contacts").update({ email_status: "unavailable" }).eq("id", m.contact_id);
+  must(await db.from("outreach_messages").update({ status: "bounced", bounced_at: now.toISOString() }).eq("id", messageId), "outreach_messages update");
+  must(await db.from("outreach_messages").update({ status: "cancelled" }).eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).neq("kind", "initial").in("status", ["draft", "admin_review", "approved", "scheduled"]), "outreach_messages update");
+  must(await db.from("suppression_list").upsert({ email: await contactEmail(db, m.contact_id), reason: "bounced" }, { onConflict: "email" }), "suppression_list upsert");
+  must(await db.from("contacts").update({ email_status: "unavailable" }).eq("id", m.contact_id), "contacts update");
   await event(db, userId, "outreach.bounced", { messageId });
   return { status: 200, body: { ok: true } };
 }

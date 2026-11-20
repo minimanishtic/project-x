@@ -4,6 +4,7 @@
 // but never got a run (the request died in between) is picked up by the next try instead of blocking it.
 import type { Db } from "@app/integrations/db";
 import { hasActiveSubscription } from "@app/integrations/billing/events";
+import { found, must, soft } from "@app/integrations/db";
 
 export interface StartCycleDeps {
   /** Starts the campaign run and returns its id. Called at most once per request. */
@@ -16,12 +17,12 @@ type Result = { status: 201; body: { campaignId: string; runId: string } } | { s
 
 export async function startCycle(db: Db, userId: string, deps: StartCycleDeps): Promise<Result> {
   const log = deps.log ?? ((e: unknown) => console.error("cycle start: run not started", e instanceof Error ? e.name : "error"));
-  const { data: profile } = await db.from("profiles").select("cv_json").eq("user_id", userId).single();
+  const profile = found(await db.from("profiles").select("cv_json").eq("user_id", userId).single(), "profiles read");
   if (!profile?.cv_json) return { status: 409, body: { error: "Upload your CV first." } };
   // Gate 1 runs inside the workflow; payment is checked after Gate 1. Starting is allowed only when paid (SPEC 8).
   if (!(await hasActiveSubscription(db, userId))) return { status: 402, body: { error: "Start your subscription first." } };
 
-  const { data: open } = await db.from("campaigns").select("id, state, run_id").eq("user_id", userId).neq("state", "closed").maybeSingle();
+  const open = must(await db.from("campaigns").select("id, state, run_id").eq("user_id", userId).neq("state", "closed").maybeSingle(), "campaigns read");
   let campaignId: string;
   let created = false;
   if (open) {
@@ -50,8 +51,8 @@ export async function startCycle(db: Db, userId: string, deps: StartCycleDeps): 
   } catch (e) {
     log(e);
     // Nothing is running for it: remove a campaign this request created, release one it picked up.
-    if (created) await db.from("campaigns").delete().eq("id", campaignId);
-    else await db.from("campaigns").update({ run_id: null }).eq("id", campaignId);
+    if (created) soft(await db.from("campaigns").delete().eq("id", campaignId), "campaigns delete");
+    else soft(await db.from("campaigns").update({ run_id: null }).eq("id", campaignId), "campaigns update");
     return { status: 503, body: { error: "We could not start your search. Try again in a minute." } };
   }
   const saved = await db.from("campaigns").update({ run_id: runId }).eq("id", campaignId);

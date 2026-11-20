@@ -2,6 +2,7 @@
 import type { Db } from "@app/integrations/db";
 import type { GateDecision } from "@app/schemas";
 import type { GateStore } from "./gate";
+import { must } from "@app/integrations/db";
 
 export function supabaseGateStore(db: Db): GateStore {
   const check = (error: { message: string } | null, what: string) => {
@@ -27,7 +28,7 @@ export function supabaseGateStore(db: Db): GateStore {
       const now = new Date().toISOString();
       const { error } = await db.from("gates").update({ status: "decided", decision_json: decision as never, resumed_at: now }).eq("token_id", tokenId);
       check(error, "mark gate decided");
-      await db.from("gates").update({ decided_at: now }).eq("token_id", tokenId).is("decided_at", null);
+      must(await db.from("gates").update({ decided_at: now }).eq("token_id", tokenId).is("decided_at", null), "gates update");
     },
     async markTimedOut(tokenId) {
       const { error } = await db.from("gates").update({ status: "timed_out" }).eq("token_id", tokenId).eq("status", "waiting");
