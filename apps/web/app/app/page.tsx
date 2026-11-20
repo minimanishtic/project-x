@@ -76,7 +76,7 @@ export default async function Dashboard() {
             <li key={c.id} className="space-y-1 py-2 text-sm">
               <div className="flex items-center justify-between">
                 <Link className="underline" href={c.status === "proposed" ? "/app/shortlist" : `/app/company/${c.id}`}>{c.company.name}</Link>
-                <StatusPill status={shownStatus(c.status, held, c.id)} />
+                <StatusPill status={shownStatus(c.status, held, c.id, { stopReason: c.stopReason, campaignPaused: c.campaignPaused })} />
               </div>
               <StageTracker status={c.status} />
             </li>

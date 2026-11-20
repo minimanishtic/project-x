@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { heldCompanyIds, isHeld, shownStatus } from "../lib/hold";
+import { COMPANY_STATUS, assignmentPlaceholder } from "../lib/status-labels";
 
 describe("concierge hold status (C5)", () => {
   const gates = [
@@ -18,5 +19,38 @@ describe("concierge hold status (C5)", () => {
     expect(shownStatus("await_g3", held, "uc-held")).toBe("held");
     expect(shownStatus("await_g5", held, "uc-ready")).toBe("await_g5");
     expect(shownStatus("researching", held, "uc-held")).toBe("researching");
+  });
+});
+
+// Audit W7: deliberate stops were shown as "Failed: our team is on it", and a paused cycle left its companies on "Running".
+describe("honest company statuses (audit W7)", () => {
+  const none = new Set<string>();
+
+  it("shows a deliberate stop with its reason, never as a failure", () => {
+    expect(shownStatus("stopped", none, "uc", { stopReason: "brief_not_approved" })).toBe("stopped:brief_not_approved");
+    expect(shownStatus("stopped", none, "uc", { stopReason: "needs_review" })).toBe("stopped:needs_review");
+    expect(shownStatus("stopped", none, "uc", { stopReason: "data_source_refused" })).toBe("stopped:data_source_refused");
+    expect(shownStatus("stopped", none, "uc", { stopReason: null })).toBe("stopped");
+    expect(shownStatus("failed", none, "uc", { stopReason: null })).toBe("failed");
+  });
+
+  it("shows work that is not running because the cycle is paused as paused, and leaves finished or waiting companies alone", () => {
+    for (const s of ["researching", "enriching", "drafting"]) expect(shownStatus(s, none, "uc", { campaignPaused: true })).toBe("paused");
+    for (const s of ["await_g3", "tracking", "done", "rejected", "stopped", "failed"]) expect(shownStatus(s, none, "uc", { campaignPaused: true })).toBe(s);
+    expect(shownStatus("researching", none, "uc", { campaignPaused: false })).toBe("researching");
+  });
+
+  it("has a plain label for every status the pipeline can set, with no promise of an email for a stopped company", () => {
+    for (const s of ["stopped", "stopped:brief_not_approved", "stopped:needs_review", "stopped:data_source_refused", "paused", "failed", "researching", "await_g3", "insufficient_evidence", "no_contact_available"]) {
+      expect(COMPANY_STATUS[s]?.label, s).toBeTruthy();
+    }
+    expect(COMPANY_STATUS["stopped:brief_not_approved"]!.label).toBe("Stopped: no brief was approved");
+    expect(COMPANY_STATUS["stopped:needs_review"]!.label).toBe("Stopped: with our team for a check");
+    expect(COMPANY_STATUS.failed!.label).toBe("Failed: our team has been alerted");
+    for (const s of ["stopped", "stopped:brief_not_approved", "stopped:needs_review", "stopped:data_source_refused", "failed", "insufficient_evidence"]) {
+      expect(assignmentPlaceholder(s), s).not.toMatch(/email/i);
+    }
+    expect(assignmentPlaceholder("researching")).toBe("Running: researching and writing.");
+    expect(assignmentPlaceholder("held")).toMatch(/email when it is ready/);
   });
 });

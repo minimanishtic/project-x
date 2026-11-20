@@ -9,6 +9,7 @@ import { adminDb, signedUrl } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { ownedCompany, problemsFor, releasedAssignment, waitingGates } from "@/lib/data";
 import { heldCompanyIds, shownStatus } from "@/lib/hold";
+import { assignmentPlaceholder } from "@/lib/status-labels";
 import { ProblemDecision } from "../../gate-actions";
 
 export const dynamic = "force-dynamic";
@@ -29,13 +30,14 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
   const pdf = await signedUrl(assignment?.file_path ?? null);
   const body = assignment ? AssignmentBody.parse(assignment.body_json) : undefined;
   const claims = uc.company.brief?.claims ?? [];
+  const shown = shownStatus(uc.status, heldCompanyIds(gates), id, { stopReason: uc.stopReason, campaignPaused: uc.campaignPaused });
   return (
     <main className="space-y-4">
       {["researching"].includes(uc.status) && <AutoRefresh />}
       <PageTitle title={uc.company.name} sub={uc.company.domain} />
       <StageTracker status={uc.status} />
       <div className="flex flex-wrap gap-3 text-sm">
-        <StatusPill status={shownStatus(uc.status, heldCompanyIds(gates), id)} />
+        <StatusPill status={shown} />
         <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
         <Link className="underline" href={`/app/company/${id}/outreach`}>Messages</Link>
       </div>
@@ -48,7 +50,7 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
       </Card>
       <Card>
         <h2 className="font-semibold">Your assignment</h2>
-        {!assignment && <p className="mt-2 text-sm text-neutral-700">{uc.status === "researching" ? "Running: researching and writing." : "Our team is reviewing it. You will get an email when it is ready."}</p>}
+        {!assignment && <p className="mt-2 text-sm text-neutral-700">{assignmentPlaceholder(shown)}</p>}
         {assignment && (
           <div className="mt-2 space-y-3">
             {body?.review?.mixed_quality && (

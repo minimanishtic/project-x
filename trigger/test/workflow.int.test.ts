@@ -152,8 +152,10 @@ describe("campaign workflow (headless, demo model)", () => {
       expect(uploads.get(r.file_path)).toBeGreaterThan(1000);
       expect(r.body_json.citations.every((c: { source_url: string; observed_at: string }) => c.source_url && c.observed_at)).toBe(true);
     }
-    const cvs = await pgc.query(`select fact_map_json, pdf_path, docx_path from tailored_cvs where user_id=$1`, [userId]);
+    const cvs = await pgc.query(`select fact_map_json, pdf_path, docx_path, status from tailored_cvs where user_id=$1`, [userId]);
     expect(cvs.rows.length).toBeGreaterThan(0);
+    // Audit P1: Gate 4's answer is acted on. The CVs for the roles the user chose are marked approved.
+    expect(cvs.rows.every((r) => r.status === "approved")).toBe(true);
     expect(Object.keys(cvs.rows[0].fact_map_json).length).toBeGreaterThan(0);
     const mail = await pgc.query(`select kind, status, body from outreach_messages where user_company_id=$1 order by kind`, [a]);
     expect(mail.rows.some((m) => m.body.includes("I will not write again"))).toBe(false); // no opt-out line (D154)
@@ -215,6 +217,30 @@ describe("campaign workflow (headless, demo model)", () => {
     const c = await pgc.query(`select counters_json from campaigns where id=$1`, [campaignId]);
     expect(c.rows[0].counters_json.replacements_offered).toBe(1);
   }, 60_000);
+
+  it("stops the company when no brief is approved in three rounds: nothing is built on a brief the user turned down (audit P1)", async () => {
+    const tokens = new MemoryTokens();
+    const { userId, campaignId } = await newUser("g3stop", true);
+    const d = deps(tokens);
+    const decide = (gateId: string, body: unknown) => decideGate({ db, completeToken: tokens.complete }, userId, gateId, body);
+    const run = runCampaign(d, campaignId);
+    await decide((await waitingGate("g1", campaignId)).id, { kind: "g1", approved: true });
+    const g2 = await waitingGate("g2", campaignId);
+    const first = (await pgc.query(`select id from user_companies where campaign_id=$1 order by fit_score desc limit 1`, [campaignId])).rows[0].id as string;
+    const all = (await pgc.query(`select id from user_companies where campaign_id=$1`, [campaignId])).rows.map((r) => r.id);
+    await decide(g2.id, { kind: "g2", companies: all.map((id) => ({ userCompanyId: id, approve: id === first, reason: id === first ? undefined : "other" })) });
+    await run;
+    for (let round = 1; round <= 3; round++) {
+      const g3 = await waitingGate("g3", campaignId, first);
+      const sel = await pgc.query(`select selected_problem_id from user_companies where id=$1`, [first]);
+      await decide(g3.id, { kind: "g3", problemStatementId: sel.rows[0].selected_problem_id, assignmentVersion: round, approve: false });
+    }
+    expect((await Promise.all(d.pipelines))[0]).toBe("stopped");
+    expect((await pgc.query(`select status, stop_reason from user_companies where id=$1`, [first])).rows[0]).toEqual({ status: "stopped", stop_reason: "brief_not_approved" });
+    expect((await pgc.query(`select kind, count(*)::int n from gates where user_company_id=$1 group by kind order by kind`, [first])).rows).toEqual([{ kind: "g3", n: 3 }]);
+    expect((await pgc.query(`select count(*)::int n from outreach_messages where user_company_id=$1`, [first])).rows[0].n).toBe(0);
+    expect((await pgc.query(`select count(*)::int n from audit_log where action='gate.g3.rounds_exhausted' and entity_id=$1`, [first])).rows[0].n).toBe(1);
+  }, 90_000);
 
   it("marks a company insufficient_evidence and offers a replacement when A7 finds no credible problem", async () => {
     const tokens = new MemoryTokens();
@@ -329,7 +355,8 @@ describe("campaign workflow (headless, demo model)", () => {
     await run;
     expect(await Promise.all(d.pipelines)).toEqual(["stopped"]);
     expect(agents.slice(before)).toEqual([]); // no Claude call for this company
-    expect((await pgc.query(`select status from user_companies where id=$1`, [first.id])).rows[0].status).toBe("failed");
+    // A deliberate stop with its reason, not a failure (audit W7).
+    expect((await pgc.query(`select status, stop_reason from user_companies where id=$1`, [first.id])).rows[0]).toEqual({ status: "stopped", stop_reason: "data_source_refused" });
     const a = await pgc.query(`select after_json from audit_log where action='stage.vendor_error' and entity_id=$1`, [first.id]);
     expect(a.rows[0].after_json.error).toMatch(/apify monthly usage limit: \$-0.07 left, research needs up to \$3/);
   }, 60_000);
@@ -492,7 +519,7 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     };
     expect(await runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc)).toBe("stopped");
     expect((await messages(w.uc)).rows).toHaveLength(0);
-    expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("failed");
+    expect((await pgc.query(`select status, stop_reason from user_companies where id=$1`, [w.uc])).rows[0]).toEqual({ status: "stopped", stop_reason: "needs_review" });
     expect((await pgc.query(`select count(*)::int n from audit_log where action='outreach.mixed_quality' and subject_user_id=$1`, [w.userId])).rows[0].n).toBe(0);
     const skipped = await pgc.query(`select after_json from audit_log where action='outreach.contact_skipped' and subject_user_id=$1`, [w.userId]);
     expect(skipped.rows).toHaveLength(1);

@@ -14,7 +14,7 @@ export default async function AdminHome() {
     db.from("profiles").select("user_id, email, function, concierge, role, created_at").order("created_at", { ascending: false }).limit(100),
     db.from("campaigns").select("id, user_id, state, paused_reason, created_at").order("created_at", { ascending: false }).limit(50),
     db.from("gates").select("id", { count: "exact", head: true }).eq("status", "waiting"),
-    db.from("user_companies").select("id", { count: "exact", head: true }).eq("status", "failed"),
+    db.from("user_companies").select("id", { count: "exact", head: true }).in("status", ["failed", "stopped"]),
     db.from("app_settings").select("value_json").eq("key", "global_send_pause").single(),
     db.from("outreach_messages").select("id", { count: "exact", head: true }).eq("status", "send_unknown"),
     // Amex payers renew by hand each month (D123).
@@ -25,7 +25,7 @@ export default async function AdminHome() {
     ["Users", profiles.data?.length ?? 0],
     ["Campaigns", campaigns.data?.length ?? 0],
     ["Gates waiting", waiting.count ?? 0],
-    ["Failed companies", failed.count ?? 0],
+    ["Failed or stopped companies", failed.count ?? 0],
     ["Sends to check", unknown.count ?? 0],
     ["Manual renewals (Amex)", manualRenewal.count ?? 0],
   ] as const;

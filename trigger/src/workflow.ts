@@ -63,6 +63,7 @@ import {
   isProfileSuppressed,
   isSuppressed,
   loadCachedBrief,
+  applyGate4,
   contactsWithUsersMessages,
   loadCompanyPeople,
   recordAgentRuns,
@@ -118,6 +119,9 @@ type CompanyStatus =
   | "researching" | "await_g3" | "await_g4" | "enriching" | "drafting" | "await_g5" | "sending" | "tracking" | "done" | "failed" | "no_contact_available"
   | "insufficient_evidence";
 
+/** Why the pipeline stopped a company on purpose (audit P1, W7). Shown to the user in plain words (apps/web/components/ui.tsx). */
+export type StopReason = "brief_not_approved" | "needs_review" | "data_source_refused";
+
 function ok<T>(r: { data: T; error: { message: string } | null }, what: string): NonNullable<T> {
   if (r.error) throw new Error(`${what}: ${r.error.message}`);
   if (r.data == null) throw new Error(`${what}: not found`);
@@ -130,7 +134,14 @@ async function setCampaign(db: Db, id: string, patch: { state?: CampaignState; p
 }
 
 async function setCompany(db: Db, id: string, status: CompanyStatus) {
-  const { error } = await db.from("user_companies").update({ status }).eq("id", id);
+  // A company that moves on is no longer stopped: the reason is cleared with the status change.
+  const { error } = await db.from("user_companies").update({ status, stop_reason: null }).eq("id", id);
+  if (error) throw new Error(`update user_company: ${error.message}`);
+}
+
+/** A deliberate stop with its reason (audit W7): not a failure, and never shown as one. */
+async function stopCompany(db: Db, id: string, reason: StopReason) {
+  const { error } = await db.from("user_companies").update({ status: "stopped", stop_reason: reason }).eq("id", id);
   if (error) throw new Error(`update user_company: ${error.message}`);
 }
 
@@ -197,7 +208,7 @@ async function engineFor(deps: WorkflowDeps, loaded: Loaded): Promise<{ id: stri
   return { id: pinned.id, config: pinned.config, templates: pinned.templates };
 }
 
-/** Stage failures: budget pauses the campaign; needs-human marks the company failed and alerts admin. */
+/** Stage failures: budget pauses the campaign; needs-human and a refused data source stop the company with a reason and alert admin. */
 async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: string; userCompanyId?: string }, fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn();
@@ -209,7 +220,7 @@ async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: s
       return null;
     }
     if (e instanceof AgentNeedsHumanError) {
-      if (ctx.userCompanyId) await setCompany(deps.db, ctx.userCompanyId, "failed");
+      if (ctx.userCompanyId) await stopCompany(deps.db, ctx.userCompanyId, "needs_review");
       await audit(deps.db, ctx.userId, "stage.needs_human", "user_companies", ctx.userCompanyId ?? ctx.campaignId, { agent: e.agent, reasons: e.reasons });
       await deps.ops.send({ level: "warning", kind: "needs_human", title: `${e.agent} needs review`, details: { reasons: e.reasons } });
       return null;
@@ -217,7 +228,7 @@ async function guard<T>(deps: WorkflowDeps, ctx: { campaignId: string; userId: s
     // D181: a vendor error that a retry cannot fix (bad answer, rejected request) stops here: no task retry that would
     // repeat paid work. The company is marked failed, or the campaign paused for admin review, and admin is alerted.
     if (e instanceof VendorError && e.errorClass !== "retryable") {
-      if (ctx.userCompanyId) await setCompany(deps.db, ctx.userCompanyId, "failed");
+      if (ctx.userCompanyId) await stopCompany(deps.db, ctx.userCompanyId, "data_source_refused");
       else await setCampaign(deps.db, ctx.campaignId, { state: "paused", paused_reason: "admin" });
       await audit(deps.db, ctx.userId, "stage.vendor_error", ctx.userCompanyId ? "user_companies" : "campaigns", ctx.userCompanyId ?? ctx.campaignId, { vendor: e.vendor, class: e.errorClass, error: e.message.slice(0, 500) });
       await deps.ops.send({ level: "warning", kind: "needs_human", title: `${e.vendor} error needs review`, details: { campaignId: ctx.campaignId, userCompanyId: ctx.userCompanyId ?? null, error: e.message.slice(0, 300) } });
@@ -440,7 +451,13 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         approvedAssignment = g3.approve && pick.id === chosen.id;
         chosen = pick;
         if (round === MAX_G3_ROUNDS && !approvedAssignment) {
+          // Audit P1: the pipeline used to go on to roles and outreach with a brief the user had turned down. It stops
+          // here: nothing is built on an unapproved brief. The company shows why, and admin is told.
+          // DECISION-NEEDED: what the user can do next (pick one of the three versions, ask for one more, or swap the company)? (Q67)
           await audit(deps.db, userId, "gate.g3.rounds_exhausted", "user_companies", userCompanyId, { rounds: round });
+          await stopCompany(deps.db, userCompanyId, "brief_not_approved");
+          await deps.ops.send({ level: "info", kind: "brief_not_approved", title: `No brief approved in ${round} rounds for ${company.name}`, details: { campaignId: campaign.id, userCompanyId } });
+          return "stopped";
         }
       }
 
@@ -486,6 +503,9 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       await setCompany(deps.db, userCompanyId, "await_g4");
       const g4 = await gate(gates, { campaignId: campaign.id, kind: "g4", userCompanyId, data: { roleIds } });
       if (!g4 || g4.kind !== "g4") return "stopped";
+      // Audit P1: Gate 4's answer is acted on. The CVs of the roles the user chose are marked approved.
+      const g4done = await applyGate4(deps.db, userId, roleIds, g4);
+      await audit(deps.db, userId, "gate.g4.applied", "user_companies", userCompanyId, { offered: roleIds.length, chosen: g4.roleIds.length, cv_approved: g4.cvApproved, approved: g4done.approved });
       basis = { statement: chosen.problem.statement, claims: brief.claims.filter((c) => chosen.problem.evidence_claim_ids.includes(c.id)) };
     }
 

@@ -17,7 +17,7 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
   const db = adminDb();
   const { data: uc } = await db
     .from("user_companies")
-    .select("id, status, fit_breakdown_json, why_you, selected_problem_id, campaign_id, companies!inner(id, name, domain, brief_json, brief_refreshed_at), campaigns!inner(user_id)")
+    .select("id, status, stop_reason, fit_breakdown_json, why_you, selected_problem_id, campaign_id, companies!inner(id, name, domain, brief_json, brief_refreshed_at), campaigns!inner(user_id)")
     .eq("id", ucId)
     .maybeSingle();
   if (!uc) notFound();
@@ -39,10 +39,10 @@ export default async function AdminCompany({ params }: { params: Promise<{ ucId:
     <main className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold">{co.name} <span className="text-base text-neutral-500">{co.domain}</span></h1>
-        <p className="text-sm text-neutral-700">Status: {uc.status} | Verdict: {co.brief_json?.verdict ?? "no brief"}{co.brief_json?.limited_sources ? " (limited sources)" : ""}</p>
+        <p className="text-sm text-neutral-700">Status: {uc.status}{uc.stop_reason ? ` (${uc.stop_reason.replaceAll("_", " ")})` : ""} | Verdict: {co.brief_json?.verdict ?? "no brief"}{co.brief_json?.limited_sources ? " (limited sources)" : ""}</p>
         <div className="mt-3 flex gap-6">
           <ActionForm action={releaseAction} submit="Release drafts to the user" hidden={{ userCompanyId: ucId }} />
-          {uc.status === "failed" && <ActionForm action={retryCompanyAction} submit="Retry this company" hidden={{ userCompanyId: ucId }} />}
+          {["failed", "stopped"].includes(uc.status) && <ActionForm action={retryCompanyAction} submit="Retry this company" hidden={{ userCompanyId: ucId }} />}
         </div>
       </div>
       {fit && (

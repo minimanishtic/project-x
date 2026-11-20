@@ -17,7 +17,16 @@ export function heldCompanyIds(gates: GateRow[]): Set<string> {
   return new Set(gates.filter(isHeld).map((g) => g.user_company_id!));
 }
 
-/** Status to show the user: "held" instead of "Needs you" while our team reviews the drafts. */
-export function shownStatus(status: string, held: Set<string>, userCompanyId: string): string {
-  return held.has(userCompanyId) && status.startsWith("await_g") ? "held" : status;
+const WORKING = new Set(["researching", "enriching", "drafting"]);
+
+/**
+ * Status to show the user (keys of COMPANY_STATUS in lib/status-labels.ts): "held" instead of "Needs you" while our
+ * team reviews the drafts; a deliberate stop with its reason; and "paused" for work that is not running because the
+ * cycle is paused (audit W7).
+ */
+export function shownStatus(status: string, held: Set<string>, userCompanyId: string, opts: { stopReason?: string | null; campaignPaused?: boolean } = {}): string {
+  if (held.has(userCompanyId) && status.startsWith("await_g")) return "held";
+  if (status === "stopped") return opts.stopReason ? `stopped:${opts.stopReason}` : "stopped";
+  if (opts.campaignPaused && WORKING.has(status)) return "paused";
+  return status;
 }

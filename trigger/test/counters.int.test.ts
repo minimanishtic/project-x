@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@app/schemas";
 import { connect, createUser, localKeys } from "../../supabase/tests/helpers";
 import { bumpCounter, contactsUsedElsewhere, tailoredCvsUsed } from "../src/counters";
-import { contactsWithUsersMessages } from "../src/persist";
+import { applyGate4, contactsWithUsersMessages } from "../src/persist";
 
 let pgc: pg.Client;
 let db: ReturnType<typeof createClient<Database>>;
@@ -78,5 +78,15 @@ describe("per-cycle counters (audit P4)", () => {
     for (const r of [r1, r2]) await pgc.query(`insert into tailored_cvs (user_id, role_id, cv_json, fact_map_json) values ($1,$2,'{}','{}')`, [user, r]);
     expect(await tailoredCvsUsed(db, user, campaign, r1)).toBe(1);
     expect(await tailoredCvsUsed(db, user, campaign, "00000000-0000-0000-0000-000000000000")).toBe(2);
+
+    // Audit P1: Gate 4's answer was never read. The roles the user chose get their CV marked approved; a role that
+    // was not offered at this gate is ignored; and nothing is approved when the user did not approve the CV.
+    const status = async () => (await pgc.query(`select role_id, status from tailored_cvs where user_id=$1`, [user])).rows.reduce((m, r) => ({ ...m, [r.role_id]: r.status }), {} as Record<string, string>);
+    await pgc.query(`update tailored_cvs set status='ready' where user_id=$1`, [user]);
+    expect(await applyGate4(db, user, [r1], { roleIds: [r1, r2], cvApproved: true })).toEqual({ approved: 1 });
+    expect(await status()).toEqual({ [r1]: "approved", [r2]: "ready" });
+    await pgc.query(`update tailored_cvs set status='ready' where user_id=$1`, [user]);
+    expect(await applyGate4(db, user, [r1, r2], { roleIds: [r1, r2], cvApproved: false })).toEqual({ approved: 0 });
+    expect(await status()).toEqual({ [r1]: "ready", [r2]: "ready" });
   });
 });

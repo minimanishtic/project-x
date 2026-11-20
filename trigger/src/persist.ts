@@ -300,3 +300,16 @@ export async function contactsWithUsersMessages(db: Db, userCompanyId: string): 
   }
   return kept;
 }
+
+/**
+ * Gate 4's answer (audit P1: it was never read). The user picks the roles to go for and approves the tailored CV.
+ * The CVs of the chosen roles, among those offered at this gate, are marked approved. Nothing is approved when the
+ * user did not approve the CV. The user applies on the company's site by hand (SPEC 4.1), so nothing else follows.
+ */
+export async function applyGate4(db: Db, userId: string, offeredRoleIds: string[], decision: { roleIds: string[]; cvApproved: boolean }): Promise<{ approved: number }> {
+  const chosen = decision.roleIds.filter((id) => offeredRoleIds.includes(id));
+  if (!decision.cvApproved || !chosen.length) return { approved: 0 };
+  const { data, error } = await db.from("tailored_cvs").update({ status: "approved" }).eq("user_id", userId).in("role_id", chosen).in("status", ["ready", "admin_review", "draft"]).select("id");
+  if (error) throw new Error(`approve tailored CVs: ${error.message}`);
+  return { approved: data?.length ?? 0 };
+}

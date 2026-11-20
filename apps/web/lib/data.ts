@@ -33,12 +33,16 @@ export interface OwnedCompany {
   /** D164: role check from the shortlist. Null for companies shortlisted before it existed. */
   roleCheck: { status: "open" | "none" | "unknown"; postings: { title: string; url: string }[] } | null;
   selectedProblemId: string | null;
+  /** Why the pipeline stopped this company on purpose (status "stopped"); null otherwise. */
+  stopReason: string | null;
+  /** True while the company's cycle is paused: its running steps are not running. */
+  campaignPaused: boolean;
 }
 
 export async function ownedCompanies(db: Db, userId: string, campaignId: string): Promise<OwnedCompany[]> {
   const { data } = await db
     .from("user_companies")
-    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .select("id, status, stop_reason, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id, state), companies!inner(id, name, domain, stage, size, brief_json)")
     .eq("campaign_id", campaignId)
     .eq("campaigns.user_id", userId)
     .order("fit_score", { ascending: false });
@@ -48,7 +52,7 @@ export async function ownedCompanies(db: Db, userId: string, campaignId: string)
 export async function ownedCompany(db: Db, userId: string, userCompanyId: string): Promise<OwnedCompany | null> {
   const { data } = await db
     .from("user_companies")
-    .select("id, status, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id), companies!inner(id, name, domain, stage, size, brief_json)")
+    .select("id, status, stop_reason, fit_score, why_you, fit_breakdown_json, selected_problem_id, role_check, role_check_json, campaign_id, campaigns!inner(user_id, state), companies!inner(id, name, domain, stage, size, brief_json)")
     .eq("id", userCompanyId)
     .eq("campaigns.user_id", userId)
     .maybeSingle();
@@ -66,6 +70,8 @@ function toOwned(r: Record<string, unknown>): OwnedCompany {
     company: { id: c.id, name: c.name, domain: c.domain, stage: c.stage, size: c.size, brief: c.brief_json },
     campaignId: r.campaign_id as string,
     selectedProblemId: r.selected_problem_id as string | null,
+    stopReason: (r.stop_reason as string | null) ?? null,
+    campaignPaused: (r.campaigns as { state?: string } | null)?.state === "paused",
     roleCheck: r.role_check
       ? { status: r.role_check as "open" | "none" | "unknown", postings: ((r.role_check_json as { postings?: { title: string; url: string }[] } | null)?.postings ?? []) }
       : null,
