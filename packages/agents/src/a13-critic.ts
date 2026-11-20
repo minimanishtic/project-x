@@ -1,5 +1,5 @@
 // A13 Critic (SPEC 9.2, 9.3): gates every draft before a human sees it. Code rules first, then an LLM review.
-// Small tier for emails, mid tier for assignments.
+// Small tier for emails, mid tier for assignments and LinkedIn messages.
 import { z } from "zod";
 import { briefChecklist } from "./a8-assignment-writer";
 import { quoted, runAgent, type AgentContext, type AgentDef, type AgentResult, type CriticVerdict } from "./framework";
@@ -92,10 +92,17 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
   // D211: messages the job seeker sends by hand on LinkedIn. Rules come from the engine's linkedin_outreach block.
   linkedin: (engine) => {
     const rules = engine.linkedin_outreach?.rules.map((r) => r.text) ?? [];
+    // The "how to read" lines answer what the first live run got wrong (V8 rerun, 2026-11-20): the reviewer failed
+    // drafts because the candidate's win "was not achieved at this company", because a follow-up existed, and because
+    // the note named the recipient's role.
     return `You review three LinkedIn messages a job seeker will send by hand to one person at a company: a connection note on the invitation, a message for after the person accepts, and one follow-up. The link to the brief is added by code after the message and is included in the draft you see.
+How to read the evidence and the draft:
+- matching_win is the candidate's own earlier result, from a previous employer. It is not a claim about this company and did not happen there. The draft may shorten it; it may not change or add a number.
+- Every set has these three messages; that is how the product works. Do not fault the set for having a follow-up, or the follow-up for returning to the same topic once.
+- Naming the person's role or team is not a request. A request is asking for a call, a meeting, a referral or a job.
 Fail it if any of these is true:
 - It is generic: it could be sent to any company unchanged.
-- It states something the evidence does not support, or overstates the candidate's results.
+- It states something about the company that the evidence does not support, or changes the candidate's result.
 - It flatters, uses hype words, or reads like a mass message.${rules.length ? `\n- It breaks a rule: ${rules.join("; ")}.` : ""}
 Score 0 to 10 for how likely a busy person is to accept the invitation and reply.`;
   },
@@ -104,7 +111,7 @@ Score 0 to 10 for how likely a busy person is to accept the invitation and reply
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v9",
+  promptVersion: "a13-v10",
   tier: "small",
   input: A13Input,
   output: A13Output,
@@ -135,7 +142,9 @@ export function criticFor(
   return async (draft) => {
     const codeReasons = codeChecks(draft);
     if (codeReasons.length) return { pass: false, reasons: codeReasons, costUsd: 0 };
-    const def = kind === "assignment" ? { ...A13Critic, tier: "mid" as const } : A13Critic;
+    // Emails keep the small tier. LinkedIn messages moved to mid after the small model rejected sound drafts on
+    // misread rules in the first live run (2026-11-20); the three messages are short, so the extra cost is a few cents.
+    const def = kind === "email" ? A13Critic : { ...A13Critic, tier: "mid" as const };
     const r = await runAgent(def, { kind, draft: render(draft), evidence: ev }, actx);
     sink?.push(r);
     if (kind === "assignment" && r.output.findings.length) {

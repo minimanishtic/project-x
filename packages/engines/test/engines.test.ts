@@ -170,6 +170,14 @@ describe("LinkedIn outreach settings (D211)", () => {
     expect(e.config.linkedin_outreach!.rules.every((r) => r.draft && !!r.source)).toBe(true);
   });
 
+  it("PMM rules judge the text only, and cover recruiters (0.5.13, V8 rerun)", () => {
+    const rules = loadEngine("pmm").config.linkedin_outreach!.rules.map((r) => r.text);
+    // "One follow-up only, never a second channel" is how the product works, not a property of one draft.
+    expect(rules.some((r) => /second channel|one follow-up only/i.test(r))).toBe(false);
+    expect(rules.some((r) => /no request: no call, meeting, referral or job ask/.test(r))).toBe(true);
+    expect(rules.some((r) => /recruiter/.test(r) && /hiring process/.test(r))).toBe(true);
+  });
+
   it("engines without the block stay valid", () => {
     expect(loadEngine("product").config.linkedin_outreach).toBeUndefined();
   });

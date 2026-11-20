@@ -1,5 +1,8 @@
 # PMM engine changelog
 
+## 0.5.13 (2026-11-20, V8 rerun)
+- `linkedin_outreach.rules` after the first live run (Rillet): the reviewer rejected sound drafts on misread rules. "One follow-up only, never a second channel" is removed from the rules (it is how the product works, D211, not a property of a draft). The connection-note rule now says "no request: no call, meeting, referral or job ask" instead of "no ask". New rule for recruiters: the ask is about the hiring process or who owns the role (KB §Q12 Who to contact 4, grade C). All still DRAFT.
+
 ## 0.5.12 (2026-11-20, D211)
 - New `linkedin_outreach` block for contacts found on LinkedIn with no email (no Apollo, D208): a connection note of at most 200 characters, a message of under 400 characters once the person accepts (the brief link is added by code), and one follow-up. Rules restate KB §Q12; the connection-note rule is an inference marked "DRAFT: needs expert input". Every item is DRAFT until reviewed. The 200-character note limit is LinkedIn's free-account limit from vendor help pages, not verified against LinkedIn's own page.
 - New template `templates/linkedin_note_then_message.md` (DRAFT).

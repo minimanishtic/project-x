@@ -582,7 +582,11 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
         } catch (e) {
           if (!(e instanceof AgentNeedsHumanError) && !(e instanceof VendorError && e.errorClass !== "retryable")) throw e;
           lastError = e;
-          await audit(deps.db, campaign.user_id, "outreach.contact_skipped", "contacts", contactId, { error: e instanceof Error ? e.message.slice(0, 500) : String(e) });
+          // The rejected draft is kept with the reasons, so a reviewer rule that misfires can be seen and fixed (V8 rerun).
+          await audit(deps.db, campaign.user_id, "outreach.contact_skipped", "contacts", contactId, {
+            error: e instanceof Error ? e.message.slice(0, 2000) : String(e),
+            ...(e instanceof AgentNeedsHumanError && e.draft !== undefined ? { draft: e.draft } : {}),
+          });
         }
       }
       if (!draftedCount && lastError) throw lastError;

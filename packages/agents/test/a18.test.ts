@@ -93,7 +93,8 @@ describe("A18 writer and its critic", () => {
     expect(r.output).toEqual(good);
     const a13 = llm.requests.filter((q) => q.agent === "A13");
     expect(a13).toHaveLength(1);
-    expect(a13[0]!.tier).toBe("small");
+    // V8 rerun (2026-11-20): the small model rejected sound drafts on misread rules; LinkedIn review runs on the mid tier.
+    expect(a13[0]!.tier).toBe("mid");
   });
 
   it("shows the critic the three messages as they will be sent, and judges them as LinkedIn messages", () => {
@@ -103,6 +104,11 @@ describe("A18 writer and its critic", () => {
     const sys = A13Critic.system({ kind: "linkedin", draft, evidence: { company: "Acme", problem: input.problem, claims, matching_win: input.matching_win, assignment_title: null, template_id: null, template_guidance: null } }, pmm.config);
     expect(sys).toMatch(/LinkedIn/);
     expect(sys).not.toMatch(/cold email/);
+    // What the first live run got wrong (V8 rerun, 2026-11-20): the win is the candidate's own earlier result, the
+    // three-message structure is fixed by the product, and naming the recipient's role is not a request.
+    expect(sys).toMatch(/own earlier result, from a previous employer/);
+    expect(sys).toMatch(/Do not fault the set for having a follow-up/);
+    expect(sys).toMatch(/Naming the person's role or team is not a request/);
     for (const r of pmm.config.linkedin_outreach!.rules) expect(sys).toContain(r.text);
   });
 });

@@ -429,4 +429,27 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
     expect(await rerun).toBe("tracking");
   }, 90_000);
+
+  it("keeps the rejected draft and the reviewer's reasons when a person's messages fail review twice", async () => {
+    const tokens = new MemoryTokens();
+    const first = deps(tokens, { contactSource: "linkedin" });
+    const w = await throughGate4("lireject", first, tokens);
+    expect(w.result).toBe("no_contact_available");
+    await saveCompanyPeople(db, w.companyId, [{ name: "Vee Park", title: "VP Product", profile_url: `https://www.linkedin.com/in/vee-${w.uc.slice(0, 8)}` }], first.now());
+    const demo = new DemoLlm();
+    const llm = {
+      structured: (async (req: Parameters<DemoLlm["structured"]>[0]) =>
+        req.agent === "A13"
+          ? { output: { pass: false, score: 4, reasons: ["[TEST] the note asks for a call"], findings: [] }, model: "demo", tier: req.tier, costUsd: 0, usage: { input_tokens: 0, output_tokens: 0 }, fellBack: false }
+          : demo.structured(req)) as DemoLlm["structured"],
+    };
+    // No person could be drafted: the company stops as failed and is flagged for review (it does not throw).
+    expect(await runCompanyPipeline(deps(tokens, { contactSource: "linkedin", llm }), w.uc)).toBe("stopped");
+    expect((await pgc.query(`select status from user_companies where id=$1`, [w.uc])).rows[0].status).toBe("failed");
+    const audit = (await pgc.query(`select after_json from audit_log where action='outreach.contact_skipped' and subject_user_id=$1`, [w.userId])).rows[0].after_json as { error: string; draft: { connection_note: string; message: string; follow_up: string } };
+    expect(audit.error).toContain("[TEST] the note asks for a call");
+    expect(audit.draft.connection_note).toContain("Vee");
+    expect(audit.draft.message).toContain("Thanks for connecting");
+    expect((await pgc.query(`select count(*)::int n from outreach_messages where user_company_id=$1`, [w.uc])).rows[0].n).toBe(0);
+  }, 90_000);
 });
