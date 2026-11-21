@@ -1,15 +1,11 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in failed for you on 21 Nov and the cause is not found yet; that comes first, then your review of the last step and one paid test run.",
+  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in failed for you on 21 Nov and the cause is not found yet; the error page now shows a line to pass on. That comes first, then your review of the last step and one paid test run.",
   "needs": [
     {
       "ask": "Tell me where the sign-in error appeared (Q68)",
-      "detail": "Which click showed \"Something went wrong\": Sign out, or \"Email me a sign-in link\"? Then try once in a private window and say whether it still happens."
-    },
-    {
-      "ask": "Say \"deploy\"",
-      "detail": "That puts the new error page on the test site, so if it happens again the page shows a line you can paste to me."
+      "detail": "Which click showed \"Something went wrong\": Sign out, or \"Email me a sign-in link\"? Then try once in a private window. If the error page appears again, paste me the line it now shows under the message."
     },
     {
       "ask": "Overnight batches: yes or no",
@@ -289,7 +285,7 @@
           "who": "Both",
           "when": "",
           "ref": "Q68, D234",
-          "note": "It did not happen in a clean browser and the server logged no error. The error page will now show a line to pass on; that change is not on the test site yet."
+          "note": "It did not happen in a clean browser and the server logged no error. Since 21 Nov the error page on the test site shows a line to pass on, so a repeat names itself."
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",

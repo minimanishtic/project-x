@@ -1,9 +1,9 @@
 {
-  "updated_at": "2026-11-21T09:00:00Z",
+  "updated_at": "2026-11-21T09:40:00Z",
   "updated_by_session": "2026-11-21: audit fixes deployed; pricing decided (D232, D233); money flow space; road-to-launch page; sign-in error on staging not yet explained (Q68) (D217 to D234) (Claude Code)",
   "branch": "build/v1",
-  "last_commit": "see git log; pushed through 586cd90 (CI green on 58197eb, which staging runs); later commits are local until Manish says push",
-  "phase": "v1 critical path, PMM only (D143). The audit's 'before any paying user' fixes H1 to H7 are done (D217 to D226) and deployed to staging on Manish's go, 2026-11-21: Vercel https://project-x-staging-rose.vercel.app at 58197eb (deployment dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j), Trigger.dev worker 20261121.1, Supabase jhgplzqribwkdljmieli with 27 migrations. build/v1 is pushed and CI is green on the deployed commit. Rollback targets: site dpl_2cJcdMepZ6WvVp8S3mqZGB4ec2Fx, worker 20261120.4 (docs/runbooks/deploy-and-rollback.md). Nothing has run on the new worker yet. V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks and their runs started on worker 20261120.4, so they finish on it. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
+  "last_commit": "see git log; build/v1 is pushed; CI green on 533bfb6, which the staging site runs",
+  "phase": "v1 critical path, PMM only (D143). The audit's 'before any paying user' fixes H1 to H7 are done (D217 to D226) and deployed to staging on Manish's go, 2026-11-21: Vercel https://project-x-staging-rose.vercel.app at 533bfb6 (deployment dpl_217UsWHHJovDXqpnfZ4A3hx8PaZQ, the error-reference change D234), Trigger.dev worker 20261121.1 (built from 58197eb; nothing in the worker changed since), Supabase jhgplzqribwkdljmieli with 27 migrations. build/v1 is pushed and CI is green on the deployed commit. Rollback targets: site dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j (58197eb), worker 20261120.4 (docs/runbooks/deploy-and-rollback.md). Nothing has run on the new worker yet. V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks and their runs started on worker 20261120.4, so they finish on it. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
   "engines": {
     "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; not released. Prompts changed 2026-11-21: a14-v2, a8-brief-v8, a10-v2",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
@@ -11,7 +11,7 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Sign-in on staging (Q68): Manish says at which click the error page appeared on 2026-11-21 and tries a private window; on his word, push and deploy the error-reference change (D234) so the next failure names itself",
+    "Sign-in on staging (Q68): Manish says at which click the error page appeared on 2026-11-21 and tries a private window; if it happens again the page now shows a reference line to paste (D234, deployed 2026-11-21)",
     "Manish reviews Gate 5 for Rillet and Mixpanel on staging once sign-in works (V9); one sign-in link at a time",
     "Build D232 and D233: plan choice at checkout ($99 or $149), 15 or 20 briefs a month, after three versions pick one or swap the company; then profiles other than LinkedIn",
     "The paid end-to-end run (V10) waits until the system works cleanly (Manish, 2026-11-21); run the free research-diagnostic on worker 20261121.1 first",
@@ -24,7 +24,6 @@
   ],
   "waiting_on_manish": [
     "Q68: where the sign-in error appeared on 2026-11-21, and a try in a private window",
-    "Go to push and deploy the error-reference change (D234) to staging",
     "Overnight batches yes or no (part of Q57)",
     "Q69: update BRIEF.md to the two plans?",
     "Review of Gate 5 on staging as minimanishtic@gmail.com (V9)",
@@ -73,12 +72,12 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
-    "Local commits after 586cd90 are not pushed or deployed: the error-reference line on the error pages (D234), e2e/switch-account.spec.ts, the money and status records. Staging still runs 58197eb",
+    "The error-reference line (D234) is on staging since 2026-11-21 (site 533bfb6; found in the deployed scripts). It has not been seen rendered in a browser: nothing has thrown since",
     "D232 and D233 are decided and not built: the product has one $99 plan, no monthly allowance, and stops a company after three unapproved briefs. BRIEF.md and SPEC still describe one plan (Q69)",
     "docs/status/ (D231): the road-to-launch page. Update journey.json and run python3 docs/status/build.py at the end of each session. 2026-11-21: 66% finished by size, 27 of 49 tasks; stage 5 of 9 (prove the prototype end to end)",
     "money/ (local only, not in git, D230): model.json holds every cost with its source; python3 money/build.py rebuilds unit-economics.html; queries.sql re-pulls the measured numbers after a paid run; ideas.md lists the margin ideas. The page ends with a 12-month projection (leads, conversion, retention, plan mix, target margin); it starts at Manish's working numbers of 2026-11-21 (500 leads in month 1, 25% growth a month, 3 to 4% paying, 40% staying, 20% Plus, no spend on leads), which are assumptions: there are no users yet. At full use Core $99 costs $66.59 (33% left), Plus $149 costs $87.02 (42% left, before Apollo's $357 a month)",
     "packages/core/src/models.ts still prices the small tier as Claude Haiku 4.5 ($1 and $5); Anthropic's page on 2026-11-21 lists Haiku 5.5 at $0.10 and $0.50 (Q15). Not changed: needs the docs re-read and an eval run",
-    "Staging runs 58197eb since 2026-11-21. To go back: site dpl_2cJcdMepZ6WvVp8S3mqZGB4ec2Fx (Instant Rollback), worker 20261120.4 (promote); the six migrations are additive and stay",
+    "Staging: site 533bfb6 (dpl_217UsWHHJovDXqpnfZ4A3hx8PaZQ), worker 20261121.1, 27 migrations. To go back: site dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j (Instant Rollback), worker 20261120.4 (promote); the six migrations are additive and stay",
     "The browser test (pnpm e2e) is not part of pnpm verify; only CI runs it. It was stale from 2026-11-20 to 2026-11-21 without anyone noticing (D226). Run it before pushing when a button or queue label changes",
     "The site log shows a Sentry library notice on each cold start (beforeSendTransaction and ignoreTransactions are ignored with traceLifecycle 'stream', @sentry/nextjs 11.4.0); our code sets neither. Whether Sentry receives the reported errors is still not verified",
     "Running a company again no longer redoes people and drafts once Gate 5 is open (D223). To redo them on purpose (for example the Rillet rerun for the lead fallback), the waiting Gate 5 has to be removed first; there is no button for that",
