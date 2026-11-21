@@ -1,0 +1,534 @@
+{
+  "as_of": "2026-11-21",
+  "launch": "Launch means the first paying user on the live site.",
+  "now": "The product runs on the test site with the audit fixes in. Next is proving it end to end: your review of the last step for the two test companies, then one paid test run on the new code.",
+  "needs": [
+    {
+      "ask": "Rule on pricing (Q57)",
+      "detail": "Confirm Core $99 with 15 briefs and Plus $149 with 20, or name the margin you want and the briefs follow. Then three choices: a limit on extra versions of a brief, overnight batches at half the Claude price, and whether Plus launches without email and phone."
+    },
+    {
+      "ask": "After three turned-down briefs (Q67)",
+      "detail": "Say what the user can do next: pick one of the three, swap the company, or ask for one more version."
+    },
+    {
+      "ask": "Review the last step for Rillet and Mixpanel (V9)",
+      "detail": "Sign in on the test site as the test user and approve or skip the LinkedIn drafts. Request one sign-in link only."
+    },
+    {
+      "ask": "Yes on the cost of one paid test run",
+      "detail": "A full run on the new code: about 40 companies screened and two or three researched. Roughly $15 to $20; the worker stops Claude spend at $15."
+    }
+  ],
+  "later_needs": [
+    "A name and a domain, once the prototype has worked end to end (D229).",
+    "Legal copy: terms, privacy, refunds.",
+    "Your yes to release the PMM engine after reviewing the test run.",
+    "Live payments: Razorpay live keys, and the renewal charge seen working (Q42)."
+  ],
+  "stages": [
+    {
+      "name": "The first working product",
+      "summary": "The whole product built once, end to end, on recorded data.",
+      "tasks": [
+        {
+          "name": "Study of the earlier tool and the build plan",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "4 Oct",
+          "ref": "Phase A",
+          "note": ""
+        },
+        {
+          "name": "Foundations: database, sign-in, payments shell, admin, cost tracking",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "4 Oct",
+          "ref": "Phase 0",
+          "note": ""
+        },
+        {
+          "name": "The engine and its agents: CV reading, shortlist, research, brief, CV tailoring, outreach drafts",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "5 Oct",
+          "ref": "Phase 1",
+          "note": ""
+        },
+        {
+          "name": "Screens for each review step, copy-to-send, reply tracking",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "5 Oct",
+          "ref": "Phase 2",
+          "note": ""
+        },
+        {
+          "name": "Self-serve polish: onboarding, editors, status, settings, account deletion",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "5 Oct",
+          "ref": "Phase 3",
+          "note": ""
+        },
+        {
+          "name": "Email sending through Gmail",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "5 Oct",
+          "ref": "Phase 4",
+          "note": "Built, then switched off for version 1: users send by hand (D133)."
+        },
+        {
+          "name": "Hardening: load test on recorded data, alerts, runbooks, security pass",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "5 Oct",
+          "ref": "Phase 5",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Launch segment and payments",
+      "summary": "Product marketing in US B2B SaaS chosen as the first segment; $99 a month through Razorpay.",
+      "tasks": [
+        {
+          "name": "PMM engine written from research and reviewed by you",
+          "status": "done",
+          "size": 3,
+          "who": "Both",
+          "when": "8 to 20 Oct",
+          "ref": "D134, D143 to D154",
+          "note": ""
+        },
+        {
+          "name": "Razorpay subscription billing, proven in test mode",
+          "status": "done",
+          "size": 3,
+          "who": "Both",
+          "when": "13 Oct",
+          "ref": "S.3",
+          "note": "A renewal charge has not been seen yet; that is tracked under 'Name, domain and going live'."
+        },
+        {
+          "name": "Onboarding for PMM only, US companies only, pay before CV",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "23 Oct",
+          "ref": "C3, S.4, S.5",
+          "note": ""
+        },
+        {
+          "name": "First audit of version 1 and your rulings",
+          "status": "done",
+          "size": 1,
+          "who": "Both",
+          "when": "14 Oct",
+          "ref": "D131 to D142",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Test site and the first live run",
+      "summary": "The product on a real address, run for real on a fictional CV.",
+      "tasks": [
+        {
+          "name": "Test site set up: hosting, database, background worker, test payments",
+          "status": "done",
+          "size": 2,
+          "who": "Both",
+          "when": "20 to 26 Oct",
+          "ref": "I1 to I4",
+          "note": "Test payments and Razorpay's test webhook work there. The timing checks listed under I4 were not confirmed."
+        },
+        {
+          "name": "Research engine rebuilt on tools and wired into the pipeline",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "28 to 30 Oct",
+          "ref": "D204",
+          "note": ""
+        },
+        {
+          "name": "First live run: shortlist, research and briefs for two companies",
+          "status": "done",
+          "size": 2,
+          "who": "Both",
+          "when": "30 Oct",
+          "ref": "V8",
+          "note": "Cost $11.54. Stopped at the people step: Apollo refused the request."
+        },
+        {
+          "name": "People and messages through LinkedIn instead of Apollo",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "20 Nov",
+          "ref": "L1 to L9, D208 to D215",
+          "note": ""
+        },
+        {
+          "name": "The run reaches the last review step with drafts for both companies",
+          "status": "done",
+          "size": 1,
+          "who": "Both",
+          "when": "20 Nov",
+          "ref": "V8",
+          "note": "Cost $0.48."
+        }
+      ]
+    },
+    {
+      "name": "Code audit and its fixes",
+      "summary": "A full review of the code, then every fix it listed as needed before a paying user.",
+      "tasks": [
+        {
+          "name": "Full code audit: 70 findings, 19 of them high",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "20 Nov",
+          "ref": "docs/audits",
+          "note": ""
+        },
+        {
+          "name": "Sign-in fixes: typo check, clear messages, sign out",
+          "status": "done",
+          "size": 1,
+          "who": "Claude",
+          "when": "20 Nov",
+          "ref": "D216",
+          "note": ""
+        },
+        {
+          "name": "No false statements in briefs, messages or CVs",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H1",
+          "note": ""
+        },
+        {
+          "name": "Money edges closed: no double subscription, no lost payment events, true spend totals",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H2",
+          "note": ""
+        },
+        {
+          "name": "The user's work is never overwritten",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H3",
+          "note": ""
+        },
+        {
+          "name": "Failures are loud, never silent",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H4",
+          "note": ""
+        },
+        {
+          "name": "Retries and restarts are safe",
+          "status": "done",
+          "size": 3,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H5",
+          "note": ""
+        },
+        {
+          "name": "Account deletion really deletes",
+          "status": "done",
+          "size": 1,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "H6",
+          "note": ""
+        },
+        {
+          "name": "Pushed to GitHub, automatic checks green, deployed to the test site",
+          "status": "done",
+          "size": 2,
+          "who": "Both",
+          "when": "21 Nov",
+          "ref": "H7",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Prove the prototype end to end",
+      "summary": "One clean pass through the whole product on the test site, on the new code.",
+      "tasks": [
+        {
+          "name": "Your review of the last step for Rillet and Mixpanel",
+          "status": "doing",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "V9",
+          "note": "Waiting for you. The drafts were written before the new truth checks."
+        },
+        {
+          "name": "Free health check of the new worker",
+          "status": "todo",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "",
+          "note": "Thirteen checks of the data sources and keys, before any paid run."
+        },
+        {
+          "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
+          "status": "todo",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "V10",
+          "note": "Needs your yes on the cost."
+        },
+        {
+          "name": "Re-measure every cost after the run and update the money page",
+          "status": "todo",
+          "size": 1,
+          "who": "Claude",
+          "when": "",
+          "ref": "money/",
+          "note": ""
+        },
+        {
+          "name": "Fix what the run finds",
+          "status": "todo",
+          "size": 2,
+          "who": "Claude",
+          "when": "",
+          "ref": "",
+          "note": "Cannot be sized until the run happens."
+        },
+        {
+          "name": "Show 'queued' and 'retrying' on screen",
+          "status": "todo",
+          "size": 2,
+          "who": "Claude",
+          "when": "",
+          "ref": "C7, W7",
+          "note": "The last open item from the audit's first list."
+        },
+        {
+          "name": "Your yes to release the PMM engine",
+          "status": "todo",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "V9",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Pricing and the money design",
+      "summary": "What each plan includes, so the product earns more than it costs.",
+      "tasks": [
+        {
+          "name": "Cost of one user, line by line, on both plans",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "D230",
+          "note": "Core costs $66.59 at full use; Plus $87.02."
+        },
+        {
+          "name": "Twelve-month projection of money in and profit",
+          "status": "done",
+          "size": 1,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "money/",
+          "note": ""
+        },
+        {
+          "name": "Your ruling on pricing",
+          "status": "doing",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "Q57",
+          "note": "You have read the page; the plan contents are still to be confirmed."
+        },
+        {
+          "name": "Your ruling on what follows three turned-down briefs",
+          "status": "todo",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "Q67",
+          "note": ""
+        },
+        {
+          "name": "Build the ruling into the product: briefs per plan, limit on extra versions, choice of plan at checkout",
+          "status": "todo",
+          "size": 3,
+          "who": "Claude",
+          "when": "",
+          "ref": "",
+          "note": "Today the product has one plan and no monthly allowance."
+        }
+      ]
+    },
+    {
+      "name": "The front door",
+      "summary": "What a new visitor sees and signs up through.",
+      "tasks": [
+        {
+          "name": "Landing page with 'Start for $99/month'",
+          "status": "todo",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "C4",
+          "note": "Claude builds; you approve the wording."
+        },
+        {
+          "name": "Refund and cancellation page",
+          "status": "todo",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "C10",
+          "note": ""
+        },
+        {
+          "name": "Copy-and-send flow checked off against the plan",
+          "status": "doing",
+          "size": 1,
+          "who": "Claude",
+          "when": "",
+          "ref": "C6",
+          "note": "Copy buttons, 'I sent it' and follow-up dates are in the product. Not yet checked point by point."
+        },
+        {
+          "name": "CV reading: stop false alarms on some PDFs",
+          "status": "todo",
+          "size": 1,
+          "who": "Claude",
+          "when": "",
+          "ref": "C8",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "name": "Name, domain and going live",
+      "summary": "Everything that needs the final name: email, legal pages, live payments.",
+      "tasks": [
+        {
+          "name": "Choose the name and buy the domain",
+          "status": "todo",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "I5, Q41",
+          "note": "After the prototype has worked end to end (D229)."
+        },
+        {
+          "name": "Email from our own domain: sign-in links and 'ready for review' notes",
+          "status": "todo",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "I6",
+          "note": "Until then sign-in is limited to about two emails an hour."
+        },
+        {
+          "name": "Final legal copy: terms, privacy, refunds",
+          "status": "todo",
+          "size": 2,
+          "who": "Manish",
+          "when": "",
+          "ref": "I7",
+          "note": ""
+        },
+        {
+          "name": "Error tracking and model tracing confirmed for the live site",
+          "status": "todo",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "I8",
+          "note": ""
+        },
+        {
+          "name": "Live setup: paid database plan, live site, live Razorpay keys and webhook",
+          "status": "todo",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "I9",
+          "note": ""
+        },
+        {
+          "name": "A renewal charge seen working on Razorpay",
+          "status": "doing",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "I10, Q42",
+          "note": "The test subscription should renew about 26 Nov. A support ticket is open."
+        }
+      ]
+    },
+    {
+      "name": "Launch",
+      "summary": "The live site takes its first paying user.",
+      "tasks": [
+        {
+          "name": "Final end-to-end check on the live site",
+          "status": "todo",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "",
+          "note": ""
+        },
+        {
+          "name": "First paying user",
+          "status": "todo",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "V11",
+          "note": ""
+        }
+      ]
+    }
+  ],
+  "after": [
+    "The audit's second list, due before about 100 users.",
+    "Features planned in the brief and not yet specified: companies replaced so 15 stay active, a weekly scoreboard, post ideas.",
+    "Tuning the PMM engine with expert answers.",
+    "Other job functions, starting with business development.",
+    "Email outreach sent from the user's own Gmail."
+  ],
+  "method": "Each task has a size: small 1, medium 2, large 3. The bar is the size of the finished tasks over the size of all tasks on the way to launch. A task in progress counts as not finished. The sizes are estimates, and 'Fix what the run finds' cannot be sized until the run happens, so read the figure as a guide."
+}

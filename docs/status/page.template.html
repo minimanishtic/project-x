@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Road to launch</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+    --hair: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --wash: rgba(11,11,11,0.04);
+    /* One hue, two steps: finished is the strong step, in progress the light one. To do is the empty track. */
+    --done: #256abf; --doing: #86b6ef; --todo: #e1e0d9; --on-done: #ffffff; --on-doing: #0b0b0b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+      --hair: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+      --done: #3987e5; --doing: #184f95; --todo: #2c2c2a; --on-done: #ffffff; --on-doing: #ffffff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 16px 64px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 36px 0 6px; }
+  p { margin: 0 0 10px; }
+  .sub { color: var(--ink-2); max-width: 78ch; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .hero { margin-top: 16px; }
+  .heroRow { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 28px; margin-bottom: 14px; }
+  .big { font-size: 56px; font-weight: 600; line-height: 1; }
+  .hero .label { color: var(--ink-2); font-size: 13px; }
+  .hero .counts { color: var(--ink-2); padding-bottom: 6px; }
+  .seg { display: flex; gap: 2px; width: 100%; }
+  .seg.tall { height: 28px; }
+  .seg.tall button { all: unset; display: flex; align-items: center; min-width: 0; height: 28px; border-radius: 4px; cursor: default; }
+  .seg.tall button span { padding: 0 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .seg.tall button:hover, .seg.tall button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .seg.thin { height: 8px; width: 140px; flex: none; }
+  .seg.thin i { display: block; height: 8px; min-width: 0; }
+  .seg.thin i:first-child { border-radius: 4px 0 0 4px; } .seg.thin i:last-child { border-radius: 0 4px 4px 0; } .seg.thin i:only-child { border-radius: 4px; }
+  [data-s="done"] { --c: var(--done); --on: var(--on-done); } [data-s="doing"] { --c: var(--doing); --on: var(--on-doing); } [data-s="todo"] { --c: var(--todo); --on: var(--ink); }
+  .seg.tall button, .seg i, .sw { background: var(--c); } .seg.tall button span { color: var(--on); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--ink-2); }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .now { margin: 14px 0 0; }
+  .needs { margin: 0; padding-left: 38px; }
+  .needs li { margin-bottom: 10px; } .needs li:last-child { margin-bottom: 0; }
+  .needs b { display: block; } .needs span { color: var(--ink-2); }
+  .later { margin-top: 12px; color: var(--ink-2); font-size: 14px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 12px; }
+  .filters button { font: inherit; font-size: 14px; padding: 5px 12px; border: 1px solid var(--axis); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .stage { padding: 0; min-width: 0; }
+  .stage summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px 18px; cursor: pointer; list-style: none; }
+  .stage summary::-webkit-details-marker { display: none; }
+  .stage summary::before { content: "\25B8"; color: var(--muted); width: 10px; }
+  .stage details[open] summary::before { content: "\25BE"; }
+  .stage .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .stage .name { font-weight: 600; flex: 1 1 240px; }
+  .stage .count { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; }
+  .chip { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--axis); color: var(--ink-2); white-space: nowrap; }
+  .chip.here { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .stage .body { padding: 0 18px 16px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 10px 7px 0; border-top: 1px solid var(--hair); vertical-align: top; }
+  thead th { font-size: 12px; font-weight: 600; color: var(--ink-2); border-top: 0; }
+  td.st { white-space: nowrap; width: 118px; } td.who { width: 84px; color: var(--ink-2); } td.when { width: 96px; color: var(--ink-2); white-space: nowrap; }
+  td .note { display: block; color: var(--ink-2); font-size: 13px; }
+  td .ref { color: var(--muted); font-size: 12px; }
+  tr[data-s="done"] td.task { color: var(--ink-2); }
+  .after li, .method { max-width: 80ch; }
+  #tip { position: fixed; pointer-events: none; z-index: 10; background: var(--ink); color: var(--surface); padding: 6px 9px; border-radius: 6px; font-size: 12px; max-width: 280px; display: none; }
+  #tip b { font-size: 13px; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Road to launch</h1>
+  <p class="sub" id="lead"></p>
+
+  <section class="card hero" aria-label="Overall progress">
+    <div class="heroRow">
+      <div><div class="label">Finished so far</div><div class="big" id="pct"></div></div>
+      <div class="counts" id="counts"></div>
+    </div>
+    <div class="seg tall" id="bar" role="group" aria-label="Work to launch: finished, in progress, to do"></div>
+    <ul class="legend" id="legend"></ul>
+    <p class="now" id="now"></p>
+  </section>
+
+  <h2>Waiting on you now</h2>
+  <ol class="needs card" id="needs"></ol>
+  <p class="later" id="later"></p>
+
+  <h2>The journey, stage by stage</h2>
+  <div class="filters" id="filters" role="group" aria-label="Show tasks"></div>
+  <ol class="stages" id="stages"></ol>
+
+  <h2>After launch (not counted in the bar)</h2>
+  <ul class="after" id="after"></ul>
+
+  <h2>How the bar is worked out</h2>
+  <p class="method sub" id="method"></p>
+
+  <footer id="foot"></footer>
+</main>
+<div id="tip" role="status"></div>
+
+<script>
+const J = /*JOURNEY_JSON*/;
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, attrs = {}, text) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") n.className = v; else n.setAttribute(k, v); }
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+const STATES = [
+  { id: "done", label: "Finished", icon: "✓" },
+  { id: "doing", label: "In progress", icon: "◐" },
+  { id: "todo", label: "To do", icon: "○" },
+];
+const pct = (v) => Math.round(v * 100) + "%";
+const sizeOf = (tasks, s) => tasks.filter((t) => !s || t.status === s).reduce((a, t) => a + t.size, 0);
+const all = J.stages.flatMap((s) => s.tasks);
+const total = sizeOf(all);
+const stageState = (s) => (s.tasks.every((t) => t.status === "done") ? "done" : s.tasks.some((t) => t.status !== "todo") ? "doing" : "todo");
+const hereIndex = J.stages.findIndex((s) => stageState(s) !== "done");
+
+const tip = $("#tip");
+function showTip(ev, strong, rest) {
+  tip.textContent = "";
+  tip.append(el("b", {}, strong), document.createElement("br"), document.createTextNode(rest));
+  tip.style.display = "block";
+  const r = ev.currentTarget.getBoundingClientRect();
+  const x = ev.clientX || r.left + r.width / 2, y = ev.clientY || r.top;
+  tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, x + 12)) + "px";
+  tip.style.top = Math.max(8, y - tip.offsetHeight - 12) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+function hero() {
+  $("#lead").textContent = `As of ${J.as_of}. ${J.launch}`;
+  $("#pct").textContent = pct(sizeOf(all, "done") / total);
+  const n = (s) => all.filter((t) => t.status === s).length;
+  $("#counts").textContent = `of the work to launch, by size. ${n("done")} of ${all.length} tasks finished, ${n("doing")} in progress, ${n("todo")} to do.`;
+  const bar = $("#bar");
+  for (const st of STATES) {
+    const v = sizeOf(all, st.id);
+    if (v <= 0) continue;
+    const b = el("button", { type: "button", "data-s": st.id, "aria-label": `${st.label}: ${n(st.id)} tasks, ${pct(v / total)} of the work by size` });
+    b.style.flex = `${v / total} 1 0`;
+    b.append(el("span", {}, pct(v / total)));
+    const show = (ev) => showTip(ev, `${pct(v / total)} ${st.label.toLowerCase()}`, `${n(st.id)} of ${all.length} tasks.`);
+    b.addEventListener("pointermove", show); b.addEventListener("focus", show);
+    b.addEventListener("pointerleave", hideTip); b.addEventListener("blur", hideTip);
+    bar.append(b);
+  }
+  for (const st of STATES) { const li = el("li"); li.append(el("span", { class: "sw", "data-s": st.id }), document.createTextNode(st.label)); $("#legend").append(li); }
+  const here = J.stages[hereIndex];
+  const now = $("#now");
+  now.append(el("b", {}, here ? `Where we are: stage ${hereIndex + 1} of ${J.stages.length}, ${here.name}. ` : "Launched. "), document.createTextNode(J.now));
+}
+function fitBarLabels() {
+  for (const b of document.querySelectorAll("#bar button")) { const s = b.firstChild; s.style.display = ""; if (s.scrollWidth > b.clientWidth) s.style.display = "none"; }
+}
+
+function needs() {
+  for (const n of J.needs) { const li = el("li"); li.append(el("b", {}, n.ask), el("span", {}, n.detail)); $("#needs").append(li); }
+  $("#later").textContent = "Later, before launch: " + J.later_needs.join(" ");
+}
+
+let filter = "all";
+function stages() {
+  const list = $("#stages");
+  list.textContent = "";
+  J.stages.forEach((s, i) => {
+    const tasks = s.tasks.filter((t) => filter === "all" || t.status === filter);
+    if (!tasks.length) return;
+    const state = stageState(s);
+    const li = el("li", { class: "card stage" });
+    const d = el("details");
+    if (filter !== "all" || state === "doing") d.open = true;
+    const sum = el("summary");
+    const doneN = s.tasks.filter((t) => t.status === "done").length;
+    const chip = el("span", { class: "chip" + (i === hereIndex ? " here" : "") }, i === hereIndex ? "We are here" : state === "done" ? "Finished" : state === "doing" ? "In progress" : "Not started");
+    const meter = el("span", { class: "seg thin", role: "img", "aria-label": `${doneN} of ${s.tasks.length} tasks finished` });
+    for (const st of STATES) { const v = sizeOf(s.tasks, st.id); if (v > 0) { const part = el("i", { "data-s": st.id }); part.style.flex = `${v} 1 0`; meter.append(part); } }
+    sum.append(el("span", { class: "num" }, String(i + 1)), el("span", { class: "name" }, s.name), chip, meter, el("span", { class: "count" }, `${doneN} of ${s.tasks.length} finished`));
+    const body = el("div", { class: "body" });
+    body.append(el("p", { class: "sub" }, s.summary));
+    const wrap = el("div", { class: "scroll" });
+    const t = el("table");
+    const head = el("tr");
+    ["Status", "Task", "Who", "When"].forEach((h) => head.append(el("th", {}, h)));
+    const thead = el("thead"); thead.append(head);
+    const tb = el("tbody");
+    for (const task of tasks) {
+      const st = STATES.find((x) => x.id === task.status);
+      const tr = el("tr", { "data-s": task.status });
+      const stc = el("td", { class: "st" });
+      stc.append(document.createTextNode(`${st.icon} ${st.label}`));
+      const tc = el("td", { class: "task" });
+      tc.append(document.createTextNode(task.name));
+      if (task.ref) tc.append(document.createTextNode(" "), el("span", { class: "ref" }, `(${task.ref})`));
+      if (task.note) tc.append(el("span", { class: "note" }, task.note));
+      tr.append(stc, tc, el("td", { class: "who" }, task.who), el("td", { class: "when" }, task.when));
+      tb.append(tr);
+    }
+    t.append(thead, tb); wrap.append(t); body.append(wrap);
+    d.append(sum, body); li.append(d); list.append(li);
+  });
+}
+function filters() {
+  const box = $("#filters");
+  const opts = [["all", "Everything"], ["done", "Finished"], ["doing", "In progress"], ["todo", "To do"]];
+  for (const [id, label] of opts) {
+    const n = id === "all" ? all.length : all.filter((t) => t.status === id).length;
+    const b = el("button", { type: "button", "aria-pressed": String(id === filter) }, `${label} (${n})`);
+    b.addEventListener("click", () => { filter = id; for (const x of box.querySelectorAll("button[data-f]")) x.setAttribute("aria-pressed", String(x.dataset.f === id)); stages(); });
+    b.dataset.f = id;
+    box.append(b);
+  }
+  const open = el("button", { type: "button" }, "Open every stage");
+  open.addEventListener("click", () => {
+    const ds = [...document.querySelectorAll("#stages details")], to = ds.some((d) => !d.open);
+    ds.forEach((d) => { d.open = to; });
+    open.textContent = to ? "Close every stage" : "Open every stage";
+  });
+  box.append(open);
+}
+
+hero(); needs(); filters(); stages();
+for (const a of J.after) $("#after").append(el("li", {}, a));
+$("#method").textContent = J.method;
+$("#foot").textContent = `Built from docs/status/journey.json by docs/status/build.py. Updated at the end of each working session.`;
+fitBarLabels();
+window.addEventListener("resize", fitBarLabels);
+</script>
+</body>
+</html>
