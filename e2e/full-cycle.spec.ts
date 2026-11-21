@@ -91,9 +91,10 @@ test("full cycle in the browser", async ({ page }) => {
   await expect(page.getByText("CV (PDF)")).toBeVisible();
   await clickAndWait(page, "Approve CVs and continue", /\/decision$/);
 
-  // Gate 5: approve the emails; addresses become visible only now.
-  await reloadUntil(page, "/app", "Approve emails");
-  await page.getByRole("link", { name: "Approve emails" }).click();
+  // Gate 5: the queue says "messages" since D212, because a message can be an email or a LinkedIn note. The demo run
+  // keeps the email stub (contactSourceFor), so these are emails; addresses become visible only now.
+  await reloadUntil(page, "/app", "Approve messages");
+  await page.getByRole("link", { name: "Approve messages" }).click();
   await expect(page.getByText(/@example\.com/).first()).toBeVisible();
   await clickAndWait(page, /Approve \d+ email/, /\/decision$/);
 
