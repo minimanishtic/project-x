@@ -1,11 +1,15 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The test site runs today's code, including your change to the connection note. Rillet and Mixpanel were run again on the new worker and wait for your review with new drafts. Next: your test of approving, sending and reply tracking; then the sign-in email setting; then one paid test run.",
+  "now": "The test site runs today's code. The note on a LinkedIn invitation is now fixed wording that says who you are and makes no claim about the company, and sending it is your choice: the page asks whether your LinkedIn account is free or Premium, and each invitation has a tick box. Rillet and Mixpanel were run again and wait for your review. Next: your test of the tick box, approving, sending and reply tracking; then the sign-in email setting; then one paid test run.",
   "needs": [
     {
       "ask": "Run your test on the test site",
-      "detail": "Read the new drafts for Rillet and Mixpanel, edit one note and reload, approve one company, press \"I sent it\" once, record a reply on the Pipeline page, open the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+      "detail": "Open the LinkedIn messages for Rillet or Mixpanel. Answer free or Premium, read the notes, tick and untick one invitation and reload, open the \"?\" beside the tick box, edit one note, approve one company, press \"I sent it\" once, record a reply on the Pipeline page, open the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+    },
+    {
+      "ask": "Say if the note wordings and the defaults are right",
+      "detail": "Three wordings for leads and two for recruiters, listed in docs/QUESTIONS.md Q70; yours is one of them. Premium accounts send the note unless you untick it; free accounts send without unless you tick it."
     },
     {
       "ask": "Let me change the sign-in email on the test site, or do it yourself",
@@ -307,7 +311,7 @@
           "who": "Manish",
           "when": "",
           "ref": "V9",
-          "note": "New drafts are waiting for you. Read them, edit one note, approve one company, press 'I sent it' once, record a reply on the Pipeline page, and open the brief link."
+          "note": "New drafts are waiting for you. Answer free or Premium, tick or untick a note, edit one note, approve one company, press 'I sent it' once, record a reply on the Pipeline page, and open the brief link."
         },
         {
           "name": "Connection notes that do not announce the brief",
@@ -316,7 +320,16 @@
           "who": "Claude",
           "when": "21 Nov",
           "ref": "D236",
-          "note": "On the test site. Both companies were run again on the new worker: four new notes, none mentions the brief. Cost $0.21."
+          "note": "Done, then replaced the same day by the task below: the notes no longer mention the brief, but they still stated findings about the company. Cost $0.21."
+        },
+        {
+          "name": "Invitation notes as fixed wording, sent with or without at your choice",
+          "status": "done",
+          "size": 2,
+          "who": "Claude",
+          "when": "21 Nov",
+          "ref": "D237, Q70",
+          "note": "On the test site. The note says who you are and makes no claim; code fills it in, no model writes it. The page asks free or Premium and each invitation has a tick box with a \"?\" that says why. Both companies were run again: four notes of 107 to 136 characters. Cost $0.17. Seen in a browser on my side only on the local copy, not on the test site."
         },
         {
           "name": "Free health check of the new worker",
@@ -325,7 +338,7 @@
           "who": "Claude",
           "when": "21 Nov",
           "ref": "",
-          "note": "13 of 13 checks passed on worker 20261121.2."
+          "note": "13 of 13 checks passed on worker 20261121.2. Not run again on 20261121.3, where only the message writer changed."
         },
         {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",

@@ -574,3 +574,24 @@ Deviations from SPEC/PLAN: none.
 Not verified: approving Gate 5, "I sent it", follow-up dates and reply tracking on staging (Manish's test); the hosted email templates for D235 are not changed.
 Cost: $0.21 (Claude: writer 4 calls $0.0910, reviewer 7 calls $0.1211; Apify diagnostic $0.0016). About $0.053 a person.
 Needs from Manish before next phase: his test at Gate 5; the hosted email templates.
+
+## D237 on staging: the invitation's note is fixed wording and the user's choice: 2026-11-21
+Status: complete; waits for Manish's test at Gate 5
+Built:
+- `packages/core/src/linkedin.ts`: `connectionNote` (the engine's wording filled in by code) and `noteIncluded` (the default by account type).
+- `engines/pmm` 0.5.16 (`linkedin_outreach.note`); A18 (a18-v3) writes the message after acceptance and the follow-up only; A13 (a13-v12) reviews those two.
+- `supabase/migrations/20261121000600_linkedin_note_choice.sql` (`profiles.linkedin_plan`, `outreach_messages.with_note`); `apps/web/lib/linkedin-note.ts`, the routes `api/outreach/[id]/note` and `api/profile/linkedin-plan`, `apps/web/app/app/linkedin-note.tsx`, the LinkedIn messages page.
+- `e2e/linkedin-note.spec.ts`: a browser test of the question, the tick box and the tooltip, on a company seeded at the last review step.
+Exit checks:
+- `pnpm verify` at 574691f: 527 unit, 256 integration. `pnpm evals` (demo): pmm 370/370, product 330/330. `pnpm e2e`: 5 passed. CI runs on fc342bf and on 574691f (44923549685): success.
+- `scripts/deploy-staging.sh check` at fc342bf failed twice on this laptop (1 and then 5 unit tests timed out at 5 seconds while the laptop was overloaded); the same 527 tests passed with a 30 second allowance, and CI was green, so the deploy went ahead on CI's result.
+- Migration `linkedin_note_choice` applied on staging through the connector: 28 recorded, the latest is 20261121000600.
+- Worker 20261121.3 deployed from fc342bf. Site dpl_C5EZudNRpfGjEZJUQ89AnC5HaVJE from fc342bf, then dpl_8rf6J353xcmU5UrnrrY1FxdCocTf from 574691f (two page fixes, below). `/` and `/login` answer 200, `/app` redirects to sign-in.
+- The two waiting `company-pipeline` runs on worker 20261121.2 were cancelled; 12 draft messages and 2 waiting g5 gates were deleted (the guard found no message the user had approved, edited or ticked); the cycle's engine pin was cleared; both runs were replayed on version "latest". Rillet and Mixpanel reached `await_g5` within about two minutes; the cycle is pinned to PMM 0.5.16.
+- 12 new drafts for the same four people. The four notes are the engine's wording, 107 to 136 characters; none says anything about the company's problems and none mentions the brief, a document or a link. The reviewer passed each set with 3 or 4 notes and nothing unresolved.
+- The page was seen in a browser locally at 1280 and 390 px (screenshots during the browser test). That found two defects in the first deploy: the tick box only changed after the server answered, and on a phone the open tooltip ran 158 px past the screen edge. Both fixed test-first in 574691f.
+- The full-cycle browser test failed locally with "No contact available this cycle": since D224 the "contacted" records of earlier runs outlive the deleted test user, and after two runs both demo contacts were blocked for 30 days. The test now clears its own leftovers. Not a product fault; CI starts from an empty database.
+Deviations from SPEC/PLAN: SPEC does not describe a choice about the note; D237 records it.
+Not verified: the new controls on staging in a browser (I cannot sign in there); LinkedIn's own monthly figure for notes on a free account; the research diagnostic was not re-run on worker 20261121.3 (only the message writer changed).
+Cost: $0.17 (Claude: writer 4 calls $0.0757, reviewer 6 calls $0.0918). About $0.042 a person. Staging ledger total: $25.90.
+Needs from Manish before next phase: his test at Gate 5; his word on the wordings and defaults (Q70); the hosted email templates.
