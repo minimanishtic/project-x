@@ -70,7 +70,7 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
-    "money/ (local only, not in git, D230): model.json holds every cost with its source; python3 money/build.py rebuilds unit-economics.html; queries.sql re-pulls the measured numbers after a paid run; ideas.md lists the margin ideas. At full use Core $99 costs $66.59 (33% left), Plus $149 costs $87.02 (42% left, before Apollo's $357 a month)",
+    "money/ (local only, not in git, D230): model.json holds every cost with its source; python3 money/build.py rebuilds unit-economics.html; queries.sql re-pulls the measured numbers after a paid run; ideas.md lists the margin ideas. The page ends with a 12-month projection (leads, conversion, retention, plan mix, target margin); its funnel numbers are guesses, there are no users yet. At full use Core $99 costs $66.59 (33% left), Plus $149 costs $87.02 (42% left, before Apollo's $357 a month)",
     "packages/core/src/models.ts still prices the small tier as Claude Haiku 4.5 ($1 and $5); Anthropic's page on 2026-11-21 lists Haiku 5.5 at $0.10 and $0.50 (Q15). Not changed: needs the docs re-read and an eval run",
     "Staging runs 58197eb since 2026-11-21. To go back: site dpl_2cJcdMepZ6WvVp8S3mqZGB4ec2Fx (Instant Rollback), worker 20261120.4 (promote); the six migrations are additive and stay",
     "The browser test (pnpm e2e) is not part of pnpm verify; only CI runs it. It was stale from 2026-11-20 to 2026-11-21 without anyone noticing (D226). Run it before pushing when a button or queue label changes",
