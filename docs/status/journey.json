@@ -4,8 +4,8 @@
   "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in failed for you on 21 Nov and the cause is not found yet; the error page now shows a line to pass on. That comes first, then your review of the last step and one paid test run.",
   "needs": [
     {
-      "ask": "Tell me where the sign-in error appeared (Q68)",
-      "detail": "Which click showed \"Something went wrong\": Sign out, or \"Email me a sign-in link\"? Then try once in a private window. If the error page appears again, paste me the line it now shows under the message."
+      "ask": "Try signing in once more (Q68)",
+      "detail": "Open the test site, enter the test address and press \"Email me a sign-in link\". If it works, use the link. If the error page appears, paste me the line it shows under the message. Or say \"you try it\" and I press the button in your Chrome while watching what the browser does; that sends one sign-in email to your test address."
     },
     {
       "ask": "Overnight batches: yes or no",
@@ -285,7 +285,7 @@
           "who": "Both",
           "when": "",
           "ref": "Q68, D234",
-          "note": "It did not happen in a clean browser and the server logged no error. Since 21 Nov the error page on the test site shows a line to pass on, so a repeat names itself."
+          "note": "It came after pressing \"Email me a sign-in link\", straight after signing out. The request never reached the sign-in service and the server logged no error. The same steps work in a clean browser. The error page now shows a line to pass on, so a repeat names itself."
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",

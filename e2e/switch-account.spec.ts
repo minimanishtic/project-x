@@ -34,9 +34,11 @@ test("sign out on the sign-in page, then ask for a link to another address", asy
   await page.goto(await magicLink(first));
   await expect(page).toHaveURL(/\/onboarding/);
 
-  // Come back to the site the way a returning user does: the home page, then the sign-in page.
+  // Come back to the site the way a returning user does: open the home page and follow its "Start" link. That is a
+  // move inside the app, not a fresh page load, and in a production build the sign-in page is fetched ahead of the click.
   await page.goto("/");
-  await page.goto("/login");
+  await page.getByRole("link", { name: "Start", exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
   await expect(page.getByText(`You are signed in as ${first}`)).toBeVisible();
 
   // Sign out there, then ask for a link to the second address.
@@ -53,5 +55,38 @@ test("sign out on the sign-in page, then ask for a link to another address", asy
   await expect(page).toHaveURL(/\/onboarding/);
   await page.goto("/login");
   await expect(page.getByText(`You are signed in as ${second}`)).toBeVisible();
+  expect(problems.filter((p) => !p.includes("favicon"))).toEqual([]);
+});
+
+test("a mistyped address after signing out asks before sending", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(`console: ${m.text()}`); });
+  page.on("response", (r) => { if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
+  const mine = `e2e-switch-c-${stamp}@test.local`;
+  const typed = `e2e-switch-d-${stamp}@gmai.com`;
+  const meant = `e2e-switch-d-${stamp}@gmail.com`;
+
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(mine);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("status")).toContainText(`Check ${mine}`);
+  await page.goto(await magicLink(mine));
+  await expect(page).toHaveURL(/\/onboarding/);
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Start", exact: true }).click();
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("You are signed in as")).toHaveCount(0);
+
+  // One slip in the mail provider's name: the page asks, and nothing is sent.
+  await page.getByLabel("Email").fill(typed);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByText(`Did you mean ${meant}?`)).toBeVisible();
+  await page.getByRole("button", { name: `Yes, send it to ${meant}` }).click();
+  await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(`Check ${meant}`);
   expect(problems.filter((p) => !p.includes("favicon"))).toEqual([]);
 });
