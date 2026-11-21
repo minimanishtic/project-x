@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.14
+version: 0.5.15
 status: draft
 
 selection_rubric:
@@ -438,7 +438,7 @@ linkedin_outreach:
   source: "Message cap: KB §Q12 What to say (Short: InMails under 400 characters got 22% more replies) [B]. Note cap: LinkedIn product limit, not verified. Follow-up cap: PLACEHOLDER."
   template:
     id: linkedin_note_then_message
-    description: "A connection note with no ask, then a short message with the brief once the person accepts, then one follow-up."
+    description: "A connection note with no ask and no mention of the brief, then a short message with the brief once the person accepts, then one follow-up."
     file: templates/linkedin_note_then_message.md
     source: "KB §Q12 What to say (Gets replies, Gets ignored) and Benchmarks (cold connection requests accepted about 23-26%); the three-step structure is D211"
   rules:
@@ -455,8 +455,8 @@ linkedin_outreach:
     # the reviewer used it to reject the follow-up itself, so it is no longer given to the writer or the reviewer.
     - text: "When the person is a recruiter, the ask is about the hiring process or who owns the role: recruiters are for logistics and a fast screen."
       source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen) [C]"
-    - text: "The connection note says in a few words who you are and the specific reason for writing to this person at this company. It makes no request: no call, meeting, referral or job ask."
-      source: "DRAFT: needs expert input. No source covers the content of a connection note (gap); inferred from KB §Q12 (specific, short, no content-free messages)."
+    - text: "The connection note says in a few words who you are and one specific thing you noticed about the company that concerns this person. It never says that a brief, a document, a link or an assignment exists or is on offer; that comes in the message after they accept. It makes no request: no call, meeting, referral or job ask."
+      source: "Founder ruling 2026-11-21 (D236), after reading the first live notes: a note that announces a piece of work reads like mass AI outreach and asks a stranger to open something. Otherwise DRAFT: needs expert input. No source covers the content of a connection note (gap); inferred from KB §Q12 (specific, short, no content-free messages)."
 
 cv_rules:
   allowed_edits:

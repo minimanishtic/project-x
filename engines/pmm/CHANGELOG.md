@@ -1,5 +1,8 @@
 # PMM engine changelog
 
+## 0.5.15 (2026-11-21, D236)
+- `linkedin_outreach.rules`: the connection note no longer announces the brief. It says who the sender is and one specific thing they noticed about the company, and stops there; the brief is mentioned only in the message after the person accepts. Manish's ruling after reading the first live notes for Rillet and Mixpanel ("I wrote a short brief on..."). Checked in code as well (A18 `noteAnnouncesWork`, prompt a18-v2). The template's note line and description say the same.
+
 ## 0.5.14 (2026-11-20, D215)
 - `lead_fallback_functions: [marketing, product]`: when nobody at a company holds a lead role by title (Rillet: "Marketing at Rillet", "Head of Product"), the most senior marketing person found is the lead, or failing that the most senior product person. Manish's ruling; picked in code.
 

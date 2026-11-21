@@ -2,8 +2,8 @@
      No source covers the content of a connection note (gap): the note lines are an inference and need expert input.
      Structure (D211): a note on the invitation, a message once the person accepts (the brief link is added by code
      on its own line after the message), and one follow-up. The user sends all three by hand. -->
-Connection note (on the invitation; no link, no ask):
-{{who_i_am}} {{why_this_person_at_this_company}}
+Connection note (on the invitation; no link, no ask, and no mention of the brief or of anything made for them, D236):
+{{who_i_am}} {{one_thing_noticed_about_the_company_that_concerns_this_person}}
 
 Message (after they accept):
 {{thanks_and_first_name}}

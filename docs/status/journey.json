@@ -1,27 +1,27 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in as the test user failed for two reasons: one is found and fixed here (the link only worked in the window that asked for it), one is not found yet. Then your review of the last step and one paid test run.",
+  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. You are signed in as the test user and have read the LinkedIn drafts; your one change (no mention of the brief in the connection note) is built here. Next: put it on the test site, finish your review, then one paid test run.",
   "needs": [
     {
-      "ask": "Get in now, without a new email",
-      "detail": "In the Chrome window where you opened the sign-in email, go to the test site's /app page. That window holds a live session for the test user, so it should open signed in."
+      "ask": "The three notes on the test site",
+      "detail": "They were written under the old rule. Edit them on the page (reworded versions are in my last message), or say \"redo the notes\" and I rewrite them on the test site with the new rule, for about 20 cents."
+    },
+    {
+      "ask": "Say \"push and deploy\"",
+      "detail": "That puts the new note rule and the any-browser sign-in link on GitHub and the test site."
     },
     {
       "ask": "Let me change the sign-in email on the test site, or do it yourself",
-      "detail": "Two email templates in the test database's settings need the new link. Say \"change the templates\" and I do it through your browser, or I give you the text to paste. After that a link works in any window."
+      "detail": "Two email templates in the test database's settings need the new link. Say \"change the templates\" and I do it through your browser, or I give you the text to paste."
     },
     {
-      "ask": "If the first error comes back",
+      "ask": "If the first sign-in error comes back",
       "detail": "\"Something went wrong\" after pressing the button is still unexplained. The page now shows a line under the message; paste it to me."
     },
     {
       "ask": "Overnight batches: yes or no",
       "detail": "Half the Claude cost if a brief may arrive up to a day later. It can wait until there are users."
-    },
-    {
-      "ask": "Review the last step for Rillet and Mixpanel (V9)",
-      "detail": "Once you are in as the test user: approve or skip the LinkedIn drafts."
     }
   ],
   "later_needs": [
@@ -311,7 +311,16 @@
           "who": "Manish",
           "when": "",
           "ref": "V9",
-          "note": "Waiting for you. The drafts were written before the new truth checks."
+          "note": "You signed in on 21 Nov and read the LinkedIn drafts. One change asked for: the connection note must not announce the brief. The rule is changed here; the three notes on the test site are still the old ones."
+        },
+        {
+          "name": "Connection notes that do not announce the brief",
+          "status": "doing",
+          "size": 1,
+          "who": "Claude",
+          "when": "",
+          "ref": "D236",
+          "note": "The note now says who you are and one thing you noticed about the company. The brief is mentioned only in the message after they accept. Built and tested here; not on the test site yet."
         },
         {
           "name": "Free health check of the new worker",

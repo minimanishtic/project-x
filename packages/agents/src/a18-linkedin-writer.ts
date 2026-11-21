@@ -45,7 +45,7 @@ export function linkedinLimits(engine: EngineConfig): { note: number; message: n
 export const A18LinkedInWriter: AgentDef<A18Input, A18Output> = {
   id: "A18",
   name: "LinkedIn Message Writer",
-  promptVersion: "a18-v1",
+  promptVersion: "a18-v2",
   tier: "mid",
   input: A18Input,
   output: A18Output,
@@ -55,7 +55,7 @@ export const A18LinkedInWriter: AgentDef<A18Input, A18Output> = {
     const rules = engine.linkedin_outreach?.rules.map((r) => r.text) ?? [];
     return `You write three short LinkedIn messages from a job seeker to one person at a company. The job seeker sends each one by hand.
 
-1. connection_note: the note on the invitation to connect. At most ${l.note} characters. No link.
+1. connection_note: the note on the invitation to connect. At most ${l.note} characters. No link. Say who you are and one specific thing you noticed about the company that concerns this person, and stop there. Never say that you wrote, made or want to send anything: no brief, write-up, document, link or assignment. That is for the message.
 2. message: sent only after the person accepts the invitation. At most ${l.message} characters. Mention the assignment. A link to it is added by code on its own line after your message: refer to it (for example "the brief below") and never write a URL yourself.
 3. follow_up: one follow-up, sent days later only if there is no reply. At most ${l.follow_up} characters. It adds one new useful point or closes politely.
 
@@ -76,6 +76,32 @@ Follow the template you are given. Rules:${rules.length ? `\n- ${rules.join("\n-
   check: (i, o, engine) => checkLinkedIn(i, o, engine),
 };
 
+// Things a piece of work can be called when someone says they made one.
+const WORK = "(?:brief|write-?up|document|doc|deck|slides?|one[- ]pager|page|pager|assignment|teardown|audit|memo|report|case study|proposal|analysis|breakdown|review|plan|piece|video|loom)";
+/**
+ * Ways a note says that a piece of work exists or is on offer (D236). These are constructions, not bare words: a
+ * company's own vocabulary ("funnel analysis", "audit-ready", "document workflows") is left alone, and so is the
+ * sender's experience ("I wrote the launch messaging for...").
+ */
+const ANNOUNCES_WORK: RegExp[] = [
+  new RegExp(`\\bI(?:'ve| have)?(?: just| also)? (?:wrote|written|put together|drafted|prepared|made|built|created|did|recorded|have|got)(?: up)? (?:a|an|some|this|my)(?: [a-z-]+){0,2} ${WORK}\\b`, "i"),
+  /\bI(?:'ve| have)? (?:wrote|written) up\b/i,
+  new RegExp(`\\b(?:my|a|the|this|short|quick) ${WORK} (?:on|about|for|of)\\b`, "i"),
+  /\b(?:send|share|show|forward)(?:ing)? (?:it|this|that|them|you)\b/i,
+  /\bshare (?:it |this )?with you\b/i,
+  /\bfor you to (?:read|see|review|look at|open)\b/i,
+  /\b(?:attached|attachment|pdf|download|link below|linked below|see the link|link here)\b/i,
+];
+
+/** The words in a connection note that announce a piece of work, or null when it does not (D236). */
+export function noteAnnouncesWork(note: string): string | null {
+  for (const pattern of ANNOUNCES_WORK) {
+    const m = note.match(pattern);
+    if (m) return m[0];
+  }
+  return null;
+}
+
 /** Deterministic rules for the three messages: run before the LLM critic. */
 export function checkLinkedIn(i: A18Input, o: A18Output, engine: EngineConfig): string[] {
   const e: string[] = [];
@@ -90,6 +116,8 @@ export function checkLinkedIn(i: A18Input, o: A18Output, engine: EngineConfig): 
     if (n > max) e.push(`${label} is ${n} characters; max ${max}`);
     e.push(...plainTextProblems(label, text));
   }
+  const announced = noteAnnouncesWork(o.connection_note);
+  if (announced) e.push(`connection note must not mention a brief, a document, a link or anything made for them ("${announced}"); say what you noticed about the company and stop there`);
   const all = parts.map((p) => p[1]).join("\n");
   if (/—/.test(all)) e.push("remove em dashes");
   for (const p of engine.critic_rules.banned_phrases) if (all.toLowerCase().includes(p.toLowerCase())) e.push(`banned phrase: "${p}"`);

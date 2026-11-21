@@ -17,7 +17,7 @@ const input: A18Input = {
   brief_url: "http://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 };
 const good: A18Output = {
-  connection_note: "Hi Dana, I am a product marketer who studied how buyers describe Acme's signup. I wrote a short brief on it for your team.",
+  connection_note: "Hi Dana, I am a product marketer. Reviews of Acme keep coming back to how long signup takes, and you lead product marketing there.",
   message: "Thanks for connecting, Dana. Reviews of Acme mention a 6-step signup. At my last company I cut time to first transaction from 9 days to 3 days. The brief below is my take. Is signup length the right problem to look at?",
   follow_up: "Dana, one more idea from the brief: ask the profile questions after the first payment, not before. I will leave it here if the timing is wrong.",
   claim_ids_used: ["c1"],
@@ -60,6 +60,48 @@ describe("A18 LinkedIn message checks", () => {
     expect(errs).toMatch(/uses claims that are not cited: c9/);
     expect(errs).toMatch(/numbers not in the win or the cited claims: 300/);
     expect(errs).toMatch(/message does not mention the company/);
+  });
+});
+
+describe("the connection note does not announce the work (D236)", () => {
+  // Manish, reviewing the first live notes on 2026-11-21: a note that says "I wrote a short brief on..." reads like
+  // the AI outreach people are flooded with. The note points at what the sender noticed and stops there; the brief
+  // is mentioned only in the message after the person accepts.
+  it("rejects a note that says a brief, a document, a link or an assignment exists or is on offer", () => {
+    for (const note of [
+      "Jordan Ellis. I work on messaging. I wrote a short brief on Acme's homepage pitch and wanted to connect with you.",
+      "Jordan Ellis. I wrote up how Acme's AI pitch compares with what reviewers value, and your team owns that message.",
+      "Hi Dana, I put together a one-pager on Acme's signup for your team.",
+      "Hi Dana, I have a document on Acme's signup. Happy to share it with you.",
+      "Hi Dana, I did a teardown of Acme's signup and can send it over.",
+      "Hi Dana, my write-up on Acme's signup is ready for you to read.",
+      "Hi Dana, I made a short plan for Acme's signup, attached once we connect.",
+      "Hi Dana, I recorded a video on Acme's signup. Link below.",
+    ]) {
+      expect(checkLinkedIn(input, { ...good, connection_note: note }, pmm.config).join(" | "), note).toMatch(/connection note must not mention/);
+    }
+  });
+
+  it("passes a note that names what the sender noticed, including words a company's own product uses", () => {
+    for (const note of [
+      "Jordan Ellis. I work on B2B messaging. Acme's homepage leads with AI agents while reviewers praise its funnel analysis, and your team owns that message.",
+      "Jordan Ellis here. Acme's category label changes across its homepage, brand launch and funding release, and you recruit for GTM there.",
+      "Hi Dana, I built demand gen programs at two fintechs and follow how Acme explains audit-ready document workflows.",
+      "Hi Dana, I wrote the launch messaging for a payments API and noticed Acme's reviews keep returning to signup length.",
+    ]) {
+      expect(checkLinkedIn(input, { ...good, connection_note: note }, pmm.config), note).toEqual([]);
+    }
+  });
+
+  it("leaves the message and the follow-up free to mention the brief: the link sits under the message", () => {
+    expect(good.message).toMatch(/brief below/);
+    expect(checkLinkedIn(input, good, pmm.config)).toEqual([]);
+  });
+
+  it("tells the writer, in its own instructions and in the engine's rule", () => {
+    const system = A18LinkedInWriter.system(input, pmm.config);
+    expect(system).toMatch(/connection_note:[^\n]*Never say that you wrote, made or want to send anything/);
+    expect(system).toMatch(/never says that a brief, a document, a link or an assignment exists/);
   });
 });
 

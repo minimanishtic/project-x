@@ -1,16 +1,17 @@
 {
-  "updated_at": "2026-11-21T10:30:00Z",
+  "updated_at": "2026-11-21T11:30:00Z",
   "updated_by_session": "2026-11-21: audit fixes deployed; pricing decided (D232, D233); money flow space; road-to-launch page; sign-in error on staging not yet explained (Q68) (D217 to D234) (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log; build/v1 is pushed; CI green on 533bfb6, which the staging site runs",
   "phase": "v1 critical path, PMM only (D143). The audit's 'before any paying user' fixes H1 to H7 are done (D217 to D226) and deployed to staging on Manish's go, 2026-11-21: Vercel https://project-x-staging-rose.vercel.app at 533bfb6 (deployment dpl_217UsWHHJovDXqpnfZ4A3hx8PaZQ, the error-reference change D234), Trigger.dev worker 20261121.1 (built from 58197eb; nothing in the worker changed since), Supabase jhgplzqribwkdljmieli with 27 migrations. build/v1 is pushed and CI is green on the deployed commit. Rollback targets: site dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j (58197eb), worker 20261120.4 (docs/runbooks/deploy-and-rollback.md). Nothing has run on the new worker yet. V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks and their runs started on worker 20261120.4, so they finish on it. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
   "engines": {
-    "pmm_b2b_saas": "draft 0.5.14 (D211, D213, D215): engines/pmm; not released. Prompts changed 2026-11-21: a14-v2, a8-brief-v8, a10-v2",
+    "pmm_b2b_saas": "draft 0.5.15 (D236: the connection note does not announce the brief); engines/pmm; not released. Prompts: a14-v2, a8-brief-v8, a10-v2, a18-v2",
     "bd_category_b2c": "draft, hidden: engines/bd v0.1.0; deferred with BD (D143)",
     "product_pm": "draft, hidden from onboarding by C3 (D162): engines/product v0.1.0",
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
+    "Connection notes (D236): on Manish's word push and deploy the worker and the site; the three notes at Gate 5 on staging are still the old ones (he edits them by hand, or the waiting Gate 5 and its drafts are removed and the two companies run again from the contacts step, about $0.20)",
     "Sign-in links on staging (D235): paste the two templates from supabase/templates into the hosted project's dashboard (Authentication, Emails: Magic Link and Confirm signup, subject \"Your sign-in link\"), on Manish's word or by him; then push so CI runs the new browser tests. Until then a link on staging only works in the browser window that asked for it",
     "Sign-in on staging (Q68): Manish tries once more and pastes the reference line the error page now shows (D234), or allows one link request for his test address from his Chrome while the console is watched; or he signs in to Sentry so the earlier error can be read",
     "Manish reviews Gate 5 for Rillet and Mixpanel on staging once sign-in works (V9); one sign-in link at a time",
@@ -75,8 +76,8 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
-    "The test user on staging has a live session in the Chrome window where Manish opened the sign-in email on 2026-11-21 09:00 UTC (an old session from 2026-10-30, refreshed then): opening /app there should show him signed in as the test user. Not confirmed by him",
-    "Local commits after 9ac0853 are not pushed: the wider account-switching tests and the any-browser sign-in link (D235). `supabase/config.toml` changed, so the local stack must be restarted to pick up the templates (done on this laptop 2026-11-21)",
+    "Manish signed in to staging as the test user on 2026-11-21 (he did not say by which route) and read the Gate 5 drafts for Rillet and Mixpanel: one change asked for (D236), the rest \"looks good\". He has not said whether he approved or skipped them on the page",
+    "Local commits after 9ac0853 are not pushed or deployed: the wider account-switching tests, the any-browser sign-in link (D235) and the connection-note rule (D236, engine 0.5.15, a18-v2). The worker on staging (20261121.1) still writes notes the old way",
     "The error-reference line (D234) is on staging since 2026-11-21 (site 533bfb6; found in the deployed scripts). It has not been seen rendered in a browser: nothing has thrown since",
     "D232 and D233 are decided and not built: the product has one $99 plan, no monthly allowance, and stops a company after three unapproved briefs. BRIEF.md and SPEC still describe one plan (Q69)",
     "docs/status/ (D231): the road-to-launch page. Update journey.json and run python3 docs/status/build.py at the end of each session. 2026-11-21: 66% finished by size, 27 of 49 tasks; stage 5 of 9 (prove the prototype end to end)",
