@@ -545,3 +545,18 @@ Deviations from SPEC/PLAN: none.
 Not verified: deletion on the hosted project; copies of CV text in Langfuse traces and Sentry events are not removed (D224).
 Cost so far: none.
 Needs from Manish before next phase: go to deploy (six migrations now: 20261121000000 to 20261121000500), and go to push for H7.
+
+## H7 push, CI and the staging deploy (audit fixes): 2026-11-21
+Status: complete
+Built: `e2e/full-cycle.spec.ts` (waits for "Approve messages" at Gate 5); `docs/runbooks/deploy-and-rollback.md` (CI green before a deploy; apply migrations one at a time).
+Exit checks:
+- Secret scan of the 107 unpushed commits (added lines, 19 patterns, env files): one hit, a placeholder key in a test. `git push origin build/v1`: a9f88ce..8ac7f59, then 8ac7f59..58197eb.
+- `scripts/deploy-staging.sh check` at 8ac7f59: exit 0 (507 unit, 249 integration, build).
+- CI run 44868436815 on 8ac7f59: failed at `pnpm e2e` ("timed out waiting for "Approve emails" on /app"). After the fix: `pnpm e2e` locally 1 passed (6.5 minutes); `pnpm verify` exit 0 (507 unit, 249 integration); CI run 44872305696 on 58197eb: success.
+- Staging database: 21 migrations before, 27 after; no user had two open cycles; the three constraints, the index, the new column and the five functions were read back (functions: service role only); `ledger_spend()` answers 25.517707.
+- Worker: `scripts/deploy-staging.sh worker` exit 0, "Version 20261121.1 was deployed" (before: 20261120.4).
+- Site: `scripts/deploy-staging.sh site` exit 0, deployment dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j READY (before: dpl_2cJcdMepZ6WvVp8S3mqZGB4ec2Fx, the rollback target). `/` 200, `/login` 200, `/terms` 200, `/app` and `/admin` 307 to sign-in, an unknown brief link 404. Runtime log, first minutes: no errors (9 warnings, all one Sentry library notice).
+Deviations from SPEC/PLAN: none (D226).
+Not verified: any signed-in screen on staging (no sign-in link was requested: about 2 emails an hour); a pipeline run on worker 20261121.1; the free `research-diagnostic` task after the deploy; deciding Gate 5 for a run that started on the old worker (by reading, the decision code changed only in its error handling).
+Cost so far: none.
+Needs from Manish before next phase: Gate 5 review for Rillet and Mixpanel; Q66, Q67.

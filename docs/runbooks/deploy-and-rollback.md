@@ -15,7 +15,9 @@ A release has up to three parts. Deploy them in this order; roll back in the rev
 
 ## Before any deploy
 1. Everything is committed: `git status` shows nothing to commit.
-2. `scripts/deploy-staging.sh check` passes (it runs `pnpm verify` and `pnpm build`).
+2. `scripts/deploy-staging.sh check` passes (it runs `pnpm verify` and `pnpm build`), and the commit is pushed and
+   green in CI. CI also runs the browser test (`pnpm e2e`, about 7 minutes), which `pnpm verify` does not: when a
+   change renames a button or a queue label, run `pnpm e2e` before pushing.
 3. Read the new files in `supabase/migrations` since the last deploy. For a migration that adds a unique index or a
    stricter rule, check the live data first (see "Checks before specific migrations").
 4. Note what is live now, so you can go back: the Vercel deployment id (Vercel dashboard, or `npx vercel ls`) and
@@ -26,6 +28,9 @@ A release has up to three parts. Deploy them in this order; roll back in the rev
   `supabase/migrations`.
 - Apply each missing file, oldest first, with the connector's "apply migration" (or the SQL editor), then make sure
   the recorded version in `supabase_migrations.schema_migrations` is the file's timestamp, so the next comparison is right.
+- Apply one migration at a time and wait for each answer. The connector records a migration under the second it
+  ran, so two sent in the same second collide ("duplicate key ... schema_migrations_pkey") and the second one is
+  rolled back whole; send it again (seen 2026-11-21).
 - `pnpm staging:check` reports how many migrations the project has recorded.
 
 ### Checks before specific migrations
@@ -81,6 +86,6 @@ is and rolls back only the worker and the site. If a migration itself must be un
 4. Write what happened in docs/JOURNAL.md, and add a test for the cause before the next deploy.
 
 ## CI
-`.github/workflows/verify.yml` runs verify, build and the browser test on every push. It has not run on the code that
-is deployed, because `build/v1` is far ahead of GitHub. Pushing is Manish's decision; once pushed, deploy only commits
-that are green in CI.
+`.github/workflows/verify.yml` runs verify, build and the browser test on every push to `main` and `build/v1`.
+Since 2026-11-21 (D226) the branch is pushed and staging runs a commit that is green in CI (58197eb). Deploy only
+commits that are green in CI: `gh run list --branch build/v1 --limit 1`.
