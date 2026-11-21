@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-21T09:40:00Z",
+  "updated_at": "2026-11-21T10:30:00Z",
   "updated_by_session": "2026-11-21: audit fixes deployed; pricing decided (D232, D233); money flow space; road-to-launch page; sign-in error on staging not yet explained (Q68) (D217 to D234) (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log; build/v1 is pushed; CI green on 533bfb6, which the staging site runs",
@@ -11,6 +11,7 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
+    "Sign-in links on staging (D235): paste the two templates from supabase/templates into the hosted project's dashboard (Authentication, Emails: Magic Link and Confirm signup, subject \"Your sign-in link\"), on Manish's word or by him; then push so CI runs the new browser tests. Until then a link on staging only works in the browser window that asked for it",
     "Sign-in on staging (Q68): Manish tries once more and pastes the reference line the error page now shows (D234), or allows one link request for his test address from his Chrome while the console is watched; or he signs in to Sentry so the earlier error can be read",
     "Manish reviews Gate 5 for Rillet and Mixpanel on staging once sign-in works (V9); one sign-in link at a time",
     "Build D232 and D233: plan choice at checkout ($99 or $149), 15 or 20 briefs a month, after three versions pick one or swap the company; then profiles other than LinkedIn",
@@ -23,6 +24,7 @@
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
+    "The hosted email templates for sign-in links (D235): his go for me to change them through his browser, or he pastes them",
     "Q68: where the sign-in error appeared on 2026-11-21, and a try in a private window",
     "Overnight batches yes or no (part of Q57)",
     "Q69: update BRIEF.md to the two plans?",
@@ -51,6 +53,7 @@
   },
   "unknowns": [
     "Why Manish saw the top-level error page on staging on 2026-11-21 07:53 UTC: it came after he pressed \"Email me a sign-in link\" for the test address, straight after signing out of his main account. No server error was logged and no link request reached Supabase. The same path (home page, \"Start\" link, sign out, correct or mistyped address) works in a clean browser on dev and production builds. His Chrome loads the page cleanly; it carries the Vercel toolbar and one extension's script, neither shown to be the cause. Sentry accepts events from his browser, so the error should be there; nobody has read it (Q68)",
+    "Whether a mail scanner that opens links before the user (Outlook Safe Links and similar) will use up our sign-in links now that the link goes straight to /auth/callback; Supabase's page names the risk. Not tested",
     "Unit costs rest on small samples: research, brief and role check on two companies (2026-10-30), finding companies on one cycle (2026-10-27), messages once (2026-11-20); CV tailoring, role matching and a brief re-draft are not measured (money/model.json)",
     "Whether a Trigger.dev wait token's idempotency key is scoped to its run (the docs do not say); a decided gate is now read from the gates table, so it should not matter. No real Trigger.dev retry or resume has been run",
     "How often the stricter H1 checks send a draft back or use the code repair on a live run; how the reader and writers follow the new prompt rules (a14-v2, a8-brief-v8, a10-v2). Nothing has run on worker 20261121.1 yet",
@@ -72,6 +75,8 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
+    "The test user on staging has a live session in the Chrome window where Manish opened the sign-in email on 2026-11-21 09:00 UTC (an old session from 2026-10-30, refreshed then): opening /app there should show him signed in as the test user. Not confirmed by him",
+    "Local commits after 9ac0853 are not pushed: the wider account-switching tests and the any-browser sign-in link (D235). `supabase/config.toml` changed, so the local stack must be restarted to pick up the templates (done on this laptop 2026-11-21)",
     "The error-reference line (D234) is on staging since 2026-11-21 (site 533bfb6; found in the deployed scripts). It has not been seen rendered in a browser: nothing has thrown since",
     "D232 and D233 are decided and not built: the product has one $99 plan, no monthly allowance, and stops a company after three unapproved briefs. BRIEF.md and SPEC still describe one plan (Q69)",
     "docs/status/ (D231): the road-to-launch page. Update journey.json and run python3 docs/status/build.py at the end of each session. 2026-11-21: 66% finished by size, 27 of 49 tasks; stage 5 of 9 (prove the prototype end to end)",

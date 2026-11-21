@@ -27,38 +27,41 @@ afterAll(async () => {
 });
 
 describe("magic link sign-up", () => {
-  it("emails a link whose PKCE code yields a session, and creates the profile", async () => {
-    const storage = new Map<string, string>();
-    const client = createClient(keys.apiUrl, keys.publishableKey, {
-      auth: {
-        flowType: "pkce",
-        persistSession: true,
-        storage: {
-          getItem: (k) => storage.get(k) ?? null,
-          setItem: (k, v) => void storage.set(k, v),
-          removeItem: (k) => void storage.delete(k),
-        },
-      },
-    });
-    const { error } = await client.auth.signInWithOtp({
+  // D235: the email links to our own /auth/callback with a token hash, and the hash is verified on the server. The link
+  // is not tied to the browser that asked for it (the default link was: staging, 2026-11-21).
+  it("emails a link to our callback whose token signs in from any client, and creates the profile", async () => {
+    const memory = () => {
+      const storage = new Map<string, string>();
+      return { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => void storage.set(k, v), removeItem: (k: string) => void storage.delete(k) };
+    };
+    // The app asks with a PKCE client (@supabase/ssr's default), so the test does too.
+    const asker = createClient(keys.apiUrl, keys.publishableKey, { auth: { flowType: "pkce", persistSession: true, storage: memory() } });
+    const { error } = await asker.auth.signInWithOtp({
       email,
       options: { shouldCreateUser: true, emailRedirectTo: "http://localhost:3000/auth/callback?next=/app" },
     });
     expect(error).toBeNull();
 
     const body = await waitForMail(email);
-    const link = body.match(/https?:\/\/[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+/)?.[0]?.replace(/&amp;/g, "&");
+    expect(body).not.toContain("/auth/v1/verify");
+    const link = body.match(/https?:\/\/[^\s"'<>]+\/auth\/callback\?[^\s"'<>]+/)?.[0]?.replace(/&amp;/g, "&");
     expect(link).toBeTruthy();
+    const url = new URL(link!);
+    expect(`${url.origin}${url.pathname}`).toBe("http://localhost:3000/auth/callback");
+    expect(url.searchParams.get("next")).toBe("/app");
+    expect(url.searchParams.get("type")).toBe("email");
+    const tokenHash = url.searchParams.get("token_hash");
+    expect(tokenHash).toBeTruthy();
 
-    const verify = await fetch(link!, { redirect: "manual" });
-    const location = verify.headers.get("location") ?? "";
-    expect(location).toContain("/auth/callback");
-    const code = new URL(location).searchParams.get("code");
-    expect(code).toBeTruthy();
-
-    const { data, error: exErr } = await client.auth.exchangeCodeForSession(code!);
-    expect(exErr).toBeNull();
+    // A second client that never asked for the link: another browser, a phone. This is what /auth/callback does.
+    const client = createClient(keys.apiUrl, keys.publishableKey, { auth: { flowType: "pkce", persistSession: true, storage: memory() } });
+    const { data, error: otpErr } = await client.auth.verifyOtp({ token_hash: tokenHash!, type: "email" });
+    expect(otpErr).toBeNull();
     expect(data.session?.user.email).toBe(email);
+
+    // One use only.
+    const again = await client.auth.verifyOtp({ token_hash: tokenHash!, type: "email" });
+    expect(again.error).not.toBeNull();
 
     const db = await connect();
     const r = await db.query(`select role, concierge from profiles where user_id = $1`, [data.session!.user.id]);

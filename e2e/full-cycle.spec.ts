@@ -1,24 +1,11 @@
 // BUILD_PLAN 2.9: sign up, pay (local test mode), Gates 1 to 5, mark sent, mark reply. Real browser, real local
 // Supabase (GoTrue + Mailpit + Postgres + Storage), local worker with the offline demo model.
 import { expect, test, type Page } from "@playwright/test";
+import { signInLink } from "./helpers";
 import pg from "pg";
 import { syntheticPdf } from "../packages/docs/test/fixtures";
 
 const email = `e2e-${Date.now()}@test.local`;
-
-async function magicLink(to: string): Promise<string> {
-  for (let i = 0; i < 60; i++) {
-    const list = (await (await fetch(`${process.env.MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as { messages?: { ID: string }[] };
-    const id = list.messages?.[0]?.ID;
-    if (id) {
-      const msg = (await (await fetch(`${process.env.MAILPIT_URL}/api/v1/message/${id}`)).json()) as { Text?: string; HTML?: string };
-      const link = `${msg.Text}\n${msg.HTML}`.match(/https?:\/\/[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+/)?.[0];
-      if (link) return link.replace(/&amp;/g, "&");
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error("no magic link email");
-}
 
 /** Reloads a page until the locator shows up (background work runs in the local worker). */
 async function reloadUntil(page: Page, path: string, text: string | RegExp, minutes = 3) {
@@ -46,7 +33,7 @@ test("full cycle in the browser", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("status")).toContainText(`Check ${email}`);
-  await page.goto(await magicLink(email));
+  await page.goto(await signInLink(email));
   await expect(page).toHaveURL(/\/onboarding/);
 
   // This e2e user skips the concierge hold (tested separately), so drafts reach the browser without an admin.

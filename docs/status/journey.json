@@ -1,11 +1,19 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in failed for you on 21 Nov and the cause is not found yet; the error page now shows a line to pass on. That comes first, then your review of the last step and one paid test run.",
+  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in as the test user failed for two reasons: one is found and fixed here (the link only worked in the window that asked for it), one is not found yet. Then your review of the last step and one paid test run.",
   "needs": [
     {
-      "ask": "Try signing in once more (Q68)",
-      "detail": "Open the test site, enter the test address and press \"Email me a sign-in link\". If it works, use the link. If the error page appears, paste me the line it shows under the message. Or say \"you try it\" and I press the button in your Chrome while watching what the browser does; that sends one sign-in email to your test address."
+      "ask": "Get in now, without a new email",
+      "detail": "In the Chrome window where you opened the sign-in email, go to the test site's /app page. That window holds a live session for the test user, so it should open signed in."
+    },
+    {
+      "ask": "Let me change the sign-in email on the test site, or do it yourself",
+      "detail": "Two email templates in the test database's settings need the new link. Say \"change the templates\" and I do it through your browser, or I give you the text to paste. After that a link works in any window."
+    },
+    {
+      "ask": "If the first error comes back",
+      "detail": "\"Something went wrong\" after pressing the button is still unexplained. The page now shows a line under the message; paste it to me."
     },
     {
       "ask": "Overnight batches: yes or no",
@@ -13,7 +21,7 @@
     },
     {
       "ask": "Review the last step for Rillet and Mixpanel (V9)",
-      "detail": "Once sign-in works. Sign in as the test user and approve or skip the LinkedIn drafts. Request one sign-in link only."
+      "detail": "Once you are in as the test user: approve or skip the LinkedIn drafts."
     }
   ],
   "later_needs": [
@@ -279,13 +287,22 @@
       "summary": "One clean pass through the whole product on the test site, on the new code.",
       "tasks": [
         {
-          "name": "Find the cause of the error page you saw when signing in",
+          "name": "Find the cause of the error page you saw after pressing \"Email me a sign-in link\"",
           "status": "doing",
           "size": 1,
           "who": "Both",
           "when": "",
           "ref": "Q68, D234",
-          "note": "It came after pressing \"Email me a sign-in link\", straight after signing out. The request never reached the sign-in service and the server logged no error. The same steps work in a clean browser. The error page now shows a line to pass on, so a repeat names itself."
+          "note": "The request never reached the sign-in service and the server logged no error. The same steps work in a clean browser. The error page now shows a line to pass on, so a repeat names itself."
+        },
+        {
+          "name": "Make sign-in links work in any browser window",
+          "status": "doing",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "D235",
+          "note": "Cause found: a link only worked in the window that asked for it, and you open the email in another. Fixed and tested here. The test site still needs two email templates changed in its settings."
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",

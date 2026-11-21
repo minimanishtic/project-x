@@ -252,6 +252,18 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Sign-in emails link to our own /auth/callback with a token it verifies, so a link works in any browser (D235).
+# The same two templates must be pasted into the hosted project's dashboard (Authentication, Emails): these settings
+# only apply to the local stack. https://supabase.com/docs/guides/local-development/customizing-email-templates
+[auth.email.template.magic_link]
+subject = "Your sign-in link"
+content_path = "./supabase/templates/magic_link.html"
+
+# Sent instead of the one above when the address is new and email confirmation is on.
+[auth.email.template.confirmation]
+subject = "Your sign-in link"
+content_path = "./supabase/templates/confirmation.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

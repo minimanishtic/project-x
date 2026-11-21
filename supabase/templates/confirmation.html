@@ -1,0 +1,15 @@
+<!--
+  The link goes to our own /auth/callback, which checks the token on the server (verifyOtp with token_hash).
+  A link built this way works in any browser: the phone, another Chrome profile, a private window. Supabase's
+  default link ({{ .ConfirmationURL }}) only completes in the browser that asked for it (D235).
+  {{ .RedirectTo }} is the address the app passes when it asks for the email; it always ends in "?next=...".
+  https://supabase.com/docs/guides/auth/auth-email-templates (read 2026-11-21)
+-->
+<html>
+  <body>
+    <h2>Your sign-in link</h2>
+    <p>Open this link to sign in. It works once and expires after an hour.</p>
+    <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in</a></p>
+    <p>If you did not ask for this, you can ignore this email.</p>
+  </body>
+</html>

@@ -1,24 +1,11 @@
 // Found on staging, 2026-11-21: signed in as one account, Manish signed out on the sign-in page and asked for a link
 // to another address, and saw the top-level error page ("Something went wrong"). This walks the same steps.
 import { expect, test } from "@playwright/test";
+import { signInLink } from "./helpers";
 
 const stamp = Date.now();
 const first = `e2e-switch-a-${stamp}@test.local`;
 const second = `e2e-switch-b-${stamp}@test.local`;
-
-async function magicLink(to: string): Promise<string> {
-  for (let i = 0; i < 60; i++) {
-    const list = (await (await fetch(`${process.env.MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as { messages?: { ID: string }[] };
-    const id = list.messages?.[0]?.ID;
-    if (id) {
-      const msg = (await (await fetch(`${process.env.MAILPIT_URL}/api/v1/message/${id}`)).json()) as { Text?: string; HTML?: string };
-      const link = `${msg.Text}\n${msg.HTML}`.match(/https?:\/\/[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+/)?.[0];
-      if (link) return link.replace(/&amp;/g, "&");
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error("no magic link email");
-}
 
 test("sign out on the sign-in page, then ask for a link to another address", async ({ page }) => {
   const problems: string[] = [];
@@ -31,7 +18,7 @@ test("sign out on the sign-in page, then ask for a link to another address", asy
   await page.getByLabel("Email").fill(first);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("status")).toContainText(`Check ${first}`);
-  await page.goto(await magicLink(first));
+  await page.goto(await signInLink(first));
   await expect(page).toHaveURL(/\/onboarding/);
 
   // Come back to the site the way a returning user does: open the home page and follow its "Start" link. That is a
@@ -51,7 +38,7 @@ test("sign out on the sign-in page, then ask for a link to another address", asy
   await expect(page.getByRole("status")).toContainText(`Check ${second}`);
 
   // The second link signs the second account in.
-  await page.goto(await magicLink(second));
+  await page.goto(await signInLink(second));
   await expect(page).toHaveURL(/\/onboarding/);
   await page.goto("/login");
   await expect(page.getByText(`You are signed in as ${second}`)).toBeVisible();
@@ -71,7 +58,7 @@ test("a mistyped address after signing out asks before sending", async ({ page }
   await page.getByLabel("Email").fill(mine);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
   await expect(page.getByRole("status")).toContainText(`Check ${mine}`);
-  await page.goto(await magicLink(mine));
+  await page.goto(await signInLink(mine));
   await expect(page).toHaveURL(/\/onboarding/);
 
   await page.goto("/");
@@ -89,4 +76,25 @@ test("a mistyped address after signing out asks before sending", async ({ page }
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText(`Check ${meant}`);
   expect(problems.filter((p) => !p.includes("favicon"))).toEqual([]);
+});
+
+test("a sign-in link opened in another browser signs in", async ({ page, browser }) => {
+  // Found on staging, 2026-11-21: every link Manish asked for in one Chrome window and opened from Gmail in another
+  // ended on "That sign-in link did not work". The link was tied to the browser that asked for it.
+  const who = `e2e-switch-e-${stamp}@test.local`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(who);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("status")).toContainText(`Check ${who}`);
+  const link = await signInLink(who);
+
+  // Another browser with none of the first one's cookies: the phone, the other Chrome profile, the private window.
+  const other = await browser.newContext();
+  const elsewhere = await other.newPage();
+  await elsewhere.goto(link);
+  await expect(elsewhere.getByText("That sign-in link did not work")).toHaveCount(0);
+  await expect(elsewhere).toHaveURL(/\/onboarding/);
+  await elsewhere.goto("/login");
+  await expect(elsewhere.getByText(`You are signed in as ${who}`)).toBeVisible();
+  await other.close();
 });
