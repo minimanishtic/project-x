@@ -1,15 +1,11 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. You are signed in as the test user and have read the LinkedIn drafts; your one change (no mention of the brief in the connection note) is built here. Next: put it on the test site, finish your review, then one paid test run.",
+  "now": "The test site runs today's code, including your change to the connection note. Rillet and Mixpanel were run again on the new worker and wait for your review with new drafts. Next: your test of approving, sending and reply tracking; then the sign-in email setting; then one paid test run.",
   "needs": [
     {
-      "ask": "The three notes on the test site",
-      "detail": "They were written under the old rule. Edit them on the page (reworded versions are in my last message), or say \"redo the notes\" and I rewrite them on the test site with the new rule, for about 20 cents."
-    },
-    {
-      "ask": "Say \"push and deploy\"",
-      "detail": "That puts the new note rule and the any-browser sign-in link on GitHub and the test site."
+      "ask": "Run your test on the test site",
+      "detail": "Read the new drafts for Rillet and Mixpanel, edit one note and reload, approve one company, press \"I sent it\" once, record a reply on the Pipeline page, open the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
     },
     {
       "ask": "Let me change the sign-in email on the test site, or do it yourself",
@@ -302,7 +298,7 @@
           "who": "Both",
           "when": "",
           "ref": "D235",
-          "note": "Cause found: a link only worked in the window that asked for it, and you open the email in another. Fixed and tested here. The test site still needs two email templates changed in its settings."
+          "note": "The code is on the test site. The test site's two email templates still need the new link, so for now a link only works in the window that asked for it."
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",
@@ -311,25 +307,25 @@
           "who": "Manish",
           "when": "",
           "ref": "V9",
-          "note": "You signed in on 21 Nov and read the LinkedIn drafts. One change asked for: the connection note must not announce the brief. The rule is changed here; the three notes on the test site are still the old ones."
+          "note": "New drafts are waiting for you. Read them, edit one note, approve one company, press 'I sent it' once, record a reply on the Pipeline page, and open the brief link."
         },
         {
           "name": "Connection notes that do not announce the brief",
-          "status": "doing",
+          "status": "done",
           "size": 1,
           "who": "Claude",
-          "when": "",
+          "when": "21 Nov",
           "ref": "D236",
-          "note": "The note now says who you are and one thing you noticed about the company. The brief is mentioned only in the message after they accept. Built and tested here; not on the test site yet."
+          "note": "On the test site. Both companies were run again on the new worker: four new notes, none mentions the brief. Cost $0.21."
         },
         {
           "name": "Free health check of the new worker",
-          "status": "todo",
+          "status": "done",
           "size": 1,
-          "who": "Both",
-          "when": "",
+          "who": "Claude",
+          "when": "21 Nov",
           "ref": "",
-          "note": "Thirteen checks of the data sources and keys, before any paid run."
+          "note": "13 of 13 checks passed on worker 20261121.2."
         },
         {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",

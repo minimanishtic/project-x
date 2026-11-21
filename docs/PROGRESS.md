@@ -560,3 +560,17 @@ Deviations from SPEC/PLAN: none (D226).
 Not verified: any signed-in screen on staging (no sign-in link was requested: about 2 emails an hour); a pipeline run on worker 20261121.1; the free `research-diagnostic` task after the deploy; deciding Gate 5 for a run that started on the old worker (by reading, the decision code changed only in its error handling).
 Cost so far: none.
 Needs from Manish before next phase: Gate 5 review for Rillet and Mixpanel; Q66, Q67.
+
+## Redo of the V8 drafts on the new worker (first real run on the new code): 2026-11-21
+Status: complete; waits for Manish's test at Gate 5
+Built: nothing new in this step. Deployed 4760a86 (D235 code, D236): worker 20261121.2, site dpl_2nwUjAAP3potkseYmWddEFX8yxZW.
+Exit checks:
+- `scripts/deploy-staging.sh check` at 4760a86: exit 0 (516 unit, 249 integration, build). CI run 44907128124: success, including the three account browser tests.
+- `research-diagnostic` on worker 20261121.2: 13 passed, 0 failed (Apify limit: $95.90 left this month).
+- The two waiting `company-pipeline` runs on worker 20261120.3 were cancelled; 9 draft messages and 2 waiting g5 gates were deleted (a guard in the query refused to run if any message was not a draft); the cycle's engine pin was cleared.
+- Both runs replayed on version "latest": Rillet and Mixpanel reached `await_g5` in about 75 seconds each; both runs show "Waiting" on 20261121.2; the cycle is pinned to PMM 0.5.15.
+- 12 new draft messages for four people (Rillet now has a lead as well as the recruiter, through the lead fallback of 0.5.14). No connection note mentions the brief, a document or a link; the message after acceptance does, as designed. The reviewer passed every set with notes and nothing unresolved.
+Deviations from SPEC/PLAN: none.
+Not verified: approving Gate 5, "I sent it", follow-up dates and reply tracking on staging (Manish's test); the hosted email templates for D235 are not changed.
+Cost: $0.21 (Claude: writer 4 calls $0.0910, reviewer 7 calls $0.1211; Apify diagnostic $0.0016). About $0.053 a person.
+Needs from Manish before next phase: his test at Gate 5; the hosted email templates.
