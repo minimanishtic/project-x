@@ -8,6 +8,7 @@ import {
   A16PickAndConfirm,
   A12OutreachWriter,
   A18LinkedInWriter,
+  noteWording,
   A18Output,
   AgentNeedsHumanError,
   assignmentWriterFor,
@@ -31,7 +32,7 @@ import {
   type AgentResult,
   type LlmClient,
 } from "@app/agents";
-import { BudgetExceededError, CYCLE_CAPS, briefUrl, grantsAccess, newBriefToken } from "@app/core";
+import { BudgetExceededError, CYCLE_CAPS, briefUrl, connectionNote, grantsAccess, newBriefToken } from "@app/core";
 import { cvLayout, renderAssignmentPdf, renderCvDocx, renderCvPdf } from "@app/docs";
 import { loadBundledEngine, loadEngine, pinEngineVersion, registerEngine, type EngineRegistryDb } from "@app/engines";
 import type { Db } from "@app/integrations/db";
@@ -583,20 +584,20 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       const used = await contactsUsedElsewhere(deps.db, campaign.id, userCompanyId);
       const sctx = { ...actx, call: { ...actx.call, step: "stakeholders" } };
       const stageInput = { company: { name: company.name, domain: company.domain, size: company.size, stage: (company.stage as CompanyStage | null) ?? null }, lanes: profile.preferences.target_lanes, cycleContactsRemaining: CYCLE_CAPS.enrichedContacts - used, now: deps.now() };
-      const saved: { id: string; contact: { name: string; title: string } }[] = [];
+      const saved: { id: string; contact: { name: string; title: string }; role: "lead" | "recruiter" }[] = [];
       let none: boolean;
       let others: string[] = [];
       if (linkedin) {
         const people = await companyPeopleFor(deps, actx.call, company, { userId, userCompanyId });
         const r = await mapLinkedInContacts(sctx, { touches: (ref) => touchesForContact(deps.db, "linkedin", ref, deps.now()), suppressed: (ref) => isProfileSuppressed(deps.db, ref) }, { ...stageInput, people });
         runs.push(...r.runs);
-        for (const c of r.contacts) saved.push({ id: c.id, contact: { name: c.name, title: c.title } });
+        for (const c of r.contacts) saved.push({ id: c.id, contact: { name: c.name, title: c.title }, role: c.role });
         none = r.noContactAvailable;
         others = r.others.map((p) => p.id);
       } else {
         const r = await mapStakeholders(sctx, { apollo: deps.apollo, touches: (id) => touchesForApolloId(deps.db, id, deps.now()), suppressed: (e) => isSuppressed(deps.db, e) }, stageInput);
         runs.push(...r.runs);
-        for (const c of r.contacts) saved.push({ id: await upsertContact(deps.db, company.id, c), contact: c });
+        for (const c of r.contacts) saved.push({ id: await upsertContact(deps.db, company.id, c), contact: c, role: "lead" });
         none = r.noContactAvailable;
       }
       if (saved.length) await setCounter(deps.db, campaign.id, "contacts", used + saved.length);
@@ -625,7 +626,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
       const usersOwn = await contactsWithUsersMessages(deps.db, userCompanyId);
       const keptFor = contacts.saved.filter((c) => usersOwn.has(c.id));
       if (keptFor.length) await audit(deps.db, campaign.user_id, "outreach.kept_users_messages", "user_companies", userCompanyId, { contacts: keptFor.length });
-      for (const { id: contactId, contact } of contacts.saved) {
+      for (const { id: contactId, contact, role: contactRole } of contacts.saved) {
         if (usersOwn.has(contactId)) {
           draftedCount++;
           continue;
@@ -652,6 +653,7 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
           if (linkedin) {
             // D211: the three kinds are reused. initial = the connection note, follow_up_1 = the message for when the
             // person accepts (it carries the brief link), follow_up_2 = the one follow-up. The user sends each by hand.
+            // D237: the note is the engine's fixed wording filled in by code; the writer produces the other two.
             const input = { ...base, template: engine.templates[engine.config.linkedin_outreach?.template.id ?? ""] ?? "" };
             let output: A18Output;
             try {
@@ -672,7 +674,10 @@ export async function runCompanyPipeline(deps: WorkflowDeps, userCompanyId: stri
             const li = finaliseLinkedIn(output, link);
             subject = null;
             claimIds = output.claim_ids_used;
-            rows = [{ kind: "initial", body: li.connection_note }, { kind: "follow_up_1", body: li.message }, { kind: "follow_up_2", body: li.follow_up }];
+            const note = connectionNote(noteWording(engine.config), {
+              firstName: base.contact.first_name, sender: profile.cv.name, title: latestTitle(profile.cv), company: company.name, audience: contactRole, seed: `${userId}:${contactId}`,
+            });
+            rows = [{ kind: "initial", body: note }, { kind: "follow_up_1", body: li.message }, { kind: "follow_up_2", body: li.follow_up }];
           } else {
             const angle = engine.config.outreach_angles[0]!;
             const input = { ...base, angle: { id: angle.id, description: angle.description, template: engine.templates[angle.id] ?? "" } };
@@ -901,6 +906,11 @@ async function saveProblems(
     saved.push({ id: ps.id, problem: p, claims: evidence });
   }
   return saved;
+}
+
+/** The title of the job the person holds now, or failing that the first one on the CV (CVs list the latest first). */
+export function latestTitle(cv: { roles: { title: string; end: string | null }[] }): string | null {
+  return (cv.roles.find((r) => r.end === "present") ?? cv.roles[0])?.title ?? null;
 }
 
 /**

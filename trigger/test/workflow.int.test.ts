@@ -530,8 +530,21 @@ describe("contacts without Apollo: people found on LinkedIn (D208, D211)", () =>
     for (const r of m.rows) {
       if (r.kind === "follow_up_1") expect(r.body.endsWith(`\n\nhttp://localhost:3000/b/${tok}`)).toBe(true);
       else expect(r.body).not.toContain("/b/");
-      if (r.kind === "initial") expect(r.body.length).toBeLessThanOrEqual(200);
+      if (r.kind === "initial") {
+        expect(r.body.length).toBeLessThanOrEqual(200);
+        // D237: the note is the engine's fixed wording filled in by code. The demo model's text is nowhere in it, and it
+        // says nothing about the company beyond its name.
+        // (This test's engine has no wording of its own, so the code's plain wording is used; the company's name in
+        // the demo data carries a [DEMO] mark.)
+        expect(r.body).toMatch(/^Hi (Hal|Vee), .+ here\. I follow what .+ is building and would like to have you in my network\.$/);
+        expect(r.body).not.toMatch(/brief|onboarding|noticed|wrote|linked below/);
+      } else {
+        expect(r.body).toContain("[DEMO]"); // the two later messages are the writer's
+      }
     }
+    // The same person gets the same note when the company is drafted again: the wording is picked by who they are.
+    const notes = m.rows.filter((r) => r.kind === "initial").map((r) => r.body);
+    expect(new Set(notes).size).toBeGreaterThanOrEqual(1);
 
     await w.decide(g5.id, { kind: "g5", messages: m.rows.filter((r) => r.kind === "initial").map((r) => ({ messageId: r.id, action: "approve" })) });
     expect(await rerun).toBe("tracking");

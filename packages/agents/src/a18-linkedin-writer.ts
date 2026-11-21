@@ -1,8 +1,10 @@
-// A18 LinkedIn Message Writer (D211): for a contact found on LinkedIn with no email. Three messages the user sends
-// by hand: a connection note, a message once the person accepts, and one follow-up. Mid tier. Lengths, plain text,
-// banned phrases, cited claims and numbers are checked in code; the brief link is added by code. Nothing is sent or
-// automated on LinkedIn.
+// A18 LinkedIn Message Writer (D211): for a contact found on LinkedIn with no email. Two messages the user sends by
+// hand: a message once the person accepts the invitation, and one follow-up. Mid tier. Lengths, plain text, banned
+// phrases, cited claims and numbers are checked in code; the brief link is added by code. The note on the invitation
+// is not written here: it is the engine's fixed wording filled in by code (D237, noteWording and core connectionNote),
+// so it can make no claim about the company. Nothing is sent or automated on LinkedIn.
 import { z } from "zod";
+import { LINKEDIN_DEFAULT_NOTE, type NoteWording } from "@app/core";
 import { Claim, type EngineConfig } from "@app/schemas";
 import { inventedNumbers, plainTextProblems } from "./a12-outreach-writer";
 import { quoted, type AgentDef } from "./framework";
@@ -23,7 +25,6 @@ export const A18Input = z.object({
 export type A18Input = z.infer<typeof A18Input>;
 
 export const A18Output = z.object({
-  connection_note: z.string(),
   message: z.string(),
   follow_up: z.string(),
   claim_ids_used: z.array(z.string()).min(1),
@@ -42,10 +43,16 @@ export function linkedinLimits(engine: EngineConfig): { note: number; message: n
   return l ? { note: l.note_max_chars, message: l.message_max_chars, follow_up: l.follow_up_max_chars } : { ...LINKEDIN_DEFAULT_LIMITS };
 }
 
+/** The engine's wording for the note on an invitation (D237), or the code's own for an engine that has none. */
+export function noteWording(engine: EngineConfig): NoteWording {
+  const n = engine.linkedin_outreach?.note;
+  return n ? { field: n.field, role_fallback: n.role_fallback, variants: n.variants, recruiter_variants: n.recruiter_variants } : LINKEDIN_DEFAULT_NOTE;
+}
+
 export const A18LinkedInWriter: AgentDef<A18Input, A18Output> = {
   id: "A18",
   name: "LinkedIn Message Writer",
-  promptVersion: "a18-v2",
+  promptVersion: "a18-v3",
   tier: "mid",
   input: A18Input,
   output: A18Output,
@@ -53,11 +60,10 @@ export const A18LinkedInWriter: AgentDef<A18Input, A18Output> = {
   system: (_i, engine) => {
     const l = linkedinLimits(engine);
     const rules = engine.linkedin_outreach?.rules.map((r) => r.text) ?? [];
-    return `You write three short LinkedIn messages from a job seeker to one person at a company. The job seeker sends each one by hand.
+    return `You write two short LinkedIn messages from a job seeker to one person at a company. The job seeker sends each one by hand. The note on the invitation is not yours to write: it is fixed wording added separately, and it says nothing about the company.
 
-1. connection_note: the note on the invitation to connect. At most ${l.note} characters. No link. Say who you are and one specific thing you noticed about the company that concerns this person, and stop there. Never say that you wrote, made or want to send anything: no brief, write-up, document, link or assignment. That is for the message.
-2. message: sent only after the person accepts the invitation. At most ${l.message} characters. Mention the assignment. A link to it is added by code on its own line after your message: refer to it (for example "the brief below") and never write a URL yourself.
-3. follow_up: one follow-up, sent days later only if there is no reply. At most ${l.follow_up} characters. It adds one new useful point or closes politely.
+1. message: sent only after the person accepts the invitation. At most ${l.message} characters. Mention the assignment. A link to it is added by code on its own line after your message: refer to it (for example "the brief below") and never write a URL yourself.
+2. follow_up: one follow-up, sent days later only if there is no reply. At most ${l.follow_up} characters. It adds one new useful point or closes politely.
 
 Follow the template you are given. Rules:${rules.length ? `\n- ${rules.join("\n- ")}` : ""}
 - Plain text only: no links, no emoji, no formatting. Plain, direct sentences. No flattery, no hype words, no em dashes.
@@ -81,7 +87,8 @@ const WORK = "(?:brief|write-?up|document|doc|deck|slides?|one[- ]pager|page|pag
 /**
  * Ways a note says that a piece of work exists or is on offer (D236). These are constructions, not bare words: a
  * company's own vocabulary ("funnel analysis", "audit-ready", "document workflows") is left alone, and so is the
- * sender's experience ("I wrote the launch messaging for...").
+ * sender's experience ("I wrote the launch messaging for..."). Since D237 the note is fixed wording, so this is run
+ * over the engine's wording in tests, not over a model's draft.
  */
 const ANNOUNCES_WORK: RegExp[] = [
   new RegExp(`\\bI(?:'ve| have)?(?: just| also)? (?:wrote|written|put together|drafted|prepared|made|built|created|did|recorded|have|got)(?: up)? (?:a|an|some|this|my)(?: [a-z-]+){0,2} ${WORK}\\b`, "i"),
@@ -107,7 +114,6 @@ export function checkLinkedIn(i: A18Input, o: A18Output, engine: EngineConfig): 
   const e: string[] = [];
   const l = linkedinLimits(engine);
   const parts = [
-    ["connection note", o.connection_note, l.note],
     ["message", o.message, l.message],
     ["follow-up", o.follow_up, l.follow_up],
   ] as const;
@@ -116,8 +122,6 @@ export function checkLinkedIn(i: A18Input, o: A18Output, engine: EngineConfig): 
     if (n > max) e.push(`${label} is ${n} characters; max ${max}`);
     e.push(...plainTextProblems(label, text));
   }
-  const announced = noteAnnouncesWork(o.connection_note);
-  if (announced) e.push(`connection note must not mention a brief, a document, a link or anything made for them ("${announced}"); say what you noticed about the company and stop there`);
   const all = parts.map((p) => p[1]).join("\n");
   if (/—/.test(all)) e.push("remove em dashes");
   for (const p of engine.critic_rules.banned_phrases) if (all.toLowerCase().includes(p.toLowerCase())) e.push(`banned phrase: "${p}"`);
@@ -131,7 +135,6 @@ export function checkLinkedIn(i: A18Input, o: A18Output, engine: EngineConfig): 
 }
 
 export interface FinalLinkedIn {
-  connection_note: string;
   message: string;
   follow_up: string;
 }
@@ -139,5 +142,5 @@ export interface FinalLinkedIn {
 /** Adds the brief link (D158) to the message only, in code so it cannot be dropped or rewritten. No signature. */
 export function finaliseLinkedIn(o: A18Output, briefUrl?: string | null): FinalLinkedIn {
   const message = o.message.trim();
-  return { connection_note: o.connection_note.trim(), message: briefUrl ? `${message}\n\n${briefUrl}` : message, follow_up: o.follow_up.trim() };
+  return { message: briefUrl ? `${message}\n\n${briefUrl}` : message, follow_up: o.follow_up.trim() };
 }

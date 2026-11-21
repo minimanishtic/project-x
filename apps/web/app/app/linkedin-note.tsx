@@ -1,0 +1,87 @@
+"use client";
+
+import { useId, useState } from "react";
+import { ErrorText, usePost } from "@/components/client";
+
+/** Why the note is a choice. Shown in the tooltip and under the account question. */
+export const NOTE_WHY =
+  "A free LinkedIn account can add a note to only a few invitations a month; Premium can add one to every invitation. In published data, invitations without a note were accepted about as often as ones with a note. Tick the box to send this invitation with its note, or untick it to send without.";
+
+/** A small "?" that shows its text on hover and on keyboard focus, and keeps it open when pressed (touch screens). */
+export function Tooltip({ text }: { text: string }) {
+  const id = useId();
+  const [pinned, setPinned] = useState(false);
+  return (
+    <span className="group relative inline-block">
+      <button
+        type="button"
+        aria-label="Why is this a choice?"
+        aria-describedby={id}
+        aria-expanded={pinned}
+        onClick={() => setPinned((p) => !p)}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-neutral-400 text-xs text-neutral-700"
+      >
+        ?
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        className={`absolute left-0 top-6 z-10 w-72 rounded border border-neutral-300 bg-white p-3 text-xs text-neutral-800 shadow ${pinned ? "block" : "hidden group-focus-within:block group-hover:block"}`}
+      >
+        {text}
+      </span>
+    </span>
+  );
+}
+
+/** Asked once, on the first page of LinkedIn messages: free or Premium. Shown small afterwards, with a way to change it. */
+export function LinkedInPlanChoice({ plan }: { plan: "free" | "premium" | null }) {
+  const { post, busy, error } = usePost();
+  const [changing, setChanging] = useState(false);
+  const choose = (p: "free" | "premium") => void post("/api/profile/linkedin-plan", { plan: p }, () => setChanging(false));
+  if (plan && !changing) {
+    return (
+      <p className="text-sm text-neutral-700">
+        Your LinkedIn account: <span className="font-medium">{plan === "premium" ? "Premium" : "Free"}</span>.{" "}
+        {plan === "premium" ? "Invitations go with a note unless you untick it." : "Invitations go without a note unless you tick it."}{" "}
+        <button type="button" onClick={() => setChanging(true)} className="underline">
+          Change
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div role="group" aria-label="Your LinkedIn account" className="space-y-2">
+      <p className="font-medium">Is your LinkedIn account free or Premium?</p>
+      <p className="text-sm text-neutral-700">
+        A free account can add a note to only a few invitations a month; Premium can add one to every invitation. We use your answer to decide which invitations start with a note. You can change each one.
+      </p>
+      <div className="flex gap-2">
+        <button type="button" disabled={busy} onClick={() => choose("free")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50">
+          Free
+        </button>
+        <button type="button" disabled={busy} onClick={() => choose("premium")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50">
+          Premium
+        </button>
+      </div>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
+/** The tick box on one invitation: send it with its note, or without. Saved as soon as it is changed. */
+export function NoteChoice({ id, included, locked }: { id: string; included: boolean; locked: boolean }) {
+  const { post, busy, error } = usePost();
+  return (
+    <div className="mt-2">
+      <div className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={included} disabled={busy || locked} onChange={(e) => void post(`/api/outreach/${id}/note`, { include: e.target.checked })} />
+          Send this invitation with a note
+        </label>
+        <Tooltip text={NOTE_WHY} />
+      </div>
+      <ErrorText error={error} />
+    </div>
+  );
+}

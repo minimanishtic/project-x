@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.15
+version: 0.5.16
 status: draft
 
 selection_rubric:
@@ -438,9 +438,9 @@ linkedin_outreach:
   source: "Message cap: KB §Q12 What to say (Short: InMails under 400 characters got 22% more replies) [B]. Note cap: LinkedIn product limit, not verified. Follow-up cap: PLACEHOLDER."
   template:
     id: linkedin_note_then_message
-    description: "A connection note with no ask and no mention of the brief, then a short message with the brief once the person accepts, then one follow-up."
+    description: "A short message with the brief once the person accepts the invitation, then one follow-up. The note on the invitation is fixed wording (note, below), not written from this template."
     file: templates/linkedin_note_then_message.md
-    source: "KB §Q12 What to say (Gets replies, Gets ignored) and Benchmarks (cold connection requests accepted about 23-26%); the three-step structure is D211"
+    source: "KB §Q12 What to say (Gets replies, Gets ignored) and Benchmarks (cold connection requests accepted about 23-26%); the three-step structure is D211; the note left the template with D237"
   rules:
     - text: "The message and the follow-up are 2 to 4 sentences each, under 400 characters."
       source: "KB §Q12 What to say (Short; a super tight four sentence message); Agent rules 3 [B]"
@@ -455,8 +455,20 @@ linkedin_outreach:
     # the reviewer used it to reject the follow-up itself, so it is no longer given to the writer or the reviewer.
     - text: "When the person is a recruiter, the ask is about the hiring process or who owns the role: recruiters are for logistics and a fast screen."
       source: "KB §Q12 Who to contact 4 (the recruiter, for logistics and a fast screen) [C]"
-    - text: "The connection note says in a few words who you are and one specific thing you noticed about the company that concerns this person. It never says that a brief, a document, a link or an assignment exists or is on offer; that comes in the message after they accept. It makes no request: no call, meeting, referral or job ask."
-      source: "Founder ruling 2026-11-21 (D236), after reading the first live notes: a note that announces a piece of work reads like mass AI outreach and asks a stranger to open something. Otherwise DRAFT: needs expert input. No source covers the content of a connection note (gap); inferred from KB §Q12 (specific, short, no content-free messages)."
+  # The note on the invitation (D237). Fixed wording, filled in by code: no model writes it, so it makes no claim about
+  # the company and never mentions the brief (D236). {role} is the sender's current job title with "a" or "an", or
+  # role_fallback when the title cannot be used. A recruiter gets recruiter_variants, which do not presume a shared field.
+  note:
+    field: "B2B marketing"
+    role_fallback: "B2B marketer"
+    variants:
+      - "{sender} here, {role}. I would love to be part of your network, given our shared interest in {field}."
+      - "Hi {first_name}, I am {sender}, {role}. We share an interest in {field}, and I would like to connect."
+      - "Hi {first_name}, {sender} here. I work in {field} and follow what {company} is building. I would like to have you in my network."
+    recruiter_variants:
+      - "Hi {first_name}, {sender} here. I work in {field} and follow what {company} is building. I would like to have you in my network."
+      - "Hi {first_name}, I am {sender}, {role}. I follow {company} and would like to connect."
+    source: "Founder ruling 2026-11-21 (D237): the invitation only has to be accepted, so the note says who the sender is and gives a warm, neutral reason, with no claim about the company. The first wording is Manish's own; the others follow its pattern and are DRAFT until he has read them. Evidence: docs/research/linkedin-note-evidence-2026-11-21.md (notes with almost no ask were accepted most; blank invitations were accepted about as often as ones with a note)."
 
 cv_rules:
   allowed_edits:

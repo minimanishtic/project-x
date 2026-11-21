@@ -97,25 +97,25 @@ Score 0 to 10 for how likely a busy hiring manager is to reply.`,
     // The "how to read" lines answer what the first live run got wrong (V8 rerun, 2026-11-20): the reviewer failed
     // drafts because the candidate's win "was not achieved at this company", because a follow-up existed, and because
     // the note named the recipient's role.
-    return `You review three LinkedIn messages a job seeker will send by hand to one person at a company: a connection note on the invitation, a message for after the person accepts, and one follow-up. The link to the brief is added by code after the message and is included in the draft you see.
+    return `You review two LinkedIn messages a job seeker will send by hand to one person at a company: a message for after the person accepts the invitation to connect, and one follow-up. The link to the brief is added by code after the message and is included in the draft you see.
 How to read the evidence and the draft:
 - matching_win is the candidate's own earlier result, from a previous employer. It is not a claim about this company and did not happen there. The draft may shorten it; it may not change or add a number.
-- Every set has these three messages; that is how the product works. Do not fault the set for having a follow-up, or the follow-up for returning to the same topic once.
+- Every set has these two messages; that is how the product works. Do not fault the set for having a follow-up, or the follow-up for returning to the same topic once.
 - Naming the person's role or team is not a request. A request is asking for a call, a meeting, a referral or a job.
 - recipient is the person the messages go to, with the job title from their LinkedIn profile. What the draft says about their role is supported when it fits that title.
 Check the set against these rules: ${rules.length ? rules.join("; ") : "plain, specific, short"}.
 List every problem in findings, each with an id (facts, win, request, rule or style), a severity and a reason that quotes the words:
-- blocking: a statement about the company or the recipient that the evidence does not support; a number or result in the candidate's win that is changed or added; a request for a call, a meeting, a referral or a job in the connection note; a set with nothing specific to this company, so it could be sent to any company unchanged.
+- blocking: a statement about the company or the recipient that the evidence does not support; a number or result in the candidate's win that is changed or added; a set with nothing specific to this company, so it could be sent to any company unchanged.
 - Everything else is minor: wording, flattery or hype words, structure, which detail was chosen, how specific the question is, a loose count such as "four sources", a thin introduction, a rule only partly met, and suggestions.
 The job seeker reads the minor notes, edits and sends each message by hand. Set pass to true only when there is no blocking finding.
-Score 0 to 10 for how likely a busy person is to accept the invitation and reply.`;
+Score 0 to 10 for how likely a busy person is to reply.`;
   },
 };
 
 export const A13Critic: AgentDef<A13Input, A13Output> = {
   id: "A13",
   name: "Critic",
-  promptVersion: "a13-v11",
+  promptVersion: "a13-v12",
   tier: "small",
   input: A13Input,
   output: A13Output,

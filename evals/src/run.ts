@@ -3,11 +3,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  A6ResearchAnalyst, A7ProblemFinder, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter, A18LinkedInWriter, checkLinkedIn, finaliseLinkedIn, linkedinCritic,
+  A6ResearchAnalyst, A7ProblemFinder, A9RoleMatcher, A10CvTailor, A11StakeholderMapper, A12OutreachWriter, A18LinkedInWriter, checkLinkedIn, finaliseLinkedIn, noteAnnouncesWork, noteWording, linkedinCritic,
   assignmentSettings, assignmentWriterFor, stakeholdersFor, checkOutreach, compileFilters, assignmentCritic, emailCritic, finaliseBrief, finaliseEmails, pickTemplate,
   profileSummary, runAgent, runWithCritic, withFacts, type AgentContext, type LlmClient,
 } from "@app/agents";
-import { CYCLE_CAPS, factLock, prefilterCompany, weightedScore } from "@app/core";
+import { CYCLE_CAPS, connectionNote, extractNumbers, factLock, prefilterCompany, weightedScore } from "@app/core";
 import { loadEngine } from "@app/engines";
 import { ASSIGNMENT_LAYOUTS, CanonicalCv, Preferences, assignmentLimits, countWords, type EngineFunction } from "@app/schemas";
 import { renderAssignmentPdf } from "@app/docs";
@@ -156,6 +156,7 @@ export async function runEval(opts: {
         check(p.id, "signature on every email", [mail.initial, mail.follow_up_1, mail.follow_up_2].every((m) => m.endsWith(p.cv.name)));
         item(p.id, "email", `Subject: ${mail.subject}\n\n${mail.initial}\n\n--- follow-up 1 ---\n${mail.follow_up_1}\n\n--- follow-up 2 ---\n${mail.follow_up_2}`);
         // D211: the same contact reached on LinkedIn (no email): a connection note, a message once accepted, one follow-up.
+        // D237: the note is the engine's fixed wording filled in by code; the writer produces the other two.
         const a18in = {
           sender_name: a12in.sender_name, company_name: a12in.company_name, contact: a12in.contact, template: loaded.templates[engine.linkedin_outreach?.template.id ?? ""] ?? "",
           problem: a12in.problem, assignment_title: a12in.assignment_title, claims: a12in.claims, matching_win: a12in.matching_win, brief_url: EVAL_BRIEF_URL,
@@ -163,8 +164,10 @@ export async function runEval(opts: {
         const a18 = await runWithCritic(A18LinkedInWriter, a18in, actx, linkedinCritic(actx, a18in));
         const li = finaliseLinkedIn(a18.output, EVAL_BRIEF_URL);
         check(p.id, "LinkedIn messages within character limits", checkLinkedIn(a18in, a18.output, engine).length === 0, checkLinkedIn(a18in, a18.output, engine).join("; "));
-        check(p.id, "brief link in the LinkedIn message only (D211)", li.message.includes(EVAL_BRIEF_URL) && ![li.connection_note, li.follow_up].some((m) => m.includes(EVAL_BRIEF_URL)));
-        item(p.id, "email", `LinkedIn connection note:\n${li.connection_note}\n\n--- message after they accept ---\n${li.message}\n\n--- follow-up ---\n${li.follow_up}`);
+        const note = connectionNote(noteWording(engine), { firstName: a18in.contact.first_name, sender: p.cv.name, title: (p.cv.roles.find((r) => r.end === "present") ?? p.cv.roles[0])?.title ?? null, company: a18in.company_name, audience: "lead", seed: `${p.id}:${a18in.contact.first_name}` });
+        check(p.id, "connection note within 200 characters, with no claim, number or mention of the brief (D237)", [...note].length <= 200 && !/[{}]/.test(note) && extractNumbers(note).length === 0 && noteAnnouncesWork(note) === null, note);
+        check(p.id, "brief link in the LinkedIn message only (D211)", li.message.includes(EVAL_BRIEF_URL) && ![note, li.follow_up].some((m) => m.includes(EVAL_BRIEF_URL)));
+        item(p.id, "email", `LinkedIn connection note (fixed wording):\n${note}\n\n--- message after they accept ---\n${li.message}\n\n--- follow-up ---\n${li.follow_up}`);
         res.costUsd += [a6, a7, a8, a9, a10, a11, a12, a18].reduce((s, r) => s + r.costUsd, 0);
       }
     } catch (e) {

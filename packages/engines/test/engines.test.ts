@@ -174,8 +174,18 @@ describe("LinkedIn outreach settings (D211)", () => {
     const rules = loadEngine("pmm").config.linkedin_outreach!.rules.map((r) => r.text);
     // "One follow-up only, never a second channel" is how the product works, not a property of one draft.
     expect(rules.some((r) => /second channel|one follow-up only/i.test(r))).toBe(false);
-    expect(rules.some((r) => /no request: no call, meeting, referral or job ask/.test(r))).toBe(true);
     expect(rules.some((r) => /recruiter/.test(r) && /hiring process/.test(r))).toBe(true);
+    // D237: the note on the invitation is fixed wording, so no rule about it is given to the writer or the reviewer.
+    expect(rules.some((r) => /connection note/i.test(r))).toBe(false);
+  });
+
+  it("PMM brings its own wording for the note on the invitation (D237)", () => {
+    const note = loadEngine("pmm").config.linkedin_outreach!.note!;
+    expect(note.field).toBe("B2B marketing");
+    expect(note.role_fallback).toBe("B2B marketer");
+    expect(note.variants.length).toBeGreaterThanOrEqual(2);
+    expect(note.recruiter_variants!.every((v) => !/shared interest|share an interest/.test(v))).toBe(true);
+    expect(note.source).toMatch(/D237/);
   });
 
   it("engines without the block stay valid", () => {

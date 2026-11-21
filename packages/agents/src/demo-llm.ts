@@ -221,7 +221,6 @@ const RESPONDERS: Record<string, Respond> = {
     const first = /To: (.*?),/.exec(req.user)?.[1] ?? "there";
     const claims = fenced<{ id: string }[]>(req.user, "cited_claims") ?? [];
     return {
-      connection_note: `Hi ${first}, [DEMO] I work on onboarding and noticed how ${company}'s first steps are described in reviews.`,
       message: `Thanks for connecting, ${first}. [DEMO] I noticed something about ${company}'s onboarding and wrote a brief on it, linked below. Is this the right problem to look at?`,
       follow_up: `${first}, [DEMO] one more idea on onboarding. I will leave it here.`,
       claim_ids_used: claims.slice(0, 1).map((c) => c.id),

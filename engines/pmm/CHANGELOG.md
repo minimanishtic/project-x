@@ -1,5 +1,9 @@
 # PMM engine changelog
 
+## 0.5.16 (2026-11-21, D237)
+- New `linkedin_outreach.note`: the note on the invitation is fixed wording filled in by code (sender, their current title, the field, the person's first name, the company). No model writes it, so it makes no claim about the company. Manish's ruling after reading the 0.5.15 notes, which stated findings ("reviewers call the start steep"): the invitation only has to be accepted. The first wording is his; the others are DRAFT. Recruiters get wording that does not presume a shared field.
+- The connection-note rule left `linkedin_outreach.rules`, and the note line left the template: the writer (a18-v3) and the reviewer (a13-v12) now handle the message and the follow-up only.
+
 ## 0.5.15 (2026-11-21, D236)
 - `linkedin_outreach.rules`: the connection note no longer announces the brief. It says who the sender is and one specific thing they noticed about the company, and stops there; the brief is mentioned only in the message after the person accepts. Manish's ruling after reading the first live notes for Rillet and Mixpanel ("I wrote a short brief on..."). Checked in code as well (A18 `noteAnnouncesWork`, prompt a18-v2). The template's note line and description say the same.
 

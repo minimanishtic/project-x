@@ -215,6 +215,22 @@ export const EngineConfig = z
         /** Loaded like an outreach angle: templates[template.id]. */
         template: OutreachAngle,
         rules: z.array(GuidanceItem),
+        /**
+         * The note on the invitation (D237): fixed wording filled in by code, so it makes no claim about the company.
+         * No model writes it. Placeholders: {first_name}, {sender}, {role}, {field}, {company}.
+         */
+        note: z
+          .object({
+            /** What the sender's field is called, for example "product marketing". */
+            field: z.string().min(1),
+            /** Used for {role} when the CV's latest title cannot be used, for example "product marketer". */
+            role_fallback: z.string().min(1),
+            variants: z.array(z.string().min(1)).min(1),
+            /** For recruiters, who do not share the sender's field. Absent: the general wording is used. */
+            recruiter_variants: z.array(z.string().min(1)).min(1).optional(),
+            ...Provenance,
+          })
+          .optional(),
         ...Provenance,
       })
       .optional(),

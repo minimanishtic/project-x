@@ -53,7 +53,7 @@ export function emailCritic(actx: AgentContext, input: A12Input, sink?: AgentRes
 /** The critic sees the LinkedIn messages as the user will send them: the brief link included after the message (D211). */
 export function renderLinkedInForCritic(o: A18Output, briefUrl?: string | null): string {
   const m = finaliseLinkedIn(o, briefUrl);
-  return `--- connection note ---\n${m.connection_note}\n\n--- message after they accept ---\n${m.message}\n\n--- follow-up ---\n${m.follow_up}`;
+  return `--- message after they accept ---\n${m.message}\n\n--- follow-up ---\n${m.follow_up}`;
 }
 
 export function linkedinCritic(actx: AgentContext, input: A18Input, sink?: AgentResult<unknown>[]): Critic {

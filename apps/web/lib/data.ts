@@ -117,7 +117,7 @@ export async function rolesWithCvs(db: Db, userId: string, companyId: string) {
 export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
   const data = must(await db
     .from("outreach_messages")
-    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, review_json, contacts!inner(name, title, email, linkedin_url)")
+    .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, review_json, with_note, contacts!inner(name, title, email, linkedin_url)")
     .eq("user_company_id", uc.id)
     .eq("released_to_user", true)
     .order("kind"), "outreach_messages read");

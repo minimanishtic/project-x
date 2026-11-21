@@ -109,7 +109,7 @@ export function RolesDecision({ gateId, roles }: { gateId: string; roles: { id: 
   );
 }
 
-/** Gate 5. `linkedin` (D211): the messages are connection notes the user sends by hand on LinkedIn. */
+/** Gate 5. `linkedin` (D211): the messages are invitations to connect that the user sends by hand on LinkedIn, each with its note or without (D237). */
 export function EmailsDecision({ gateId, messages, linkedin = false }: { gateId: string; messages: { id: string; to: string }[]; linkedin?: boolean }) {
   const { post, busy, error } = usePost();
   const [skip, setSkip] = useState<string[]>([]);
@@ -126,7 +126,7 @@ export function EmailsDecision({ gateId, messages, linkedin = false }: { gateId:
         onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g5", messages: messages.map((m) => ({ messageId: m.id, action: skip.includes(m.id) ? "skip" : "approve" })) })}
         className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
       >
-        Approve {messages.length - skip.length} {linkedin ? "connection note(s)" : "email(s)"}
+        Approve {messages.length - skip.length} {linkedin ? "invitation(s)" : "email(s)"}
       </button>
     </div>
   );

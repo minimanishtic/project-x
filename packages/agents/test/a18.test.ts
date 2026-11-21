@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { loadEngine } from "@app/engines";
+import { connectionNote } from "@app/core";
 import type { Claim } from "@app/schemas";
-import { A13Critic, A18LinkedInWriter, checkLinkedIn, finaliseLinkedIn, linkedinCritic, linkedinLimits, renderLinkedInForCritic, runWithCritic, ScriptedLlm, type A18Input, type A18Output } from "../src";
+import { A13Critic, A18LinkedInWriter, A18Output as A18OutputSchema, checkLinkedIn, finaliseLinkedIn, linkedinCritic, linkedinLimits, noteAnnouncesWork, noteWording, renderLinkedInForCritic, runWithCritic, ScriptedLlm, type A18Input, type A18Output } from "../src";
 
 const pmm = loadEngine("pmm");
 const claims: Claim[] = [{ id: "c1", section: "product_signals", text: "Reviews mention a 6-step signup.", source_url: "https://reviews.test/1", observed_at: "2026-09-01", source_title: null }];
@@ -17,7 +18,6 @@ const input: A18Input = {
   brief_url: "http://localhost:3000/b/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 };
 const good: A18Output = {
-  connection_note: "Hi Dana, I am a product marketer. Reviews of Acme keep coming back to how long signup takes, and you lead product marketing there.",
   message: "Thanks for connecting, Dana. Reviews of Acme mention a 6-step signup. At my last company I cut time to first transaction from 9 days to 3 days. The brief below is my take. Is signup length the right problem to look at?",
   follow_up: "Dana, one more idea from the brief: ask the profile questions after the first payment, not before. I will leave it here if the timing is wrong.",
   claim_ids_used: ["c1"],
@@ -35,23 +35,20 @@ describe("A18 LinkedIn message checks", () => {
   it("passes a short, specific set of messages", () => expect(checkLinkedIn(input, good, pmm.config)).toEqual([]));
 
   it("holds each message to its character limit", () => {
-    const errs = checkLinkedIn(input, { ...good, connection_note: "x".repeat(201), message: `Acme ${"y".repeat(400)}`, follow_up: "z".repeat(401) }, pmm.config).join(" | ");
-    expect(errs).toMatch(/connection note is 201 characters; max 200/);
+    const errs = checkLinkedIn(input, { ...good, message: `Acme ${"y".repeat(400)}`, follow_up: "z".repeat(401) }, pmm.config).join(" | ");
     expect(errs).toMatch(/message is 405 characters; max 400/);
     expect(errs).toMatch(/follow-up is 401 characters; max 400/);
   });
 
   it("allows only plain text: the brief link is added by code", () => {
-    const errs = checkLinkedIn(input, { ...good, connection_note: "Hi Dana, see https://acme.test/x", message: `${good.message} \u{1F680}`, follow_up: "Dana, [the brief](https://x.test)" }, pmm.config).join(" | ");
-    expect(errs).toMatch(/connection note: no links/);
+    const errs = checkLinkedIn(input, { ...good, message: `${good.message} \u{1F680}`, follow_up: "Dana, [the brief](https://x.test)" }, pmm.config).join(" | ");
     expect(errs).toMatch(/message: no emoji/);
     expect(errs).toMatch(/follow-up: plain text only, no Markdown links or images/);
   });
 
   it("catches em dashes, banned phrases, uncited claims, invented numbers and a message that never names the company", () => {
     const errs = checkLinkedIn(input, {
-      connection_note: "Hi Dana — I would love to pick your brain.",
-      message: "Thanks for connecting. I grew pipeline 300% at my last company. The brief below is my take.",
+      message: "Thanks for connecting — I would love to pick your brain. I grew pipeline 300% at my last company. The brief below is my take.",
       follow_up: good.follow_up,
       claim_ids_used: ["c9"],
     }, pmm.config).join(" | ");
@@ -63,11 +60,44 @@ describe("A18 LinkedIn message checks", () => {
   });
 });
 
-describe("the connection note does not announce the work (D236)", () => {
-  // Manish, reviewing the first live notes on 2026-11-21: a note that says "I wrote a short brief on..." reads like
-  // the AI outreach people are flooded with. The note points at what the sender noticed and stops there; the brief
-  // is mentioned only in the message after the person accepts.
-  it("rejects a note that says a brief, a document, a link or an assignment exists or is on offer", () => {
+describe("the invitation's note is fixed wording, not the writer's (D237, after D236)", () => {
+  // Manish, 2026-11-21: the invitation only has to be accepted. First ruling (D236): do not announce the brief. Second
+  // (D237), after reading notes that stated findings about the company: no claim at all. The note is the engine's own
+  // wording filled in by code; the writer produces the two messages that follow.
+  it("is not something the writer produces or is told about", () => {
+    expect(Object.keys(A18OutputSchema.shape).sort()).toEqual(["claim_ids_used", "follow_up", "message"]);
+    const sys = A18LinkedInWriter.system(input, pmm.config);
+    expect(sys).toMatch(/You write two short LinkedIn messages/);
+    expect(sys).toMatch(/The note on the invitation is not yours to write/);
+    expect(sys).not.toMatch(/connection_note/);
+    expect(A18LinkedInWriter.user(input, pmm.config)).not.toMatch(/connection note/i);
+  });
+
+  it("comes from the engine, and every wording is free of claims, numbers and any mention of the brief", () => {
+    const wording = noteWording(pmm.config);
+    expect(wording.variants.length).toBeGreaterThanOrEqual(2);
+    expect(wording.recruiter_variants?.length).toBeGreaterThanOrEqual(1);
+    for (const text of [...wording.variants, ...(wording.recruiter_variants ?? [])]) {
+      expect(text.match(/\{[a-z_]+\}/g)?.every((ph) => ["{first_name}", "{sender}", "{role}", "{field}", "{company}"].includes(ph)), text).toBe(true);
+      expect(text).toContain("{sender}");
+      expect(text).not.toMatch(/\d|["“”]/);
+    }
+    for (const audience of ["lead", "recruiter"] as const) {
+      for (let i = 0; i < 8; i++) {
+        const note = connectionNote(wording, { firstName: "Dana", sender: "Jordan Ellis", title: "Senior Product Marketing Manager", company: "Mixpanel", audience, seed: `s${i}` });
+        expect([...note].length, note).toBeLessThanOrEqual(200);
+        expect(noteAnnouncesWork(note), note).toBeNull();
+        expect(note).not.toMatch(/homepage|review|noticed|claim|gap|problem|pitch/i);
+      }
+    }
+  });
+
+  it("uses plain wording of its own for an engine with no LinkedIn section", () => {
+    const wording = noteWording(loadEngine("product").config);
+    expect(connectionNote(wording, { firstName: "Dana", sender: "Asha Rao", title: null, company: "Acme", audience: "lead", seed: "s" })).toContain("Asha Rao");
+  });
+
+  it("can still tell a note that announces a piece of work from one that does not", () => {
     for (const note of [
       "Jordan Ellis. I work on messaging. I wrote a short brief on Acme's homepage pitch and wanted to connect with you.",
       "Jordan Ellis. I wrote up how Acme's AI pitch compares with what reviewers value, and your team owns that message.",
@@ -77,31 +107,12 @@ describe("the connection note does not announce the work (D236)", () => {
       "Hi Dana, my write-up on Acme's signup is ready for you to read.",
       "Hi Dana, I made a short plan for Acme's signup, attached once we connect.",
       "Hi Dana, I recorded a video on Acme's signup. Link below.",
-    ]) {
-      expect(checkLinkedIn(input, { ...good, connection_note: note }, pmm.config).join(" | "), note).toMatch(/connection note must not mention/);
-    }
-  });
-
-  it("passes a note that names what the sender noticed, including words a company's own product uses", () => {
+    ]) expect(noteAnnouncesWork(note), note).not.toBeNull();
     for (const note of [
-      "Jordan Ellis. I work on B2B messaging. Acme's homepage leads with AI agents while reviewers praise its funnel analysis, and your team owns that message.",
-      "Jordan Ellis here. Acme's category label changes across its homepage, brand launch and funding release, and you recruit for GTM there.",
+      "Jordan Ellis here, a Senior Product Marketing Manager. I would love to be part of your network, given our shared interest in product marketing.",
       "Hi Dana, I built demand gen programs at two fintechs and follow how Acme explains audit-ready document workflows.",
-      "Hi Dana, I wrote the launch messaging for a payments API and noticed Acme's reviews keep returning to signup length.",
-    ]) {
-      expect(checkLinkedIn(input, { ...good, connection_note: note }, pmm.config), note).toEqual([]);
-    }
-  });
-
-  it("leaves the message and the follow-up free to mention the brief: the link sits under the message", () => {
-    expect(good.message).toMatch(/brief below/);
-    expect(checkLinkedIn(input, good, pmm.config)).toEqual([]);
-  });
-
-  it("tells the writer, in its own instructions and in the engine's rule", () => {
-    const system = A18LinkedInWriter.system(input, pmm.config);
-    expect(system).toMatch(/connection_note:[^\n]*Never say that you wrote, made or want to send anything/);
-    expect(system).toMatch(/never says that a brief, a document, a link or an assignment exists/);
+      "Hi Dana, I wrote the launch messaging for a payments API and work in funnel analysis.",
+    ]) expect(noteAnnouncesWork(note), note).toBeNull();
   });
 });
 
@@ -109,9 +120,9 @@ describe("LinkedIn messages as the user will send them", () => {
   it("adds the brief link in code to the message only, on its own line, with no signature", () => {
     const f = finaliseLinkedIn(good, input.brief_url);
     expect(f.message.endsWith(`\n\n${input.brief_url}`)).toBe(true);
-    expect(f.connection_note).toBe(good.connection_note);
+    expect(Object.keys(f).sort()).toEqual(["follow_up", "message"]);
     expect(f.follow_up).toBe(good.follow_up);
-    for (const m of [f.connection_note, f.message, f.follow_up]) expect(m).not.toContain("Asha Rao");
+    for (const m of [f.message, f.follow_up]) expect(m).not.toContain("Asha Rao");
     expect(finaliseLinkedIn(good, null).message).toBe(good.message);
   });
 });
@@ -119,15 +130,14 @@ describe("LinkedIn messages as the user will send them", () => {
 describe("A18 writer and its critic", () => {
   it("tells the writer the engine's limits, rules and template, and that nothing is sent for the user", () => {
     const sys = A18LinkedInWriter.system(input, pmm.config);
-    expect(sys).toMatch(/At most 200 characters/);
     expect(sys).toMatch(/400 characters/);
     for (const r of pmm.config.linkedin_outreach!.rules) expect(sys).toContain(r.text);
     expect(sys).toMatch(/never write a URL yourself/);
-    expect(A18LinkedInWriter.user(input, pmm.config)).toContain("Connection note");
+    expect(A18LinkedInWriter.user(input, pmm.config)).toContain("Message (after they accept)");
   });
 
   it("rejects on code rules without a critic call, then passes the rewrite through the LinkedIn rubric", async () => {
-    const tooLong = { ...good, connection_note: good.connection_note + " word".repeat(40) };
+    const tooLong = { ...good, message: good.message + " word".repeat(60) };
     const llm = new ScriptedLlm({ A18: [tooLong, good], A13: [{ pass: true, score: 8, reasons: [] }] });
     const actx = { llm, engine: pmm.config, call };
     const r = await runWithCritic({ ...A18LinkedInWriter, check: undefined }, input, actx, linkedinCritic(actx, input));
@@ -139,9 +149,10 @@ describe("A18 writer and its critic", () => {
     expect(a13[0]!.tier).toBe("mid");
   });
 
-  it("shows the critic the three messages as they will be sent, and judges them as LinkedIn messages", () => {
+  it("shows the critic the two messages as they will be sent, and judges them as LinkedIn messages", () => {
     const draft = renderLinkedInForCritic(good, input.brief_url);
-    expect(draft).toContain("--- connection note ---");
+    expect(draft).not.toMatch(/connection note/);
+    expect(draft).toContain("--- message after they accept ---");
     expect(draft).toContain("/b/AAAA");
     const sys = A13Critic.system({ kind: "linkedin", draft, evidence: { company: "Acme", problem: input.problem, claims, matching_win: input.matching_win, assignment_title: null, template_id: null, template_guidance: null } }, pmm.config);
     expect(sys).toMatch(/LinkedIn/);

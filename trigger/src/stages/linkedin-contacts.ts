@@ -33,7 +33,7 @@ export interface LinkedInContactDeps {
 
 export interface LinkedInContactResult {
   /** People messages are written for. title falls back to the matched role when LinkedIn gave none. */
-  contacts: (Omit<LinkedInPerson, "title"> & { title: string; map_title: string; priority: number; reason: string })[];
+  contacts: (Omit<LinkedInPerson, "title"> & { title: string; map_title: string; priority: number; reason: string; role: "lead" | "recruiter" })[];
   /** The other people found, shown to the user with their profile links only. Blocked people are left out. */
   others: LinkedInPerson[];
   blocked: { ref: string; reason: string }[];
@@ -100,7 +100,7 @@ export async function mapLinkedInContacts(
     for (const p of res.picked) {
       const person = byRef.get(p.id)!;
       const r = g.list.find((x) => x.apollo_id === p.id)!;
-      contacts.push({ ...person, title: person.title ?? r.map_title, map_title: r.map_title, priority: p.priority, reason: r.reason });
+      contacts.push({ ...person, title: person.title ?? r.map_title, map_title: r.map_title, priority: p.priority, reason: r.reason, role: roleOf.get(r.map_title) === "recruiter" ? "recruiter" : "lead" });
     }
   }
   const taken = new Set([...contacts.map((c) => c.ref), ...blocked.map((b) => b.ref)]);
