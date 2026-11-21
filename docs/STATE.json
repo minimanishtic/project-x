@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-11-21T08:00:00Z",
-  "updated_by_session": "2026-11-21: audit fixes deployed; Q62, Q66 answered; money flow space with a 12-month projection; road-to-launch page (D217 to D231) (Claude Code)",
+  "updated_at": "2026-11-21T09:00:00Z",
+  "updated_by_session": "2026-11-21: audit fixes deployed; pricing decided (D232, D233); money flow space; road-to-launch page; sign-in error on staging not yet explained (Q68) (D217 to D234) (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log; pushed through 586cd90 (CI green on 58197eb, which staging runs); later commits are local until Manish says push",
   "phase": "v1 critical path, PMM only (D143). The audit's 'before any paying user' fixes H1 to H7 are done (D217 to D226) and deployed to staging on Manish's go, 2026-11-21: Vercel https://project-x-staging-rose.vercel.app at 58197eb (deployment dpl_4XgWvWWLk3SNDJ2DxPmJqyyRxS8j), Trigger.dev worker 20261121.1, Supabase jhgplzqribwkdljmieli with 27 migrations. build/v1 is pushed and CI is green on the deployed commit. Rollback targets: site dpl_2cJcdMepZ6WvVp8S3mqZGB4ec2Fx, worker 20261120.4 (docs/runbooks/deploy-and-rollback.md). Nothing has run on the new worker yet. V8: Rillet and Mixpanel wait at Gate 5 with LinkedIn drafts (D213, D214); their briefs were written before the H1 checks and their runs started on worker 20261120.4, so they finish on it. Contacts come from LinkedIn people research; Apollo is off (D208, D211).",
@@ -11,10 +11,10 @@
     "bd_b2b_saas": "deferred (D143) until PMM shows early PMF; research in docs/research/bd-playbook-research.md"
   },
   "next_actions": [
-    "Manish rules on pricing (Q57): he has read the cost page; confirm the plan contents (Core 15 briefs, Plus 20, or a target margin), the limit on extra brief versions, batches, and whether Plus launches without email and phone",
-    "Manish signs in to staging as minimanishtic@gmail.com and reviews Gate 5 for Rillet and Mixpanel (V9); one sign-in link at a time",
-    "End-to-end prototype test on the Vercel staging address (V10, reordered by D229): run the free research-diagnostic on worker 20261121.1 first; the paid run needs Manish's yes on cost and gives the first cost figures since the stricter checks",
-    "Manish answers Q67 (what the user can do after three unapproved briefs)",
+    "Sign-in on staging (Q68): Manish says at which click the error page appeared on 2026-11-21 and tries a private window; on his word, push and deploy the error-reference change (D234) so the next failure names itself",
+    "Manish reviews Gate 5 for Rillet and Mixpanel on staging once sign-in works (V9); one sign-in link at a time",
+    "Build D232 and D233: plan choice at checkout ($99 or $149), 15 or 20 briefs a month, after three versions pick one or swap the company; then profiles other than LinkedIn",
+    "The paid end-to-end run (V10) waits until the system works cleanly (Manish, 2026-11-21); run the free research-diagnostic on worker 20261121.1 first",
     "'queued' and 'retrying' on screen (W7), the last open item from the audit's first list",
     "Landing page /pmm (C4); brand and domain (I5) after the prototype works end to end (D229)"
   ],
@@ -23,9 +23,11 @@
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
-    "Q67: what should a user be able to do after turning down three versions of a brief",
+    "Q68: where the sign-in error appeared on 2026-11-21, and a try in a private window",
+    "Go to push and deploy the error-reference change (D234) to staging",
+    "Overnight batches yes or no (part of Q57)",
+    "Q69: update BRIEF.md to the two plans?",
     "Review of Gate 5 on staging as minimanishtic@gmail.com (V9)",
-    "Q57 pricing: read money/unit-economics.html, then decide (allowance, extra versions, batches, Plus)",
     "Review of the new DRAFT items in engines/pmm linkedin_outreach (0.5.12)",
     "Q59 details of the friend's India database (parked)",
     "Brand and domain (D7, Q41): after the prototype works end to end (D229)",
@@ -49,6 +51,7 @@
     "note": "2026-11-20: $0.48 on staging from the usage ledger (Claude $0.26, Apify $0.22). Tracked per run since 2026-10-27: V8 campaign 2026-10-30 Claude $10.19, Apify $1.35; size tests 2026-10-29/30 Claude $10.07, Apify $3.18. Anthropic console on 2026-11-20 (Manish): $29.33 purchased credit and $67.49 promotional credit that expires 2026-11-23; auto-reload off. Running total not recomputed. 2026-11-21: no spend (audit fixes H1 to H7, tests, offline measurement, and the staging deploy; no pipeline run; the cost model was built from the ledger and vendors' pricing pages). The staging ledger's total is $25.52 (ledger_spend, summed in SQL)."
   },
   "unknowns": [
+    "Why Manish saw the top-level error page on staging on 2026-11-21 07:53 UTC while switching from his main account to the test user: no server error was logged, no sign-in link request reached Supabase after his sign-out, and the same steps pass in a clean browser on dev and production builds. Like the 'Sending...' hang of 2026-11-20, it points at his browser (an extension, a stale tab, or the network changing the response); not verified. Sentry should hold the browser error; nobody has looked",
     "Unit costs rest on small samples: research, brief and role check on two companies (2026-10-30), finding companies on one cycle (2026-10-27), messages once (2026-11-20); CV tailoring, role matching and a brief re-draft are not measured (money/model.json)",
     "Whether a Trigger.dev wait token's idempotency key is scoped to its run (the docs do not say); a decided gate is now read from the gates table, so it should not matter. No real Trigger.dev retry or resume has been run",
     "How often the stricter H1 checks send a draft back or use the code repair on a live run; how the reader and writers follow the new prompt rules (a14-v2, a8-brief-v8, a10-v2). Nothing has run on worker 20261121.1 yet",
@@ -70,6 +73,8 @@
     "Per-user database and file storage growth is estimated, not measured (D160); measure after the live run"
   ],
   "open_items": [
+    "Local commits after 586cd90 are not pushed or deployed: the error-reference line on the error pages (D234), e2e/switch-account.spec.ts, the money and status records. Staging still runs 58197eb",
+    "D232 and D233 are decided and not built: the product has one $99 plan, no monthly allowance, and stops a company after three unapproved briefs. BRIEF.md and SPEC still describe one plan (Q69)",
     "docs/status/ (D231): the road-to-launch page. Update journey.json and run python3 docs/status/build.py at the end of each session. 2026-11-21: 66% finished by size, 27 of 49 tasks; stage 5 of 9 (prove the prototype end to end)",
     "money/ (local only, not in git, D230): model.json holds every cost with its source; python3 money/build.py rebuilds unit-economics.html; queries.sql re-pulls the measured numbers after a paid run; ideas.md lists the margin ideas. The page ends with a 12-month projection (leads, conversion, retention, plan mix, target margin); it starts at Manish's working numbers of 2026-11-21 (500 leads in month 1, 25% growth a month, 3 to 4% paying, 40% staying, 20% Plus, no spend on leads), which are assumptions: there are no users yet. At full use Core $99 costs $66.59 (33% left), Plus $149 costs $87.02 (42% left, before Apollo's $357 a month)",
     "packages/core/src/models.ts still prices the small tier as Claude Haiku 4.5 ($1 and $5); Anthropic's page on 2026-11-21 lists Haiku 5.5 at $0.10 and $0.50 (Q15). Not changed: needs the docs re-read and an eval run",

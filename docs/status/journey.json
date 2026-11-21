@@ -1,26 +1,28 @@
 {
   "as_of": "2026-11-21",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The product runs on the test site with the audit fixes in. Next is proving it end to end: your review of the last step for the two test companies, then one paid test run on the new code.",
+  "now": "The product runs on the test site with the audit fixes in. Pricing is decided. Signing in failed for you on 21 Nov and the cause is not found yet; that comes first, then your review of the last step and one paid test run.",
   "needs": [
     {
-      "ask": "Rule on pricing (Q57)",
-      "detail": "Confirm Core $99 with 15 briefs and Plus $149 with 20, or name the margin you want and the briefs follow. Then three choices: a limit on extra versions of a brief, overnight batches at half the Claude price, and whether Plus launches without email and phone."
+      "ask": "Tell me where the sign-in error appeared (Q68)",
+      "detail": "Which click showed \"Something went wrong\": Sign out, or \"Email me a sign-in link\"? Then try once in a private window and say whether it still happens."
     },
     {
-      "ask": "After three turned-down briefs (Q67)",
-      "detail": "Say what the user can do next: pick one of the three, swap the company, or ask for one more version."
+      "ask": "Say \"deploy\"",
+      "detail": "That puts the new error page on the test site, so if it happens again the page shows a line you can paste to me."
+    },
+    {
+      "ask": "Overnight batches: yes or no",
+      "detail": "Half the Claude cost if a brief may arrive up to a day later. It can wait until there are users."
     },
     {
       "ask": "Review the last step for Rillet and Mixpanel (V9)",
-      "detail": "Sign in on the test site as the test user and approve or skip the LinkedIn drafts. Request one sign-in link only."
-    },
-    {
-      "ask": "Yes on the cost of one paid test run",
-      "detail": "A full run on the new code: about 40 companies screened and two or three researched. Roughly $15 to $20; the worker stops Claude spend at $15."
+      "detail": "Once sign-in works. Sign in as the test user and approve or skip the LinkedIn drafts. Request one sign-in link only."
     }
   ],
   "later_needs": [
+    "Your yes on the cost of one paid test run, when the system is working cleanly.",
+    "Whether to update the brief document to the two plans (Q69).",
     "A name and a domain, once the prototype has worked end to end (D229).",
     "Legal copy: terms, privacy, refunds.",
     "Your yes to release the PMM engine after reviewing the test run.",
@@ -281,6 +283,15 @@
       "summary": "One clean pass through the whole product on the test site, on the new code.",
       "tasks": [
         {
+          "name": "Find the cause of the error page you saw when signing in",
+          "status": "doing",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "Q68, D234",
+          "note": "It did not happen in a clean browser and the server logged no error. The error page will now show a line to pass on; that change is not on the test site yet."
+        },
+        {
           "name": "Your review of the last step for Rillet and Mixpanel",
           "status": "doing",
           "size": 1,
@@ -305,7 +316,7 @@
           "who": "Both",
           "when": "",
           "ref": "V10",
-          "note": "Needs your yes on the cost."
+          "note": "On hold until sign-in works reliably (your call, 21 Nov). Needs your yes on the cost."
         },
         {
           "name": "Re-measure every cost after the run and update the money page",
@@ -369,30 +380,39 @@
         },
         {
           "name": "Your ruling on pricing",
-          "status": "doing",
+          "status": "done",
           "size": 1,
           "who": "Manish",
-          "when": "",
-          "ref": "Q57",
-          "note": "You have read the page; the plan contents are still to be confirmed."
+          "when": "21 Nov",
+          "ref": "Q57, D232",
+          "note": "Core $99 with 15 briefs, Plus $149 with 20. Margin work waits until there are users. Still open: overnight batches."
         },
         {
           "name": "Your ruling on what follows three turned-down briefs",
-          "status": "todo",
+          "status": "done",
           "size": 1,
           "who": "Manish",
-          "when": "",
-          "ref": "Q67",
-          "note": ""
+          "when": "21 Nov",
+          "ref": "Q67, D233",
+          "note": "The user picks one of the three or swaps the company. No fourth version."
         },
         {
-          "name": "Build the ruling into the product: briefs per plan, limit on extra versions, choice of plan at checkout",
+          "name": "Build the plans into the product: 15 or 20 briefs a month, choice of plan at checkout, and after three versions pick one or swap the company",
           "status": "todo",
           "size": 3,
           "who": "Claude",
           "when": "",
           "ref": "",
-          "note": "Today the product has one plan and no monthly allowance."
+          "note": "Today the product has one plan, no monthly allowance, and stops a company after three versions."
+        },
+        {
+          "name": "Show every public profile found for a person, not only LinkedIn",
+          "status": "todo",
+          "size": 2,
+          "who": "Claude",
+          "when": "",
+          "ref": "D232",
+          "note": "Today only LinkedIn profile links are shown."
         }
       ]
     },
