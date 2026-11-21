@@ -273,7 +273,7 @@ Read with `docs/SPEC.md` (what) and `CLAUDE.md` (rules). This file is the order 
 **Validation (M decides)**
 - [ ] V8 First live PMM run on the fictional CV (about $6 to $8, cap $10; not verified). After C9 and Manish's yes on the cost.
 - [ ] V9 Manish reviews the run and says yes to release PMM (0.5.4 or later). After V8, C2.
-- [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9 (APP_ENV=staging needs all 17 keys, so after I5, I6, I8).
+- [ ] V10 Staging end-to-end on the deployed app with the fictional user: landing, pay (test), CV, shortlist, research, review, release, copy and send, cancel. After I4, C3 to C7, V9. D229 (2026-11-21): runs on the Vercel staging address before I5, I6 and I8, with the limits listed there (it was ordered after them because APP_ENV=staging needs all 17 keys).
 - [ ] V11 First paying PMM user. After V10, I9, I5 (D169).
 
 **LinkedIn contacts without Apollo (D208, D211; unblocks V8). One commit per task, tests first, `pnpm verify` before each commit.**

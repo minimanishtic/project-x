@@ -46,5 +46,5 @@ export const CYCLE_CAPS = {
  * CV parses a user may start in any 24 hours (audit W3). Each parse is a paid model run and happens outside a
  * campaign, where no campaign budget applies; five covers a few corrected uploads.
  */
-// DECISION-NEEDED: is 5 the right number? (Q66)
+// Manish confirmed 5 on 2026-11-21 (Q66, D227). One read costs under a cent, so the limit is about $1 a month at most.
 export const CV_PARSES_PER_DAY = 5;
