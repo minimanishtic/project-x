@@ -7,12 +7,16 @@ import { ErrorText, usePost } from "@/components/client";
 export const NOTE_WHY =
   "A free LinkedIn account can add a note to only a few invitations a month; Premium can add one to every invitation. In published data, invitations without a note were accepted about as often as ones with a note. Tick the box to send this invitation with its note, or untick it to send without.";
 
-/** A small "?" that shows its text on hover and on keyboard focus, and keeps it open when pressed (touch screens). */
+/**
+ * A small "?" that shows its text on hover and on keyboard focus, and keeps it open when pressed (touch screens).
+ * The text is placed against the nearest parent with "relative" (the row the "?" sits in), from that row's left edge
+ * and no wider than it, so on a phone it never runs past the edge of the screen.
+ */
 export function Tooltip({ text }: { text: string }) {
   const id = useId();
   const [pinned, setPinned] = useState(false);
   return (
-    <span className="group relative inline-block">
+    <span className="group inline-block">
       <button
         type="button"
         aria-label="Why is this a choice?"
@@ -26,7 +30,7 @@ export function Tooltip({ text }: { text: string }) {
       <span
         id={id}
         role="tooltip"
-        className={`absolute left-0 top-6 z-10 w-72 rounded border border-neutral-300 bg-white p-3 text-xs text-neutral-800 shadow ${pinned ? "block" : "hidden group-focus-within:block group-hover:block"}`}
+        className={`absolute left-0 top-full z-10 mt-1 w-72 max-w-full rounded border border-neutral-300 bg-white p-3 text-xs text-neutral-800 shadow ${pinned ? "block" : "hidden group-focus-within:block group-hover:block"}`}
       >
         {text}
       </span>
@@ -72,11 +76,23 @@ export function LinkedInPlanChoice({ plan }: { plan: "free" | "premium" | null }
 /** The tick box on one invitation: send it with its note, or without. Saved as soon as it is changed. */
 export function NoteChoice({ id, included, locked }: { id: string; included: boolean; locked: boolean }) {
   const { post, busy, error } = usePost();
+  // The box changes as soon as it is pressed; the page follows once the choice is saved. If saving fails it goes back.
+  const [shown, setShown] = useState(included);
+  const [saved, setSaved] = useState(included);
+  if (saved !== included) {
+    // The saved value changed under us (a refresh, or the account answer changed): show it.
+    setSaved(included);
+    setShown(included);
+  }
+  const change = async (include: boolean) => {
+    setShown(include);
+    if (!(await post(`/api/outreach/${id}/note`, { include }))) setShown(included);
+  };
   return (
     <div className="mt-2">
-      <div className="flex items-center gap-2 text-sm">
+      <div className="relative flex items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={included} disabled={busy || locked} onChange={(e) => void post(`/api/outreach/${id}/note`, { include: e.target.checked })} />
+          <input type="checkbox" checked={shown} disabled={busy || locked} onChange={(e) => void change(e.target.checked)} />
           Send this invitation with a note
         </label>
         <Tooltip text={NOTE_WHY} />

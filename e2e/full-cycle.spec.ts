@@ -40,6 +40,14 @@ test("full cycle in the browser", async ({ page }) => {
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
   await db.connect();
   await db.query(`update profiles set concierge=false where email=$1`, [email]);
+  // Earlier runs of this test leave "contacted" records on the demo contacts: they outlive the deleted test user
+  // (D224), and the product rule "contacted by a user in the last 30 days" then blocks both demo contacts, so the
+  // company ends as "No contact available this cycle". Clear this test's own leftovers before starting.
+  await db.query(
+    `delete from contact_touches t using contacts c, companies co
+     where c.id = t.contact_id and co.id = c.company_id and co.name like '%[DEMO]'
+       and (t.user_id is null or t.user_id in (select id from auth.users where email like 'e2e-%@test.local'))`,
+  );
 
   // Gate 1 inputs in the onboarding order (D139): payment, CV, preferences, start.
   await clickAndWait(page, "Activate local test subscription", /^\/api\/dev\/test-subscription$/);
