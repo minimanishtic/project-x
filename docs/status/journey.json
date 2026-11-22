@@ -1,11 +1,11 @@
 {
-  "as_of": "2026-11-21",
+  "as_of": "2026-11-22",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The test site runs today's code. The note on a LinkedIn invitation is now fixed wording that says who you are and makes no claim about the company, and sending it is your choice: the page asks whether your LinkedIn account is free or Premium, and each invitation has a tick box. Rillet and Mixpanel were run again and wait for your review. Next: your test of the tick box, approving, sending and reply tracking; then the sign-in email setting; then one paid test run.",
+  "now": "You ran the review test for Rillet on the test site and each step worked. It showed one gap: the page asked for a reply straight after the invitation, and recording one threw away the message that carries your brief. That is fixed and tested on my side: the page now asks \"Did they accept?\" first, then shows the message with the brief, then asks for a reply. It goes on the test site when you say \"deploy\". Next: your second pass with Mixpanel; then the sign-in email setting; then one paid test run.",
   "needs": [
     {
-      "ask": "Run your test on the test site",
-      "detail": "Open the LinkedIn messages for Rillet or Mixpanel. Answer free or Premium, read the notes, tick and untick one invitation and reload, open the \"?\" beside the tick box, edit one note, approve one company, press \"I sent it\" once, record a reply on the Pipeline page, open the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+      "ask": "Say \"deploy\" to put the new order of steps on the test site",
+      "detail": "Only the site changes. Then use Mixpanel: approve one person, press \"I sent it\", press \"They accepted: show the message\", press \"I sent it\" on that message, then record a reply. Also still untested: editing a note and opening the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
     },
     {
       "ask": "Say if the note wordings and the defaults are right",
@@ -311,7 +311,7 @@
           "who": "Manish",
           "when": "",
           "ref": "V9",
-          "note": "New drafts are waiting for you. Answer free or Premium, tick or untick a note, edit one note, approve one company, press 'I sent it' once, record a reply on the Pipeline page, and open the brief link."
+          "note": "First pass done on 21 Nov with Rillet: tick box, Premium, approve, 'I sent it' and a reply all worked, and it found the gap fixed in the task below. Second pass with Mixpanel after the deploy: 'They accepted', the message with the brief, a reply; also editing a note and the brief link."
         },
         {
           "name": "Connection notes that do not announce the brief",
@@ -330,6 +330,15 @@
           "when": "21 Nov",
           "ref": "D237, Q70",
           "note": "On the test site. The note says who you are and makes no claim; code fills it in, no model writes it. The page asks free or Premium and each invitation has a tick box with a \"?\" that says why. Both companies were run again: four notes of 107 to 136 characters. Cost $0.17. Seen in a browser on my side only on the local copy, not on the test site."
+        },
+        {
+          "name": "LinkedIn: ask \"did they accept\" before asking for a reply",
+          "status": "doing",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "D238, Q71",
+          "note": "Built and tested on my side. After an invitation the page asks whether they accepted, then shows the message with your brief, and asks for a reply only after that. A reply recorded early no longer throws the brief message away. Waits for your \"deploy\"."
         },
         {
           "name": "Free health check of the new worker",
