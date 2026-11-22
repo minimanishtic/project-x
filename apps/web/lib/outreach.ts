@@ -51,19 +51,26 @@ export async function markSent(db: Db, userId: string, messageId: string, now = 
 export const REPLY_TYPES = ["interested", "not_now", "referral", "no"] as const;
 export type ReplyType = (typeof REPLY_TYPES)[number];
 
-/** "Got a reply" with type; cancels pending follow-ups to that contact (SPEC 13). */
+/**
+ * "Got a reply" with type; cancels pending follow-ups to that contact (SPEC 13).
+ *
+ * LinkedIn (Q71, D238): the message for when they accept (follow_up_1) is the only one that carries the brief, so a
+ * reply that comes before it went out does not cancel it; only the later follow-up is cancelled. A "no" cancels both.
+ */
 export async function markReply(db: Db, userId: string, messageId: string, type: string, now = new Date()): Promise<Result> {
   if (!REPLY_TYPES.includes(type as ReplyType)) return { status: 400, body: { error: "Unknown reply type." } };
   const m = await ownedMessage(db, userId, messageId);
   if (!m) return notFound;
-  if (m.status !== "sent") return { status: 409, body: { error: "Only sent emails can get a reply." } };
+  const linkedin = m.channel === "linkedin";
+  if (m.status !== "sent") return { status: 409, body: { error: linkedin ? "Only an invitation you have sent can get a reply." : "Only sent emails can get a reply." } };
   must(await db.from("outreach_messages").update({ reply_type: type as ReplyType, reply_marked_at: now.toISOString() }).eq("id", messageId), "outreach_messages update");
+  const keepBrief = linkedin && m.kind === "initial" && type !== "no";
   must(await db
     .from("outreach_messages")
     .update({ status: "cancelled" })
     .eq("user_company_id", m.user_company_id)
     .eq("contact_id", m.contact_id)
-    .neq("kind", "initial")
+    .in("kind", keepBrief ? ["follow_up_2"] : ["follow_up_1", "follow_up_2"])
     .in("status", ["draft", "admin_review", "approved", "scheduled"]), "outreach_messages update");
   if (type === "no") await doNotContact(db, m.contact_id, "replied no");
   await event(db, userId, "outreach.reply_marked", { messageId, type });
@@ -92,8 +99,11 @@ export async function confirmFollowUp(db: Db, userId: string, followUpId: string
   if (!["draft", "approved"].includes(m.status)) return { status: 409, body: { error: "This follow-up is no longer pending." } };
   const previousKind = m.kind === "follow_up_1" ? "initial" : "follow_up_1";
   const prev = found(await db.from("outreach_messages").select("status, reply_type").eq("user_company_id", m.user_company_id).eq("contact_id", m.contact_id).eq("kind", previousKind).single(), "outreach_messages read");
-  if (!prev || prev.status !== "sent") return { status: 409, body: { error: "Send the previous email first." } };
-  if (prev.reply_type) return { status: 409, body: { error: "This contact already replied." } };
+  // LinkedIn (Q71, D238): follow_up_1 is the message with the brief, for when they accept. It is not a "no reply yet"
+  // follow-up, so a reply that came first does not block it (a "no" has already cancelled it).
+  const briefMessage = m.channel === "linkedin" && m.kind === "follow_up_1";
+  if (!prev || prev.status !== "sent") return { status: 409, body: { error: briefMessage ? "Send the invitation first." : m.channel === "linkedin" ? "Send the message before it first." : "Send the previous email first." } };
+  if (prev.reply_type && !briefMessage) return { status: 409, body: { error: "This contact already replied." } };
   if (m.eligible_at && Date.parse(m.eligible_at) > now.getTime()) return { status: 409, body: { error: `Wait until ${m.eligible_at.slice(0, 10)} before following up.` } };
   must(await db.from("outreach_messages").update({ status: "approved", followup_confirmed_at: now.toISOString() }).eq("id", followUpId), "outreach_messages update");
   await event(db, userId, "outreach.followup_confirmed", { messageId: followUpId });

@@ -183,6 +183,22 @@ export function ReplyButtons({ id }: { id: string }) {
   );
 }
 
+/**
+ * LinkedIn (Q71, D238): they answered the invitation with a no. Recorded as the "no" reply, so nothing more is offered
+ * for this person and they go on the do-not-contact list.
+ */
+export function SaidNo({ id }: { id: string }) {
+  const { post, busy, error } = usePost();
+  return (
+    <div>
+      <button type="button" disabled={busy} onClick={() => void post(`/api/replies/${id}`, { type: "no" })} className="text-xs text-neutral-600 underline disabled:opacity-50">
+        They said no
+      </button>
+      <ErrorText error={error} />
+    </div>
+  );
+}
+
 export function ConfirmFollowUp({ id, label = "No reply yet: show follow-up" }: { id: string; label?: string }) {
   const { post, busy, error } = usePost();
   return (

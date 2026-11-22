@@ -7,6 +7,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { currentCampaign, gmailConnected } from "@/lib/data";
 import { ConfirmFollowUp, SendTools } from "../gate-actions";
+import { LinkedInNextStep } from "../linkedin-next";
 import { must } from "@app/integrations/db";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +28,15 @@ export default async function Pipeline() {
     .order("sent_at", { ascending: false, nullsFirst: false }), "outreach_messages read");
   const msgs = data ?? [];
   const sent = msgs.filter((m) => m.kind === "initial" && m.status === "sent");
+  // The first line speaks of what this search uses: emails, LinkedIn (D211), or both.
+  const onlyLinkedIn = msgs.length > 0 && msgs.every((m) => m.channel === "linkedin");
+  const onlyEmail = msgs.length > 0 && msgs.every((m) => m.channel !== "linkedin");
+  const emailSub = `Tell us when someone replies. Follow-up 1 is due ${t.follow_up_1_business_days} business days after you tick "I sent it" on the first email; follow-up 2 is due ${gap2} business days after you send follow-up 1. Each goes out only after you confirm there was no reply.`;
+  // Q71 (D238): on LinkedIn the order is the invitation, their acceptance, the message with the brief, a reply, one follow-up.
+  const linkedinSub = `On LinkedIn: after you send an invitation, tell us when they accept and the message with your brief is ready to send. After that, tell us when they reply. One follow-up is due ${gap2} business days after that message, only once you confirm there was no reply.`;
   return (
     <main className="space-y-4">
-      <PageTitle title="Pipeline" sub={`Tell us when someone replies. Follow-up 1 is due ${t.follow_up_1_business_days} business days after you tick "I sent it" on the first email; follow-up 2 is due ${gap2} business days after you send follow-up 1. Each goes out only after you confirm there was no reply. On LinkedIn, the message is ready as soon as you send the connection note: send it when they accept.`} />
+      <PageTitle title="Pipeline" sub={[!onlyLinkedIn && emailSub, !onlyEmail && linkedinSub].filter(Boolean).join(" ")} />
       {sent.length === 0 && <Card><p className="text-sm text-neutral-700">Nothing sent yet.</p></Card>}
       {sent.map((m) => {
         const c = m.contacts as unknown as { name: string; title: string; email: string | null; linkedin_url: string | null };
@@ -41,39 +48,23 @@ export default async function Pipeline() {
         return (
           <Card key={m.id}>
             <p className="text-sm"><span className="font-medium">{c.name}</span>, {c.title} at {co} | sent {m.sent_at?.slice(0, 10)}</p>
-            {m.reply_type ? <p className="mt-1 text-sm text-green-800">Reply: {m.reply_type.replace("_", " ")}</p> : <div className="mt-2"><SendTools id={m.id} status="sent" linkedin={linkedin} /></div>}
-            {!m.reply_type && pending && pending.status === "draft" && (
+            {/* Q71 (D238): LinkedIn has its own order of steps, shared with the company's messages page. */}
+            {linkedin && <LinkedInNextStep name={c.name} initial={{ id: m.id, reply_type: m.reply_type }} later={msgs.filter((f) => f.contact_id === m.contact_id && f.kind !== "initial")} profileUrl={c.linkedin_url} />}
+            {!linkedin && (m.reply_type ? <p className="mt-1 text-sm text-green-800">Reply: {m.reply_type.replace("_", " ")}</p> : <div className="mt-2"><SendTools id={m.id} status="sent" /></div>)}
+            {!linkedin && !m.reply_type && pending && pending.status === "draft" && (
               <div className="mt-2 text-sm">
-                {linkedin && pending.kind === "follow_up_1" ? (
-                  <>
-                    <p className="text-neutral-600">Message for when they accept your invitation. It links to your brief.</p>
-                    <ConfirmFollowUp id={pending.id} label="They accepted: show the message" />
-                  </>
-                ) : (
-                  <>
-                    <p className="text-neutral-600">{pending.kind.replace(/_/g, " ")}: {pending.eligible_at ? `due ${pending.eligible_at.slice(0, 10)}` : "due once you send the message before it"}</p>
-                    <ConfirmFollowUp id={pending.id} />
-                  </>
-                )}
+                <p className="text-neutral-600">{pending.kind.replace(/_/g, " ")}: {pending.eligible_at ? `due ${pending.eligible_at.slice(0, 10)}` : "due once you send the message before it"}</p>
+                <ConfirmFollowUp id={pending.id} />
               </div>
             )}
-            {!m.reply_type && pending && ["approved", "sending", "send_unknown"].includes(pending.status) && (
+            {!linkedin && !m.reply_type && pending && ["approved", "sending", "send_unknown"].includes(pending.status) && (
               <div className="mt-2 space-y-2 text-sm">
                 <pre className="whitespace-pre-wrap">{pending.body}</pre>
                 <div className="flex flex-wrap gap-2">
-                  {linkedin ? (
-                    <>
-                      {c.linkedin_url && <a className="rounded border border-neutral-300 px-3 py-1.5 text-sm" href={c.linkedin_url} target="_blank" rel="noopener noreferrer">Open LinkedIn profile</a>}
-                      <CopyButton text={pending.body} label="Copy message" />
-                    </>
-                  ) : (
-                    <>
-                      {c.email && <CopyButton text={c.email} label="Copy address" />}
-                      <CopyButton text={pending.subject ?? ""} label="Copy subject" />
-                      <CopyButton text={pending.body} label="Copy body" />
-                    </>
-                  )}
-                  <SendTools id={pending.id} status={pending.status} gmail={!linkedin && gmail && pending.send_via !== "manual"} linkedin={linkedin} />
+                  {c.email && <CopyButton text={c.email} label="Copy address" />}
+                  <CopyButton text={pending.subject ?? ""} label="Copy subject" />
+                  <CopyButton text={pending.body} label="Copy body" />
+                  <SendTools id={pending.id} status={pending.status} gmail={gmail && pending.send_via !== "manual"} />
                 </div>
               </div>
             )}

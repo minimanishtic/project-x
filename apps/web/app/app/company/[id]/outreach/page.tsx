@@ -10,6 +10,7 @@ import { linkedInPlanFor } from "@/lib/linkedin-note";
 import { EmailsDecision, SendTools } from "../../../gate-actions";
 import { EmailEditor, LinkedInEditor } from "../../../editors";
 import { LinkedInPlanChoice, NoteChoice } from "../../../linkedin-note";
+import { LinkedInNextStep } from "../../../linkedin-next";
 
 export const dynamic = "force-dynamic";
 
@@ -76,9 +77,11 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
                   {m.contact.linkedin_url && <a className="rounded border border-neutral-300 px-3 py-1.5 text-sm" href={m.contact.linkedin_url} target="_blank" rel="noopener noreferrer">Open LinkedIn profile</a>}
                   {withNote && <CopyButton text={m.body} label="Copy note" />}
                   {link && <a className="rounded border border-neutral-300 px-3 py-1.5 text-sm" href={link} target="_blank" rel="noopener noreferrer">See the brief page</a>}
-                  <SendTools id={m.id} status={m.status} linkedin />
+                  {m.status === "approved" && <SendTools id={m.id} status={m.status} linkedin />}
                 </div>
               )}
+              {/* Q71 (D238): after the invitation, first "did they accept", then the message with the brief, then a reply. */}
+              {m.status === "sent" && <LinkedInNextStep name={m.contact.name} initial={{ id: m.id, reply_type: m.reply_type }} later={followUps} profileUrl={m.contact.linkedin_url} />}
               {followUps.length > 0 && (
                 <details className="mt-3 text-sm">
                   <summary className="cursor-pointer text-neutral-700">After they accept: the message with your brief, then one follow-up</summary>

@@ -190,6 +190,47 @@ describe("LinkedIn messages sent by hand (D211)", () => {
     expect(await otherPeopleFor(db, (await ownedCompany(db, owner, ucId))!)).toEqual([{ name: "Pia Noor", title: "VP Marketing", linkedin_url: `https://www.linkedin.com/in/pia-${tag}` }]);
   });
 
+  // Q71 (D238): the message for when they accept is the only one that carries the brief (the note says nothing about
+  // it, D237), so a reply that comes before it went out must not throw it away.
+  const statusOf = async (id: string) => (await pgc.query(`select status from outreach_messages where id=$1`, [id])).rows[0].status as string;
+
+  it("a reply recorded before the message with the brief went out keeps that message and cancels only the later follow-up (Q71)", async () => {
+    const p = await person("tess");
+    expect((await markSent(db, owner, p.note, now)).status).toBe(200);
+    expect((await markReply(db, owner, p.note, "interested", now)).status).toBe(200);
+    expect([await statusOf(p.message), await statusOf(p.followUp)]).toEqual(["draft", "cancelled"]);
+    // It can still be shown and sent after the reply, and sending it does not bring the follow-up back.
+    expect((await confirmFollowUp(db, owner, p.message, now)).status).toBe(200);
+    expect((await markSent(db, owner, p.message, now)).status).toBe(200);
+    expect([await statusOf(p.message), await statusOf(p.followUp), await eligible(p.followUp)]).toEqual(["sent", "cancelled", null]);
+  });
+
+  it("a reply after the message with the brief was sent cancels the follow-up, as before (Q71)", async () => {
+    const p = await person("uma");
+    expect((await markSent(db, owner, p.note, now)).status).toBe(200);
+    expect((await confirmFollowUp(db, owner, p.message, now)).status).toBe(200);
+    expect((await markSent(db, owner, p.message, now)).status).toBe(200);
+    expect((await markReply(db, owner, p.note, "not_now", now)).status).toBe(200);
+    expect([await statusOf(p.message), await statusOf(p.followUp)]).toEqual(["sent", "cancelled"]);
+    // The follow-up is for when there is no reply, so it cannot be brought back after one.
+    expect((await confirmFollowUp(db, owner, p.followUp, now)).status).toBe(409);
+  });
+
+  it("a reply of no before the message with the brief went out cancels that message too (Q71)", async () => {
+    const p = await person("vik");
+    expect((await markSent(db, owner, p.note, now)).status).toBe(200);
+    expect((await markReply(db, owner, p.note, "no", now)).status).toBe(200);
+    expect([await statusOf(p.message), await statusOf(p.followUp)]).toEqual(["cancelled", "cancelled"]);
+    expect((await confirmFollowUp(db, owner, p.message, now)).status).toBe(409);
+    await pgc.query(`delete from suppression_list where linkedin_url = $1`, [ref("vik")]);
+  });
+
+  it("speaks of invitations, not emails, in its refusals for LinkedIn messages (Q71)", async () => {
+    const p = await person("wes");
+    expect(await markReply(db, owner, p.note, "interested", now)).toEqual({ status: 409, body: { error: "Only an invitation you have sent can get a reply." } });
+    expect(await confirmFollowUp(db, owner, p.message, now)).toEqual({ status: 409, body: { error: "Send the invitation first." } });
+  });
+
   it("a reply of no puts the person's profile on the do-not-contact list, and a LinkedIn message cannot bounce", async () => {
     const p = await person("nia");
     expect((await markSent(db, owner, p.note, now)).status).toBe(200);
