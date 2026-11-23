@@ -615,7 +615,7 @@ Cost: none.
 Needs from Manish before next phase: his second test pass on Mixpanel.
 
 ## Fixes from Manish's second test pass (Mixpanel): 2026-11-23
-Status: built and tested locally; not deployed (waits for Manish's word, after he finishes the pass)
+Status: complete; on staging since 2026-11-23 08:05 UTC; waits for the rest of Manish's pass
 Built:
 - `apps/web/lib/data.ts`: `outreachFor` orders by kind, created_at, id, so people keep their place on the messages page; `latestGate`.
 - `apps/web/lib/approval-state.ts`: `approvalState` (none, applying, slow); the messages page shows "Saving your approval" with self-refresh while the background run applies the approval.
@@ -626,6 +626,7 @@ Exit checks:
 - `pnpm verify`: 536 unit, 261 integration. `pnpm e2e`: 7 passed.
 - D238 on staging, by Manish's account and his pasted page: after "I sent it" the card shows "Did they accept your invitation?", "They accepted: show the message" and "They said no", and no reply buttons.
 Deviations from SPEC/PLAN: none.
-Not verified: these two fixes on staging (not deployed). The rest of his pass (they accepted, the message with the brief, a reply, "They said no") had not been done when this was written.
+- Deployed on Manish's word: secret scan of three commits (no hits), push, CI run 45134901874 on f46ff39: success, `scripts/deploy-staging.sh site`: dpl_8EZf8WTWWYuJuCS7DJge1YXcCvfb READY; `/` and `/login` answer 200, `/app` and `/app/pipeline` redirect to sign-in. With the new order the staging data lists the first person (invitation sent) before the second (approved), as at the review step.
+Not verified: the two fixes in a browser on staging (I cannot sign in there); the "Saving your approval" state cannot show there until another company reaches the last review step. The rest of his pass (they accepted, the message with the brief, a reply, "They said no") had not been done when this was written.
 Cost: none.
-Needs from Manish before next phase: the rest of his pass; then his word to deploy.
+Needs from Manish before next phase: the rest of his pass.
