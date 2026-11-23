@@ -1,19 +1,19 @@
 {
   "as_of": "2026-11-23",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "Your review test is done on both companies. On the test site the last step now works in the right order: invitation, \"They accepted\", the message with your brief, then a reply. Next, your calls: the paid end-to-end test run, the sign-in email setting, and the note wordings.",
+  "now": "Sign-in is rebuilt (Google, or email and password, with no link) and every page a user sees has a designed look. Both are built and tested on this laptop and are not on the test site yet. Next: your Google setup, your word to deploy, then your walk-through of the new pages. The paid test run comes after that.",
   "needs": [
     {
-      "ask": "Say whether the paid end-to-end test run can go ahead",
-      "detail": "The review steps now work on the test site. The run goes through sign-in, test payment, CV, shortlist, research, review and messages on the new code, and costs real vendor money; I will give you the cost limit to approve first."
+      "ask": "Set up Google sign-in, and change two settings in the test database",
+      "detail": "Create a Google sign-in app (steps are in the chat of 23 Nov and in decision D239), paste its two values into Supabase, turn off \"Confirm email\" and set the minimum password length to 8. Until then the test site has no Google button, and a new email account gets a confirmation email first."
     },
     {
-      "ask": "Say if the note wordings and the defaults are right",
-      "detail": "Three wordings for leads and two for recruiters, listed in docs/QUESTIONS.md Q70; yours is one of them. Premium accounts send the note unless you untick it; free accounts send without unless you tick it."
+      "ask": "Say \"deploy\" to put the new sign-in and the new pages on the test site",
+      "detail": "Nothing changes on the test site until you say so. Do not sign out there before Google is set up: the old email link is gone in the new version, and \"Forgot password?\" is the only other way back in."
     },
     {
-      "ask": "Let me change the sign-in email on the test site, or do it yourself",
-      "detail": "Two email templates in the test database's settings need the new link. Say \"change the templates\" and I do it through your browser, or I give you the text to paste."
+      "ask": "Walk through the new pages and tell me what to improve",
+      "detail": "Pictures of every page at desktop and phone width are in the folder preview/frontend-2026-11-23 on this laptop. Colours, type and corners can change in one place."
     },
     {
       "ask": "If the first sign-in error comes back",
@@ -25,7 +25,7 @@
     }
   ],
   "later_needs": [
-    "Your yes on the cost of one paid test run, when the system is working cleanly.",
+    "Your yes on the cost of one paid test run, after your walk-through of the new pages (D241).",
     "Whether to update the brief document to the two plans (Q69).",
     "A name and a domain, once the prototype has worked end to end (D229).",
     "Legal copy: terms, privacy, refunds.",
@@ -297,12 +297,12 @@
         },
         {
           "name": "Make sign-in links work in any browser window",
-          "status": "doing",
+          "status": "done",
           "size": 1,
           "who": "Both",
-          "when": "",
+          "when": "23 Nov",
           "ref": "D235",
-          "note": "The code is on the test site. The test site's two email templates still need the new link, so for now a link only works in the window that asked for it."
+          "note": "Overtaken: sign-in no longer uses a link (D239). The one email left, for a new password, uses the same any-browser link."
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",
@@ -329,7 +329,7 @@
           "who": "Claude",
           "when": "21 Nov",
           "ref": "D237, Q70",
-          "note": "On the test site. The note says who you are and makes no claim; code fills it in, no model writes it. The page asks free or Premium and each invitation has a tick box with a \"?\" that says why. Both companies were run again: four notes of 107 to 136 characters. Cost $0.17. Seen in a browser on my side only on the local copy, not on the test site."
+          "note": "On the test site. The note says who you are and makes no claim; code fills it in, no model writes it. The page asks free or Premium and each invitation has a tick box with a \"?\" that says why. Both companies were run again: four notes of 107 to 136 characters. Cost $0.17. Seen in a browser on my side only on the local copy, not on the test site. On 23 Nov you left the wordings and defaults to Claude: they stand as built (D240)."
         },
         {
           "name": "LinkedIn: ask \"did they accept\" before asking for a reply",
@@ -359,13 +359,40 @@
           "note": "13 of 13 checks passed on worker 20261121.2. Not run again on 20261121.3, where only the message writer changed."
         },
         {
+          "name": "Sign in with Google, or email and password, with no link",
+          "status": "doing",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "D239, Q72",
+          "note": "Built and tested on this laptop: a new account is signed in at once; \"Forgot password?\" is the one email left. Not on the test site yet. Google needs your sign-in app; the test database needs two settings changed."
+        },
+        {
+          "name": "A designed look and navigation on every page a user sees",
+          "status": "doing",
+          "size": 3,
+          "who": "Claude",
+          "when": "",
+          "ref": "D241",
+          "note": "Built and tested on this laptop: every page from the home page to settings, at desktop and phone width. Not on the test site yet. Admin pages keep the old look."
+        },
+        {
+          "name": "Your walk-through of the new pages",
+          "status": "todo",
+          "size": 1,
+          "who": "Manish",
+          "when": "",
+          "ref": "D241",
+          "note": "After the deploy. Before the paid run."
+        },
+        {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
           "status": "todo",
           "size": 2,
           "who": "Both",
           "when": "",
           "ref": "V10",
-          "note": "On hold until sign-in works reliably (your call, 21 Nov). Needs your yes on the cost."
+          "note": "After the new pages are on the test site and you have walked through them (your call, 23 Nov, D241). Needs your yes on the cost."
         },
         {
           "name": "Re-measure every cost after the run and update the money page",

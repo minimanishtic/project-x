@@ -648,3 +648,21 @@ Deviations from SPEC/PLAN: SPEC's auth row said email link, then Google once the
 Not verified: Google sign-in against Google (no OAuth client exists); anything on staging; the page shown when the hosted project still asks for email confirmation (covered by a unit test only). The first browser run had two failures that were the test's own: it matched the empty alert element Next.js keeps on every page.
 Cost: none.
 Needs from Manish before next phase: on the hosted Supabase project, "Confirm email" off and minimum password length 8; the "Reset Password" email template; a Google OAuth client and NEXT_PUBLIC_GOOGLE_SIGNIN=true on the site; then his word to deploy.
+
+## D241: a designed frontend on every page a user sees: 2026-11-23
+Status: built and committed (5d21849); not pushed, not deployed. Waits for Manish's word to deploy and his walk-through.
+Built:
+- `apps/web/app/globals.css`: every colour, the typeface (Geist, through next/font) and the corner radius, with five state colours (needs you, running, done, failed, idle). `apps/web/components/blocks.tsx` (was ui.tsx): Card, PageTitle, Pill, StatusPill, MessagePill, Callout, Person, Stat, Empty, StageTracker, ButtonLink. `apps/web/components/ui/`: shadcn/ui button, badge, input, textarea, label, separator, skeleton, sheet (D9).
+- `components/app-shell.tsx`: a sidebar on wide screens, a top bar with a menu on phones. `components/company-nav.tsx`: Brief, Roles and CV, Messages as tabs. `components/brief-body.tsx`: a brief as its reader sees it, used on the company page and on the public brief page.
+- Every user-facing page restyled: home, pricing, terms, privacy, sign in, create account, forgot and new password, link error, not found, onboarding (four steps always visible, the later ones dimmed with what they wait for), dashboard, shortlist, company brief, roles and CV, messages, Pipeline, settings, loading and error states. Admin pages were left alone.
+- `apps/web/lib/status-labels.ts`: `Tone` and `MESSAGE_STATUS` ("Ready to send", "Sent" and so on, where the page used to print "| draft").
+- Browser tests: `shot()` saves each page at desktop and phone width when SCREENS names a folder; `E2E_BUILD=1` runs the tests against a built site; CI now uses it. `createAccount` signs in or tries again when the form says the sign-in service was too slow.
+Exit checks:
+- Seen failing first: the two status tests in `apps/web/test/hold.test.ts`, and the sign-in-again message in `login.test.ts`.
+- `pnpm verify`: 554 unit, 265 integration, exit 0. Lint clean.
+- `E2E_BUILD=1 pnpm exec playwright test` with SCREENS set: 9 passed in 4.3 minutes (full cycle 1.2 minutes). 43 pictures in `preview/frontend-2026-11-23/` (local, not in git), looked at by Claude Code at 1280 and 390 px.
+- In development mode on this laptop (load 12 to 35 from other programs) the suite never passed in one run: each run lost one or two tests to a time limit while a page was being built for the first time (a new page took up to 2 minutes). Each of those tests passed alone. Three runs did not start at all (the site was not up within 10 minutes).
+Deviations from SPEC/PLAN: SPEC section 6 lists react-hook-form and Tiptap; neither is used (the forms and editors are as they were). The kit's command line tool now installs Base UI, not Radix; D241 lists the packages.
+Not verified: the pages on staging; Google's button against Google; CI on the new commits (not pushed); the top-level error page and the not-found page in a browser; dark mode does not exist.
+Cost: none.
+Needs from Manish before next phase: his word to deploy, then his walk-through of the pages.
