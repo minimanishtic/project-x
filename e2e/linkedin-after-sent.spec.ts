@@ -3,7 +3,7 @@
 // review step with LinkedIn messages for three people straight into the database.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { createAccount } from "./helpers";
+import { createAccount, shot } from "./helpers";
 
 const stamp = Date.now();
 const email = `e2e-next-${stamp}@test.local`;
@@ -52,6 +52,7 @@ test("LinkedIn after the invitation: did they accept, the message with the brief
   await page.getByRole("button", { name: "I sent it" }).click();
   await expect(next("Dana Reyes").getByText("Did they accept your invitation?")).toBeVisible();
   await expect(next("Dana Reyes").getByText("Got a reply?")).toHaveCount(0);
+  await shot(page, "16-linkedin-messages-after-sending");
 
   // The Pipeline page asks the same, and its first line speaks of LinkedIn, not of emails.
   await page.goto("/app/pipeline");

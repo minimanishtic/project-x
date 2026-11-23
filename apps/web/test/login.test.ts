@@ -45,6 +45,13 @@ describe("loginErrorMessage: say what happened and what to do", () => {
     expect(loginErrorMessage({ code: "same_password", status: 422 }, "new_password")).toMatch(/not used on this account/);
   });
 
+  it("sends someone who must sign in again before changing a password to the reset email", () => {
+    // Settings links to the new-password page. If the project asks for a recent sign-in, the way through is the email.
+    const m = loginErrorMessage({ code: "reauthentication_needed", status: 400 }, "new_password");
+    expect(m).toMatch(/Sign out/);
+    expect(m).toMatch(/Forgot password/);
+  });
+
   it("explains an address that still has to be confirmed", () => {
     expect(loginErrorMessage({ code: "email_not_confirmed", status: 400 }, "sign_in")).toMatch(/Confirm your email first/);
   });

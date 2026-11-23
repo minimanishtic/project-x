@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { PASSWORD_MIN } from "@app/schemas";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { signInWithPassword, signUpWithPassword, type LoginState } from "./actions";
-
-const BUTTON = "w-full rounded bg-neutral-900 px-4 py-2 text-white disabled:opacity-60";
-const BUTTON_PLAIN = "w-full rounded border border-neutral-300 px-4 py-2 disabled:opacity-60";
-const INPUT = "mt-1 block w-full rounded border border-neutral-300 px-3 py-2";
 
 /** The server gives up after 15 seconds; if nothing has come back well after that, say so instead of waiting silently. */
 export function useSlow(pending: boolean): boolean {
@@ -25,9 +24,27 @@ export function useSlow(pending: boolean): boolean {
 
 export function SlowNote() {
   return (
-    <p role="status" className="text-sm text-neutral-700">
+    <p role="status" className="text-sm text-muted-foreground">
       This is taking longer than it should. Reload the page and try again.
     </p>
+  );
+}
+
+/** What the form says when an attempt is refused. */
+export function FormError({ message }: { message?: string }) {
+  return (
+    <p role="alert" className="rounded-lg border border-failed-border bg-failed px-3 py-2 text-sm text-failed-foreground">
+      {message}
+    </p>
+  );
+}
+
+/** What the form says when an email is on its way. */
+export function FormSent({ children }: { children: React.ReactNode }) {
+  return (
+    <div role="status" className="rounded-xl border border-done-border bg-done p-4 text-sm leading-relaxed text-done-foreground">
+      {children}
+    </div>
   );
 }
 
@@ -35,16 +52,14 @@ export function SlowNote() {
 export function PasswordField({ value, onChange, isNew }: { value: string; onChange: (v: string) => void; isNew: boolean }) {
   const [shown, setShown] = useState(false);
   return (
-    <div>
+    <div className="space-y-1.5">
       <div className="flex items-baseline justify-between">
-        <label htmlFor="password" className="text-sm font-medium">
-          Password
-        </label>
-        <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown} aria-controls="password" className="text-sm underline">
+        <Label htmlFor="password">Password</Label>
+        <button type="button" onClick={() => setShown(!shown)} aria-pressed={shown} aria-controls="password" className="text-xs font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground">
           {shown ? "Hide" : "Show"}
         </button>
       </div>
-      <input
+      <Input
         id="password"
         name="password"
         type={shown ? "text" : "password"}
@@ -54,10 +69,10 @@ export function PasswordField({ value, onChange, isNew }: { value: string; onCha
         value={value}
         onChange={(e) => onChange(e.target.value)}
         aria-describedby={isNew ? "password-rule" : undefined}
-        className={INPUT}
+        className="h-10"
       />
       {isNew && (
-        <p id="password-rule" className="mt-1 text-xs text-neutral-600">
+        <p id="password-rule" className="text-xs text-muted-foreground">
           At least {PASSWORD_MIN} characters.
         </p>
       )}
@@ -78,21 +93,21 @@ export function PasswordForm({ mode, next }: { mode: "sign_in" | "sign_up"; next
 
   if (state.status === "sent") {
     return (
-      <div role="status" className="rounded border border-green-200 bg-green-50 p-4 text-green-900">
+      <FormSent>
         <p>{state.message}</p>
-        <p className="mt-2 text-sm">
-          <Link className="underline" href={`/login?next=${encodeURIComponent(next)}`}>
+        <p className="mt-2">
+          <Link className="font-medium underline underline-offset-2" href={`/login?next=${encodeURIComponent(next)}`}>
             Go to sign in
           </Link>
         </p>
-      </div>
+      </FormSent>
     );
   }
 
   if (state.status === "confirm" && state.typed && state.suggested) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <p role="alert" className="rounded-xl border border-needs-border bg-needs p-4 text-sm leading-relaxed text-needs-foreground">
           You typed <span className="font-medium">{state.typed}</span>. {state.message} No account has been made yet.
         </p>
         {[state.suggested, state.typed].map((address, i) => (
@@ -101,9 +116,9 @@ export function PasswordForm({ mode, next }: { mode: "sign_in" | "sign_up"; next
             <input type="hidden" name="email" value={address} />
             <input type="hidden" name="password" value={password} />
             <input type="hidden" name="confirmed" value="1" />
-            <button type="submit" disabled={pending} className={i === 0 ? BUTTON : BUTTON_PLAIN}>
+            <Button type="submit" size="lg" variant={i === 0 ? "default" : "outline"} disabled={pending} className="h-auto min-h-11 w-full py-2 whitespace-normal [overflow-wrap:anywhere]">
               {i === 0 ? `Yes, use ${address}` : `No, use ${address}`}
-            </button>
+            </Button>
           </form>
         ))}
       </div>
@@ -113,23 +128,19 @@ export function PasswordForm({ mode, next }: { mode: "sign_in" | "sign_up"; next
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="next" value={next} />
-      <label className="block">
-        <span className="text-sm font-medium">Email</span>
-        <input name="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
-      </label>
+      <div className="space-y-1.5">
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" name="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-10" />
+      </div>
       <PasswordField value={password} onChange={setPassword} isNew={signUp} />
-      {state.status === "error" && (
-        <p role="alert" className="text-sm text-red-700">
-          {state.message}
-        </p>
-      )}
-      <button type="submit" disabled={pending} className={BUTTON}>
+      {state.status === "error" && <FormError message={state.message} />}
+      <Button type="submit" size="lg" disabled={pending} className="w-full">
         {signUp ? (pending ? "Creating your account..." : "Create account") : pending ? "Signing in..." : "Sign in"}
-      </button>
+      </Button>
       {slow && <SlowNote />}
       {!signUp && (
         <p className="text-sm">
-          <Link className="underline" href="/login/forgot">
+          <Link className="link" href="/login/forgot">
             Forgot password?
           </Link>
         </p>

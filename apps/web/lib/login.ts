@@ -101,6 +101,8 @@ export function loginErrorMessage(error: { code?: string; status?: number } | "t
       return "That email address is not accepted. Use a different one.";
     case "signup_disabled":
       return "New accounts are not open right now.";
+    case "reauthentication_needed":
+      return 'For this change you need to have signed in recently. Sign out, then use "Forgot password?" on the sign-in page.';
     case "session_not_found":
       return "That link has run out. Ask for a new link and try again.";
     case "over_email_send_rate_limit":

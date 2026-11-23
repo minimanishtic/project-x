@@ -34,6 +34,8 @@ jobs:
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
       # Browser e2e (BUILD_PLAN 2.9): local stack, local worker, offline demo model.
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      # Against a built site (E2E_BUILD, see playwright.config.ts): every page answers at once, and it is the mode the
+      # redesigned pages were checked in locally (D241). In development mode a page is built on first visit.
+      - run: E2E_BUILD=1 pnpm e2e
       - if: always()
         run: pnpm exec supabase stop --no-backup

@@ -1,16 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
+import { Card } from "@/components/blocks";
 import { ErrorText, usePost } from "@/components/client";
-import { Card } from "@/components/ui";
+import { CHOICE, FIELD_LABEL, HINT, SELECT } from "@/components/form-styles";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function ConfirmProfile({ gateId }: { gateId: string }) {
   const { post, busy, error } = usePost();
   return (
     <div className="space-y-2">
-      <button disabled={busy} onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g1", approved: true })} className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50">
+      <Button size="lg" disabled={busy} onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g1", approved: true })}>
         {busy ? "Confirming..." : "Confirm profile and start"}
-      </button>
+      </Button>
       <ErrorText error={error} />
     </div>
   );
@@ -20,6 +24,25 @@ const REASONS = [
   ["wrong_stage", "Wrong stage"], ["wrong_industry", "Wrong industry"], ["wrong_location", "Wrong location"], ["too_big", "Too big"], ["too_small", "Too small"],
   ["not_interested", "Not interested"], ["already_applied", "Already applied"], ["other", "Other"],
 ] as const;
+
+/** A small press-to-choose button: filled when it is the current choice. */
+function Choice({ on, tone = "plain", onClick, children }: { on: boolean; tone?: "plain" | "approve"; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        !on && "border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+        on && tone === "approve" && "border-done-border bg-done text-done-foreground",
+        on && tone === "plain" && "border-foreground bg-foreground text-background",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 /**
  * Each company's decision sits in its own card, under the evidence it is judged on (Manish, V8 2026-10-30: one list of
@@ -33,30 +56,34 @@ export function ShortlistDecision({ gateId, items }: { gateId: string; items: { 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-neutral-700">Approve the companies you want. For any you skip, pick a reason: it shapes next month&apos;s list.</span>
-        <button type="button" onClick={() => setRejected({})} className="rounded border border-neutral-300 px-2 py-1 text-xs">Approve all</button>
-        <button type="button" onClick={() => setRejected(Object.fromEntries(ids.map((id) => [id, "not_interested"])))} className="rounded border border-neutral-300 px-2 py-1 text-xs">Skip all</button>
+        <span className="text-muted-foreground">Approve the companies you want. For any you skip, pick a reason: it shapes next month&apos;s list.</span>
+        <Button type="button" variant="outline" size="xs" onClick={() => setRejected({})}>Approve all</Button>
+        <Button type="button" variant="outline" size="xs" onClick={() => setRejected(Object.fromEntries(ids.map((id) => [id, "not_interested"])))}>Skip all</Button>
       </div>
       {items.map((c) => (
-        <Card key={c.id} className={rejected[c.id] ? "opacity-60" : ""}>
+        <Card key={c.id} className={cn("transition-opacity", rejected[c.id] && "opacity-60")}>
           {c.body}
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-neutral-100 pt-3 text-sm" aria-label={`Decision for ${c.name}`}>
-            <button type="button" onClick={() => setRejected(({ [c.id]: _, ...rest }) => rest)} className={`rounded px-3 py-1 ${!rejected[c.id] ? "bg-green-700 text-white" : "border border-neutral-300"}`}>Approve</button>
-            <span className="text-xs text-neutral-500">or skip:</span>
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4 text-sm" aria-label={`Decision for ${c.name}`}>
+            <Choice on={!rejected[c.id]} tone="approve" onClick={() => setRejected(({ [c.id]: _, ...rest }) => rest)}>
+              {!rejected[c.id] && <Check className="size-3.5" aria-hidden />}
+              Approve
+            </Choice>
+            <span className="px-1 text-xs text-muted-foreground">or skip:</span>
             {REASONS.map(([v, l]) => (
-              <button key={v} type="button" onClick={() => setRejected((r) => ({ ...r, [c.id]: v }))} className={`rounded px-2 py-1 text-xs ${rejected[c.id] === v ? "bg-neutral-800 text-white" : "border border-neutral-300"}`}>{l}</button>
+              <Choice key={v} on={rejected[c.id] === v} onClick={() => setRejected((r) => ({ ...r, [c.id]: v }))}>{l}</Choice>
             ))}
           </div>
         </Card>
       ))}
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3 shadow">
-        <button
+      <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur">
+        <Button
+          size="lg"
           disabled={busy}
           onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g2", companies: ids.map((id) => (rejected[id] ? { userCompanyId: id, approve: false, reason: rejected[id] } : { userCompanyId: id, approve: true })) })}
-          className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
         >
           {busy ? "Saving..." : `Approve ${ids.length - skipped} and skip ${skipped}`}
-        </button>
+        </Button>
+        <span className="text-sm text-muted-foreground">{ids.length} on this list</span>
         <ErrorText error={error} />
       </div>
     </div>
@@ -68,24 +95,30 @@ export function ProblemDecision({ gateId, problems, selected, version }: { gateI
   const [pick, setPick] = useState(selected ?? problems[0]?.id ?? "");
   const same = pick === selected;
   return (
-    <div className="space-y-3">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">Which problem should your assignment tackle?</legend>
-        {problems.map((p) => (
-          <label key={p.id} className="block text-sm">
-            <input type="radio" name="problem" checked={pick === p.id} onChange={() => setPick(p.id)} /> {p.statement}
-            {p.id === selected && <span className="ml-2 text-xs text-neutral-500">(current assignment)</span>}
-          </label>
-        ))}
+    <div className="space-y-4">
+      <fieldset>
+        <legend className="text-base font-semibold tracking-tight">Which problem should your assignment tackle?</legend>
+        <div className="mt-3 space-y-2">
+          {problems.map((p) => (
+            <label key={p.id} className={cn(CHOICE, "rounded-lg border border-border px-3.5 py-3 transition-colors has-[:checked]:border-primary/50 has-[:checked]:bg-accent")}>
+              <input type="radio" name="problem" checked={pick === p.id} onChange={() => setPick(p.id)} />
+              <span>
+                {p.statement}
+                {p.id === selected && <span className="ml-2 text-xs text-muted-foreground">(current assignment)</span>}
+              </span>
+            </label>
+          ))}
+        </div>
       </fieldset>
       <ErrorText error={error} />
-      <button
+      <Button
+        size="lg"
+        variant={same ? "default" : "outline"}
         disabled={busy}
         onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g3", problemStatementId: pick, assignmentVersion: version, approve: same })}
-        className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
       >
         {same ? "Approve this assignment" : "Rewrite for this problem"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -94,17 +127,20 @@ export function RolesDecision({ gateId, roles }: { gateId: string; roles: { id: 
   const { post, busy, error } = usePost();
   const [chosen, setChosen] = useState<string[]>(roles.map((r) => r.id));
   return (
-    <div className="space-y-3">
-      {roles.map((r) => (
-        <label key={r.id} className="block text-sm">
-          <input type="checkbox" checked={chosen.includes(r.id)} onChange={() => setChosen((c) => (c.includes(r.id) ? c.filter((x) => x !== r.id) : [...c, r.id]))} /> {r.title}
-        </label>
-      ))}
-      <p className="text-xs text-neutral-600">You apply on the company's site yourself. We never submit applications for you.</p>
+    <div className="space-y-4">
+      <p className="text-base font-semibold tracking-tight">Which roles will you apply for?</p>
+      <div className="space-y-2">
+        {roles.map((r) => (
+          <label key={r.id} className={CHOICE}>
+            <input type="checkbox" checked={chosen.includes(r.id)} onChange={() => setChosen((c) => (c.includes(r.id) ? c.filter((x) => x !== r.id) : [...c, r.id]))} /> <span>{r.title}</span>
+          </label>
+        ))}
+      </div>
+      <p className={HINT}>You apply on the company&apos;s site yourself. We never submit applications for you.</p>
       <ErrorText error={error} />
-      <button disabled={busy} onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g4", roleIds: chosen, cvApproved: true })} className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50">
+      <Button size="lg" disabled={busy} onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g4", roleIds: chosen, cvApproved: true })}>
         Approve CVs and continue
-      </button>
+      </Button>
     </div>
   );
 }
@@ -114,20 +150,23 @@ export function EmailsDecision({ gateId, messages, linkedin = false }: { gateId:
   const { post, busy, error } = usePost();
   const [skip, setSkip] = useState<string[]>([]);
   return (
-    <div className="space-y-3">
-      {messages.map((m) => (
-        <label key={m.id} className="block text-sm">
-          <input type="checkbox" checked={!skip.includes(m.id)} onChange={() => setSkip((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))} /> {linkedin ? "Write to" : "Send to"} {m.to}
-        </label>
-      ))}
+    <div className="space-y-4">
+      <p className="text-base font-semibold tracking-tight">{linkedin ? "Who will you write to?" : "Which emails do you approve?"}</p>
+      <div className="space-y-2">
+        {messages.map((m) => (
+          <label key={m.id} className={CHOICE}>
+            <input type="checkbox" checked={!skip.includes(m.id)} onChange={() => setSkip((s) => (s.includes(m.id) ? s.filter((x) => x !== m.id) : [...s, m.id]))} /> <span>{linkedin ? "Write to" : "Send to"} {m.to}</span>
+          </label>
+        ))}
+      </div>
       <ErrorText error={error} />
-      <button
+      <Button
+        size="lg"
         disabled={busy}
         onClick={() => void post(`/api/gates/${gateId}/decision`, { kind: "g5", messages: messages.map((m) => ({ messageId: m.id, action: skip.includes(m.id) ? "skip" : "approve" })) })}
-        className="rounded bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50"
       >
         Approve {messages.length - skip.length} {linkedin ? "invitation(s)" : "email(s)"}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -143,7 +182,7 @@ export function SendTools({ id, status, gmail = false, linkedin = false }: { id:
       <div className="space-y-2">
         <ReplyButtons id={id} />
         {!linkedin && (
-          <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/bounce`)} className="text-xs text-neutral-600 underline">
+          <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/bounce`)} className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground">
             It bounced
           </button>
         )}
@@ -151,32 +190,35 @@ export function SendTools({ id, status, gmail = false, linkedin = false }: { id:
       </div>
     );
   }
-  if (status === "bounced") return <p className="text-sm text-neutral-700">Bounced. We will not email this address again.</p>;
-  if (status === "sending") return <p role="status" className="text-sm text-neutral-700">Sending from your Gmail now.</p>;
+  if (status === "bounced") return <p className="text-sm text-muted-foreground">Bounced. We will not email this address again.</p>;
+  if (status === "sending") return <p role="status" className="text-sm text-running-foreground">Sending from your Gmail now.</p>;
   return (
-    <div className="space-y-1">
+    <div className="space-y-2">
       {status === "send_unknown" ? (
-        <p className="text-sm text-amber-800">We are not sure this email went out. Check the Sent folder in Gmail. If it is there, confirm below. If not, send it yourself. We will not send it again on our own.</p>
+        <p className="rounded-lg border border-needs-border bg-needs px-3 py-2 text-sm text-needs-foreground">We are not sure this email went out. Check the Sent folder in Gmail. If it is there, confirm below. If not, send it yourself. We will not send it again on our own.</p>
       ) : gmail ? (
-        <p className="text-sm text-neutral-700">Queued: sends from your Gmail on a weekday between 9:00 and 17:00 in the recipient&apos;s time zone. You can also send it yourself now.</p>
+        <p className="text-sm text-muted-foreground">Queued: sends from your Gmail on a weekday between 9:00 and 17:00 in the recipient&apos;s time zone. You can also send it yourself now.</p>
       ) : null}
-      <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/mark-sent`)} className="rounded bg-green-700 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+      <Button size="sm" disabled={busy} onClick={() => void post(`/api/outreach/${id}/mark-sent`)}>
+        <Check aria-hidden />
         {status === "send_unknown" ? "It was sent" : "I sent it"}
-      </button>
+      </Button>
       <ErrorText error={error} />
     </div>
   );
 }
 
+const REPLIES = [["interested", "Interested"], ["not_now", "Not now"], ["referral", "Referral"], ["no", "No"]] as const;
+
 export function ReplyButtons({ id }: { id: string }) {
   const { post, error } = usePost();
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span>Got a reply?</span>
-      {(["interested", "not_now", "referral", "no"] as const).map((t) => (
-        <button key={t} onClick={() => void post(`/api/replies/${id}`, { type: t })} className="rounded border border-neutral-300 px-2 py-1 text-xs">
-          {t.replace("_", " ")}
-        </button>
+      <span className={FIELD_LABEL}>Got a reply?</span>
+      {REPLIES.map(([t, label]) => (
+        <Button key={t} variant="outline" size="xs" onClick={() => void post(`/api/replies/${id}`, { type: t })}>
+          {label}
+        </Button>
       ))}
       <ErrorText error={error} />
     </div>
@@ -191,9 +233,9 @@ export function SaidNo({ id }: { id: string }) {
   const { post, busy, error } = usePost();
   return (
     <div>
-      <button type="button" disabled={busy} onClick={() => void post(`/api/replies/${id}`, { type: "no" })} className="text-xs text-neutral-600 underline disabled:opacity-50">
+      <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void post(`/api/replies/${id}`, { type: "no" })} className="text-muted-foreground">
         They said no
-      </button>
+      </Button>
       <ErrorText error={error} />
     </div>
   );
@@ -203,9 +245,9 @@ export function ConfirmFollowUp({ id, label = "No reply yet: show follow-up" }: 
   const { post, busy, error } = usePost();
   return (
     <div>
-      <button disabled={busy} onClick={() => void post(`/api/followups/${id}/confirm`)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">
+      <Button variant="outline" size="sm" disabled={busy} onClick={() => void post(`/api/followups/${id}/confirm`)}>
         {label}
-      </button>
+      </Button>
       <ErrorText error={error} />
     </div>
   );
@@ -214,12 +256,12 @@ export function ConfirmFollowUp({ id, label = "No reply yet: show follow-up" }: 
 export function ApplicationStatus({ userCompanyId, roleId, current }: { userCompanyId: string; roleId: string; current: string | null }) {
   const { post, error } = usePost();
   return (
-    <label className="text-sm">
-      Application:{" "}
+    <label className="inline-flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted-foreground">Application:</span>
       <select
         defaultValue={current ?? ""}
         onChange={(e) => e.target.value && void post("/api/applications", { userCompanyId, roleId, status: e.target.value })}
-        className="rounded border border-neutral-300 px-1 py-0.5"
+        className={cn(SELECT, "h-8")}
       >
         <option value="">Not applied</option>
         <option value="applied">Applied</option>

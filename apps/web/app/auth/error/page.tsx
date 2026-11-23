@@ -1,20 +1,17 @@
-import Link from "next/link";
+import { AuthPage } from "@/app/login/auth-page";
+import { ButtonLink } from "@/components/blocks";
 
 export default function AuthErrorPage() {
   return (
-    <main className="mx-auto max-w-md px-4 py-16">
-      <h1 className="text-2xl font-semibold">That did not work</h1>
-      <p className="mt-3 text-neutral-700">
-        A link from one of our emails works once and expires after an hour. Sign in, or ask for a new link to set your password.
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/login" className="inline-block rounded bg-neutral-900 px-4 py-2 text-white">
+    <AuthPage title="That did not work" sub="A link from one of our emails works once and expires after an hour. Sign in, or ask for a new link to set your password.">
+      <div className="mt-8 flex flex-wrap gap-3">
+        <ButtonLink href="/login" size="lg">
           Sign in
-        </Link>
-        <Link href="/login/forgot" className="inline-block rounded border border-neutral-300 px-4 py-2">
+        </ButtonLink>
+        <ButtonLink href="/login/forgot" size="lg" variant="outline">
           Set a new password
-        </Link>
+        </ButtonLink>
       </div>
-    </main>
+    </AuthPage>
   );
 }

@@ -13,9 +13,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <GoogleChoice next={next} />
         <PasswordForm mode="sign_in" next={next} />
       </div>
-      <p className="mt-8 text-sm text-neutral-700">
+      <p className="mt-8 text-sm text-muted-foreground">
         New here?{" "}
-        <Link className="underline" href={`/signup?next=${encodeURIComponent(next)}`}>
+        <Link className="link" href={`/signup?next=${encodeURIComponent(next)}`}>
           Create an account
         </Link>
       </p>

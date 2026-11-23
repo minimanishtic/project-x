@@ -5,9 +5,9 @@ export default function TermsPage() {
   return (
     <>
       <SiteHeader />
-      <main className="prose mx-auto max-w-2xl px-4 py-16">
+      <main className="mx-auto max-w-2xl px-4 py-16 leading-relaxed sm:px-6 [&_h2]:tracking-tight [&_p]:text-muted-foreground">
         <DraftBanner what="legal review and final copy" />
-        <h1 className="text-3xl font-semibold">Terms of service</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Terms of service</h1>
         <h2 className="mt-8 text-xl font-semibold">No placement or interview guarantee</h2>
         <p className="mt-2">
           {PRODUCT_NAME} helps you research companies, prepare work samples and draft outreach. We do not guarantee replies,

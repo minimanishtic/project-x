@@ -1,15 +1,20 @@
 import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
 import { PRODUCT_NAME } from "@app/core/config";
 import { serverEnv } from "@app/core/env";
 import { engineLanes, loadBundledEngine } from "@app/engines";
 import { LAUNCH_FUNCTION } from "@app/schemas";
 import type { CanonicalCv, Preferences } from "@app/schemas";
+import { AccountMenu } from "@/components/account-menu";
+import { Callout, PageTitle } from "@/components/blocks";
+import { Wordmark } from "@/components/brand";
 import { AutoRefresh } from "@/components/client";
-import { Card, PageTitle } from "@/components/ui";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { hasActiveSubscription } from "@/lib/billing";
 import { currentCampaign } from "@/lib/data";
+import { cn } from "@/lib/utils";
 import { TimezoneCapture } from "../app/settings/settings-client";
 import { CvEditor, CvUpload, PayButton, PreferencesForm, StartButton, Waitlist } from "./onboarding-steps";
 import { found, must } from "@app/integrations/db";
@@ -35,70 +40,101 @@ export default async function Onboarding() {
   const fn = LAUNCH_FUNCTION;
   const lanes = engineLanes(loadBundledEngine(fn).config);
 
+  const hasCv = !!cv && p?.cv_status === "parsed";
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-4 py-10">
-      <PageTitle title="Set up your search" sub="Four short steps. You can change your preferences later." />
+    <div className="min-h-screen">
+      <header className="border-b border-border bg-background">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-4 px-4 text-sm">
+          <Wordmark href="/onboarding" />
+          <AccountMenu email={user.email} />
+        </div>
+      </header>
+      <main className="mx-auto max-w-2xl space-y-5 px-4 py-10">
+        <PageTitle title="Set up your search" sub="Four short steps. You can change your preferences later." />
 
-      <Card>
-        <h2 className="font-semibold">1. Subscription</h2>
-        {paid ? (
-          <p className="mt-2 text-sm text-green-800">Active. Cancel anytime from settings.</p>
-        ) : confirming ? (
-          <AutoRefresh>
-            <p className="mt-2 text-sm text-blue-800">Payment received. We are confirming it with the payment provider. This page updates on its own, usually within a few minutes. You do not need to pay again.</p>
-          </AutoRefresh>
-        ) : (
-          <div className="mt-3"><PayButton localTest={localTest} /></div>
-        )}
-        <p className="mt-2 text-xs text-neutral-500">$99 a month. We do not guarantee interviews or job offers.</p>
-      </Card>
+        <Step n={1} title="Subscription" state={paid ? "done" : "current"}>
+          {paid ? (
+            <p className="flex items-center gap-2 text-sm font-medium text-done-foreground">
+              <Check className="size-4" aria-hidden />
+              Active. Cancel anytime from settings.
+            </p>
+          ) : confirming ? (
+            <AutoRefresh>
+              <Callout tone="running" role="status">Payment received. We are confirming it with the payment provider. This page updates on its own, usually within a few minutes. You do not need to pay again.</Callout>
+            </AutoRefresh>
+          ) : (
+            <PayButton localTest={localTest} />
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">$99 a month. We do not guarantee interviews or job offers.</p>
+        </Step>
 
-      {paid && (
-        <Card>
-          <h2 className="font-semibold">2. Your CV</h2>
+        <Step n={2} title="Your CV" state={!paid ? "locked" : hasCv ? "done" : "current"} locked="After you subscribe.">
           {p?.cv_status === "parsing" && (
             <AutoRefresh>
-              <p className="mt-2 text-sm text-blue-800">Running: reading your CV. This takes under a minute.</p>
+              <Callout tone="running" role="status">Running: reading your CV. This takes under a minute.</Callout>
             </AutoRefresh>
           )}
-          {p?.cv_status === "failed" && <p className="mt-2 text-sm text-red-700">{p.cv_error}</p>}
+          {p?.cv_status === "failed" && <Callout tone="failed" role="alert">{p.cv_error}</Callout>}
           {(!cv || p?.cv_status === "failed") && p?.cv_status !== "parsing" && <div className="mt-3"><CvUpload /></div>}
           {cv && p?.cv_status === "parsed" && (
-            <div className="mt-3 text-sm">
-              <p className="font-medium">{cv.name}{cv.headline ? `, ${cv.headline}` : ""}</p>
-              <ul className="mt-2 space-y-2">
-                {cv.roles.map((r) => (
-                  <li key={r.id}>
-                    <span className="font-medium">{r.title}, {r.employer}</span> <span className="text-neutral-500">{r.start} to {r.end}</span>
-                    <ul className="list-disc pl-5 text-neutral-700">{r.bullets.map((b) => <li key={b.id}>{b.text}</li>)}</ul>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-neutral-600">This is what we will work from. Fix anything we read wrong, or upload a new file.</p>
-              <div className="mt-2 flex flex-wrap gap-3"><CvEditor headline={cv.headline} roles={cv.roles} /></div>
-              <div className="mt-2"><CvUpload /></div>
+            <div className="text-sm">
+              <div className="rounded-lg border border-border bg-muted/40 p-4">
+                <p className="font-medium">{cv.name}{cv.headline ? `, ${cv.headline}` : ""}</p>
+                <ul className="mt-3 space-y-3">
+                  {cv.roles.map((r) => (
+                    <li key={r.id}>
+                      <span className="font-medium">{r.title}, {r.employer}</span> <span className="text-muted-foreground">{r.start} to {r.end}</span>
+                      <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed text-muted-foreground">{r.bullets.map((b) => <li key={b.id}>{b.text}</li>)}</ul>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="mt-3 text-muted-foreground">This is what we will work from. Fix anything we read wrong, or upload a new file.</p>
+              <div className="mt-3 flex flex-wrap gap-3"><CvEditor headline={cv.headline} roles={cv.roles} /></div>
+              <div className="mt-3"><CvUpload /></div>
             </div>
           )}
-        </Card>
-      )}
+        </Step>
 
-      {paid && cv && (
-        <Card>
-          <h2 className="font-semibold">3. Function and preferences</h2>
-          <p className="mt-1 text-sm text-neutral-600">Function: product marketing and demand generation, US B2B SaaS.</p>
-          <div className="mt-1"><Waitlist /></div>
-          <div className="mt-3"><PreferencesForm initial={prefs} fn={fn} lanes={lanes} /></div>
-        </Card>
-      )}
+        <Step n={3} title="Function and preferences" state={!(paid && cv) ? "locked" : hasPrefs ? "done" : "current"} locked="After we have read your CV.">
+          <p className="text-sm text-muted-foreground">Function: product marketing and demand generation, US B2B SaaS.</p>
+          <div className="mt-2"><Waitlist /></div>
+          <div className="mt-5 border-t border-border pt-5"><PreferencesForm initial={prefs} fn={fn} lanes={lanes} /></div>
+        </Step>
 
-      {paid && cv && hasPrefs && (
-        <Card>
-          <h2 className="font-semibold">4. Start</h2>
-          <p className="mt-1 text-sm text-neutral-700">You will confirm your profile once more, then we start finding companies. {PRODUCT_NAME} never sends outreach. Only you do.</p>
-          <div className="mt-3"><StartButton /></div>
-        </Card>
-      )}
-      <TimezoneCapture saved={p?.timezone ?? null} />
-    </main>
+        <Step n={4} title="Start" state={!(paid && cv && hasPrefs) ? "locked" : "current"} locked="After you save your preferences.">
+          <p className="text-sm leading-relaxed text-muted-foreground">You will confirm your profile once more, then we start finding companies. {PRODUCT_NAME} never sends outreach. Only you do.</p>
+          <div className="mt-4"><StartButton /></div>
+        </Step>
+        <TimezoneCapture saved={p?.timezone ?? null} />
+      </main>
+    </div>
+  );
+}
+
+/**
+ * One of the four setup steps. A step that cannot be done yet is shown dimmed with what it waits for, so the whole
+ * path is visible from the start; its contents are not rendered.
+ */
+function Step({ n, title, state, locked, children }: { n: number; title: string; state: "done" | "current" | "locked"; locked?: string; children: ReactNode }) {
+  return (
+    <section aria-label={`Step ${n}: ${title}`} className={cn("rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6", state === "locked" && "bg-card/50 shadow-none")}>
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className={cn(
+            "inline-flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+            state === "done" && "bg-done text-done-foreground",
+            state === "current" && "bg-primary text-primary-foreground",
+            state === "locked" && "bg-muted text-muted-foreground",
+          )}
+        >
+          {state === "done" ? <Check className="size-4" /> : n}
+        </span>
+        <h2 className={cn("font-semibold tracking-tight", state === "locked" && "text-muted-foreground")}>{title}</h2>
+        {state === "locked" && locked && <span className="ml-auto text-xs text-muted-foreground">{locked}</span>}
+      </div>
+      {state !== "locked" && <div className="mt-4">{children}</div>}
+    </section>
   );
 }

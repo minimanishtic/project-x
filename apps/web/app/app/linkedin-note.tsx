@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { ErrorText, usePost } from "@/components/client";
+import { Button } from "@/components/ui/button";
 
 /** Why the note is a choice. Shown in the tooltip and under the account question. */
 export const NOTE_WHY =
@@ -23,14 +24,14 @@ export function Tooltip({ text }: { text: string }) {
         aria-describedby={id}
         aria-expanded={pinned}
         onClick={() => setPinned((p) => !p)}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-neutral-400 text-xs text-neutral-700"
+        className="inline-flex size-5 items-center justify-center rounded-full border border-input bg-card text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         ?
       </button>
       <span
         id={id}
         role="tooltip"
-        className={`absolute left-0 top-full z-10 mt-1 w-72 max-w-full rounded border border-neutral-300 bg-white p-3 text-xs text-neutral-800 shadow ${pinned ? "block" : "hidden group-focus-within:block group-hover:block"}`}
+        className={`absolute left-0 top-full z-10 mt-1.5 w-72 max-w-full rounded-lg border border-border bg-popover p-3 text-xs leading-relaxed text-popover-foreground shadow-md ${pinned ? "block" : "hidden group-focus-within:block group-hover:block"}`}
       >
         {text}
       </span>
@@ -45,10 +46,10 @@ export function LinkedInPlanChoice({ plan }: { plan: "free" | "premium" | null }
   const choose = (p: "free" | "premium") => void post("/api/profile/linkedin-plan", { plan: p }, () => setChanging(false));
   if (plan && !changing) {
     return (
-      <p className="text-sm text-neutral-700">
-        Your LinkedIn account: <span className="font-medium">{plan === "premium" ? "Premium" : "Free"}</span>.{" "}
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Your LinkedIn account: <span className="font-medium text-foreground">{plan === "premium" ? "Premium" : "Free"}</span>.{" "}
         {plan === "premium" ? "Invitations go with a note unless you untick it." : "Invitations go without a note unless you tick it."}{" "}
-        <button type="button" onClick={() => setChanging(true)} className="underline">
+        <button type="button" onClick={() => setChanging(true)} className="link">
           Change
         </button>
       </p>
@@ -56,17 +57,17 @@ export function LinkedInPlanChoice({ plan }: { plan: "free" | "premium" | null }
   }
   return (
     <div role="group" aria-label="Your LinkedIn account" className="space-y-2">
-      <p className="font-medium">Is your LinkedIn account free or Premium?</p>
-      <p className="text-sm text-neutral-700">
+      <p className="font-semibold tracking-tight">Is your LinkedIn account free or Premium?</p>
+      <p className="text-sm leading-relaxed text-muted-foreground">
         A free account can add a note to only a few invitations a month; Premium can add one to every invitation. We use your answer to decide which invitations start with a note. You can change each one.
       </p>
       <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={() => choose("free")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => choose("free")}>
           Free
-        </button>
-        <button type="button" disabled={busy} onClick={() => choose("premium")} className="rounded border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50">
+        </Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => choose("premium")}>
           Premium
-        </button>
+        </Button>
       </div>
       <ErrorText error={error} />
     </div>

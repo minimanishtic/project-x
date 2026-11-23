@@ -11,6 +11,28 @@ export async function createAccount(page: Page, email: string, password = E2E_PA
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
+  // On a busy machine the local sign-in service can take longer than the form's 15 second limit, and the form then
+  // says so (2026-11-23). The account may or may not exist by then: sign in, and if that is refused make it again.
+  const slow = page.getByRole("main").getByRole("alert").filter({ hasText: "taking too long" });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const landed = await Promise.race([
+      page.waitForURL(/\/onboarding/, { timeout: 60_000 }).then(() => true),
+      slow.waitFor({ timeout: 60_000 }).then(() => false),
+    ]);
+    if (landed) return;
+    await signIn(page, email, password);
+    const refused = page.getByRole("main").getByRole("alert").filter({ hasText: "do not match" });
+    const inNow = await Promise.race([
+      page.waitForURL(/\/onboarding/, { timeout: 60_000 }).then(() => true),
+      refused.waitFor({ timeout: 60_000 }).then(() => false),
+      slow.waitFor({ timeout: 60_000 }).then(() => false),
+    ]);
+    if (inNow) return;
+    await page.goto("/signup");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Create account" }).click();
+  }
   await expect(page).toHaveURL(/\/onboarding/);
 }
 
@@ -38,4 +60,20 @@ export async function emailLink(to: string): Promise<string> {
     await new Promise((r) => setTimeout(r, 500));
   }
   throw new Error("no email with a link");
+}
+
+/**
+ * Saves a picture of the whole page at desktop and at phone width when SCREENS names a folder; otherwise does nothing.
+ * For looking at every screen after a design change: `SCREENS=/some/folder pnpm e2e`.
+ * The text cursor is left alone: hiding it writes a style onto every field, and on a page that is still loading React
+ * then reports that the field does not match what the server sent.
+ */
+export async function shot(page: Page, name: string) {
+  const dir = process.env.SCREENS;
+  if (!dir) return;
+  const size = page.viewportSize();
+  await page.screenshot({ path: `${dir}/${name}-desktop.png`, fullPage: true, caret: "initial" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${dir}/${name}-phone.png`, fullPage: true, caret: "initial" });
+  if (size) await page.setViewportSize(size);
 }

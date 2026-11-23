@@ -1,32 +1,40 @@
-import Link from "next/link";
+import { Check } from "lucide-react";
 import { COMPANIES_PER_CYCLE, PRICE_USD_MONTHLY } from "@app/core/config";
+import { ButtonLink } from "@/components/blocks";
 import { DraftBanner, SiteFooter, SiteHeader } from "@/components/site-header";
 
 export default function PricingPage() {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-2xl px-4 py-16">
+      <main className="mx-auto max-w-2xl px-4 py-16 sm:px-6">
         <DraftBanner what="founder copy" />
-        <h1 className="text-3xl font-semibold">Pricing</h1>
-        <div className="mt-8 rounded border border-neutral-200 p-6">
-          <p className="text-4xl font-semibold">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Pricing</h1>
+        <div className="mt-8 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+          <p className="text-5xl font-semibold tracking-tight">
             ${PRICE_USD_MONTHLY}
-            <span className="text-base font-normal text-neutral-600"> per month, billed in USD</span>
+            <span className="text-base font-normal tracking-normal text-muted-foreground"> per month, billed in USD</span>
           </p>
-          <ul className="mt-6 space-y-2 text-neutral-800">
-            <li>{COMPANIES_PER_CYCLE} researched companies per month</li>
-            <li>A proof-of-work brief for each approved company</li>
-            <li>Tailored CV per selected role, with no invented facts</li>
-            <li>Outreach drafts to up to 2 people per company, plus 2 follow-ups</li>
-            <li>Cancel anytime</li>
+          <ul className="mt-8 space-y-3">
+            {[
+              `${COMPANIES_PER_CYCLE} researched companies per month`,
+              "A proof-of-work brief for each approved company",
+              "Tailored CV per selected role, with no invented facts",
+              "Outreach drafts to up to 2 people per company, plus 2 follow-ups",
+              "Cancel anytime",
+            ].map((t) => (
+              <li key={t} className="flex items-start gap-3">
+                <Check className="mt-1 size-4 shrink-0 text-done-foreground" aria-hidden />
+                {t}
+              </li>
+            ))}
           </ul>
-          <p className="mt-6 text-sm text-neutral-600">
+          <p className="mt-8 text-sm leading-relaxed text-muted-foreground">
             Pay by Visa or Mastercard. Available for jobs in the US. We do not guarantee interviews or job offers.
           </p>
-          <Link href="/signup" className="mt-6 inline-block rounded bg-neutral-900 px-5 py-3 text-white">
+          <ButtonLink href="/signup" size="lg" className="mt-6">
             Start
-          </Link>
+          </ButtonLink>
         </div>
       </main>
       <SiteFooter />

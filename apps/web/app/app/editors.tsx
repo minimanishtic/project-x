@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { ErrorText, usePost } from "@/components/client";
+import { CHOICE, FIELD_LABEL } from "@/components/form-styles";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { ASSIGNMENT_LAYOUTS, countWords, sectionWords, type AssignmentLayout, type AssignmentLimits } from "@app/schemas";
 
 export function AssignmentEditor({ id, layout = "one_page", slots, note, headings, limits }: { id: string; layout?: AssignmentLayout; slots: Record<string, string>; note?: string; headings?: Record<string, string>; limits?: AssignmentLimits }) {
@@ -15,34 +20,34 @@ export function AssignmentEditor({ id, layout = "one_page", slots, note, heading
   const words = sectionWords(layout, draft);
   const noteWords = countWords(n);
   const tooLong = words > lim.max_words || (layout === "kb_brief" && !!lim.note_max_words && noteWords > lim.note_max_words);
-  if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Edit assignment</button>;
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Pencil aria-hidden />Edit assignment</Button>;
   return (
-    <div className="space-y-3">
+    <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-4 sm:p-5">
       {sections.map((s) => (
-        <label key={s.key} className="block text-sm">
-          <span className="font-medium">{s.label}</span>
+        <label key={s.key} className="flex flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{s.label}</span>
           {heads[s.key] !== undefined && (
-            <input value={heads[s.key]} onChange={(e) => setHeads({ ...heads, [s.key]: e.target.value })} aria-label={`${s.label} heading`} placeholder="Heading: state the point" className="mt-1 w-full rounded border border-neutral-300 p-1.5 font-medium" />
+            <Input value={heads[s.key]} onChange={(e) => setHeads({ ...heads, [s.key]: e.target.value })} aria-label={`${s.label} heading`} placeholder="Heading: state the point" className="font-medium" />
           )}
-          <textarea value={draft[s.key] ?? ""} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} rows={s.rows} className="mt-1 w-full rounded border border-neutral-300 p-2" />
+          <Textarea value={draft[s.key] ?? ""} onChange={(e) => setDraft({ ...draft, [s.key]: e.target.value })} rows={s.rows} />
         </label>
       ))}
-      <p className={`text-xs ${words > lim.max_words ? "text-red-700" : lim.min_words && words < lim.min_words ? "text-amber-800" : "text-neutral-500"}`}>
+      <p className={`text-xs tabular-nums ${words > lim.max_words ? "font-medium text-destructive" : lim.min_words && words < lim.min_words ? "text-needs-foreground" : "text-muted-foreground"}`}>
         {lim.min_words ? `${words} words. Aim for ${lim.min_words} to ${lim.max_words}.` : `${words} of ${lim.max_words} words`}
       </p>
       {layout === "kb_brief" && (
-        <label className="block text-sm">
-          <span className="font-medium">Note sent with the brief</span>
-          <textarea value={n} onChange={(e) => setN(e.target.value)} rows={4} className="mt-1 w-full rounded border border-neutral-300 p-2" />
-          {lim.note_max_words && <span className={`text-xs ${noteWords > lim.note_max_words ? "text-red-700" : "text-neutral-500"}`}>{noteWords} of {lim.note_max_words} words</span>}
+        <label className="flex flex-col gap-1.5">
+          <span className={FIELD_LABEL}>Note sent with the brief</span>
+          <Textarea value={n} onChange={(e) => setN(e.target.value)} rows={4} />
+          {lim.note_max_words && <span className={`text-xs tabular-nums ${noteWords > lim.note_max_words ? "font-medium text-destructive" : "text-muted-foreground"}`}>{noteWords} of {lim.note_max_words} words</span>}
         </label>
       )}
       <ErrorText error={error} />
       <div className="flex gap-2">
-        <button disabled={busy || tooLong} onClick={() => void post(`/api/assignments/${id}/edit`, layout === "kb_brief" ? { slots: draft, note: n, headings: heads } : { slots: draft }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50">
+        <Button disabled={busy || tooLong} onClick={() => void post(`/api/assignments/${id}/edit`, layout === "kb_brief" ? { slots: draft, note: n, headings: heads } : { slots: draft }, () => setOpen(false))}>
           {busy ? "Saving..." : "Save new version"}
-        </button>
-        <button onClick={() => setOpen(false)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Cancel</button>
+        </Button>
+        <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
       </div>
     </div>
   );
@@ -53,15 +58,18 @@ export function EmailEditor({ id, subject, body }: { id: string; subject: string
   const [s, setS] = useState(subject);
   const [b, setB] = useState(body);
   const { post, busy, error } = usePost();
-  if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Edit</button>;
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Pencil aria-hidden />Edit</Button>;
   return (
     <div className="mt-2 space-y-2">
-      <input value={s} onChange={(e) => setS(e.target.value)} className="w-full rounded border border-neutral-300 p-1.5 text-sm" />
-      <textarea value={b} onChange={(e) => setB(e.target.value)} rows={8} className="w-full rounded border border-neutral-300 p-2 text-sm" />
+      <Input value={s} onChange={(e) => setS(e.target.value)} aria-label="Subject" />
+      <Textarea value={b} onChange={(e) => setB(e.target.value)} rows={8} aria-label="Message" />
       <ErrorText error={error} />
-      <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: s, body: b }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white">
-        Save
-      </button>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: s, body: b }, () => setOpen(false))}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </div>
   );
 }
@@ -71,16 +79,19 @@ export function LinkedInEditor({ id, body, max }: { id: string; body: string; ma
   const [open, setOpen] = useState(false);
   const [b, setB] = useState(body);
   const { post, busy, error } = usePost();
-  if (!open) return <button onClick={() => setOpen(true)} className="rounded border border-neutral-300 px-3 py-1.5 text-sm">Edit</button>;
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}><Pencil aria-hidden />Edit</Button>;
   const n = [...b.trim()].length;
   return (
     <div className="mt-2 space-y-2">
-      <textarea value={b} onChange={(e) => setB(e.target.value)} rows={5} className="w-full rounded border border-neutral-300 p-2 text-sm" />
-      {max !== undefined && <p className={`text-xs ${n > max ? "text-amber-800" : "text-neutral-600"}`}>{n} of {max} characters</p>}
+      <Textarea value={b} onChange={(e) => setB(e.target.value)} rows={5} aria-label="Message" />
+      {max !== undefined && <p className={`text-xs tabular-nums ${n > max ? "font-medium text-needs-foreground" : "text-muted-foreground"}`}>{n} of {max} characters</p>}
       <ErrorText error={error} />
-      <button disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: "", body: b }, () => setOpen(false))} className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white">
-        Save
-      </button>
+      <div className="flex gap-2">
+        <Button size="sm" disabled={busy} onClick={() => void post(`/api/outreach/${id}/edit`, { subject: "", body: b }, () => setOpen(false))}>
+          Save
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+      </div>
     </div>
   );
 }
@@ -88,10 +99,10 @@ export function LinkedInEditor({ id, body, max }: { id: string; body: string; ma
 export function Checklist({ items }: { items: string[] }) {
   const [done, setDone] = useState<number[]>([]);
   return (
-    <ul className="space-y-1 text-sm">
+    <ul className="space-y-2.5">
       {items.map((t, i) => (
         <li key={i}>
-          <label><input type="checkbox" checked={done.includes(i)} onChange={() => setDone((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))} /> {t}</label>
+          <label className={CHOICE}><input type="checkbox" checked={done.includes(i)} onChange={() => setDone((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i]))} /> <span className={done.includes(i) ? "text-muted-foreground line-through" : undefined}>{t}</span></label>
         </li>
       ))}
     </ul>

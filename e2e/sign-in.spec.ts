@@ -2,7 +2,7 @@
 // The first test walks the steps that ended on the top-level error page on staging on 2026-11-21 ("Something went
 // wrong", Q68): signed in as one account, open the home page, follow "Start", sign out, then use another account.
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_PASSWORD, createAccount, emailLink, signIn } from "./helpers";
+import { E2E_PASSWORD, createAccount, emailLink, shot, signIn } from "./helpers";
 
 const stamp = Date.now();
 
@@ -22,6 +22,13 @@ test("a new account is signed in at once; sign out, then make and use another ac
   const problems = watch(page);
   const first = `e2e-signin-a-${stamp}@test.local`;
   const second = `e2e-signin-b-${stamp}@test.local`;
+
+  if (process.env.SCREENS) {
+    for (const [path, name] of [["/", "01-home"], ["/pricing", "01-pricing"], ["/signup", "02-create-account"], ["/login", "02-sign-in"], ["/login/forgot", "02-forgot-password"]] as const) {
+      await page.goto(path);
+      await shot(page, name);
+    }
+  }
 
   // No email step: the new account lands on onboarding.
   await createAccount(page, first);
@@ -93,6 +100,7 @@ test("a mistyped address asks before an account is made", async ({ page }) => {
   await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText(`Did you mean ${meant}?`)).toBeVisible();
+  await shot(page, "02-create-account-did-you-mean");
   await expect(page.getByText("No account has been made yet.")).toBeVisible();
   await page.getByRole("button", { name: `Yes, use ${meant}` }).click();
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
@@ -140,6 +148,7 @@ test("forgot password: the emailed link, opened in another browser, sets a new p
   await expect(elsewhere.getByText("That did not work")).toHaveCount(0);
   await expect(elsewhere).toHaveURL(/\/auth\/new-password/);
   await expect(elsewhere.getByText(`For ${who}.`)).toBeVisible();
+  await shot(elsewhere, "02-choose-new-password");
   await elsewhere.getByLabel("Password", { exact: true }).fill(fresh);
   await elsewhere.getByRole("button", { name: "Save password" }).click();
   await expect(elsewhere).toHaveURL(/\/onboarding/);

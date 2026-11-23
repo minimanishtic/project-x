@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Check, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /** POSTs JSON, shows errors, refreshes the page on success. */
 export function usePost() {
@@ -31,7 +33,7 @@ export function usePost() {
 
 export function ErrorText({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="text-sm text-red-700">
+    <p role="alert" className="text-sm font-medium text-destructive">
       {error}
     </p>
   ) : null;
@@ -50,16 +52,18 @@ export function AutoRefresh({ seconds = 3, children }: { seconds?: number; child
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="sm"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
-      className="rounded border border-neutral-300 px-3 py-1.5 text-sm"
     >
+      {done ? <Check aria-hidden /> : <Copy aria-hidden />}
       {done ? "Copied" : label}
-    </button>
+    </Button>
   );
 }

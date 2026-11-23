@@ -1,1 +1,134 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+  The look of the product lives in this file (D241): colours, type and corner radius. A later brand changes the values
+  under :root and nothing else. Light only: the dark variant is kept so the kit's components compile, and is never on.
+*/
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  /* The five states a user sees (CLAUDE.md: every async state is visible). Each has a soft fill, a text colour and a line. */
+  --color-needs: var(--needs);
+  --color-needs-foreground: var(--needs-foreground);
+  --color-needs-border: var(--needs-border);
+  --color-running: var(--running);
+  --color-running-foreground: var(--running-foreground);
+  --color-running-border: var(--running-border);
+  --color-done: var(--done);
+  --color-done-foreground: var(--done-foreground);
+  --color-done-border: var(--done-border);
+  --color-failed: var(--failed);
+  --color-failed-foreground: var(--failed-foreground);
+  --color-failed-border: var(--failed-border);
+  --color-idle: var(--idle);
+  --color-idle-foreground: var(--idle-foreground);
+  --color-idle-border: var(--idle-border);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  /* Surfaces: a warm off-white page, white cards, hairline borders. */
+  --background: oklch(0.985 0.003 85);
+  --foreground: oklch(0.21 0.012 270);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.012 270);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.012 270);
+  --muted: oklch(0.962 0.004 85);
+  --muted-foreground: oklch(0.47 0.012 270);
+  --secondary: oklch(0.955 0.005 85);
+  --secondary-foreground: oklch(0.21 0.012 270);
+  --accent: oklch(0.955 0.02 272);
+  --accent-foreground: oklch(0.3 0.1 272);
+  --border: oklch(0.912 0.005 85);
+  --input: oklch(0.845 0.006 85);
+  /* The one accent: the main action on a page, links, focus, and "running". */
+  --primary: oklch(0.46 0.2 272);
+  --primary-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.6 0.17 272);
+  --destructive: oklch(0.53 0.21 27);
+  --radius: 0.625rem;
+  --sidebar: oklch(0.972 0.004 85);
+  --sidebar-foreground: oklch(0.3 0.012 270);
+  --sidebar-border: oklch(0.912 0.005 85);
+  /* States. */
+  --needs: oklch(0.965 0.045 88);
+  --needs-foreground: oklch(0.4 0.09 62);
+  --needs-border: oklch(0.86 0.09 85);
+  --running: oklch(0.96 0.02 272);
+  --running-foreground: oklch(0.4 0.16 272);
+  --running-border: oklch(0.87 0.05 272);
+  --done: oklch(0.96 0.035 155);
+  --done-foreground: oklch(0.37 0.085 155);
+  --done-border: oklch(0.86 0.07 155);
+  --failed: oklch(0.96 0.025 25);
+  --failed-foreground: oklch(0.45 0.17 27);
+  --failed-border: oklch(0.87 0.06 25);
+  --idle: oklch(0.955 0.004 85);
+  --idle-foreground: oklch(0.42 0.012 270);
+  --idle-border: oklch(0.9 0.005 85);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  /* Native tick boxes, radio buttons and file pickers take the accent, so forms keep working exactly as before. */
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--primary);
+    @apply size-4 shrink-0 align-[-0.15em];
+  }
+  ::selection {
+    background: oklch(0.9 0.06 272);
+  }
+}
+
+@layer components {
+  /* Text a user reads or sends: a brief, a message, a note. Line breaks are kept; the type is the page's own. */
+  .copy {
+    @apply font-sans text-[0.9375rem] leading-relaxed whitespace-pre-wrap break-words text-foreground;
+  }
+  /* A plain link inside running text. */
+  .link {
+    @apply font-medium text-primary underline decoration-primary/30 underline-offset-3 hover:decoration-primary;
+  }
+}

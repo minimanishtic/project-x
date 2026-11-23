@@ -1,48 +1,34 @@
 // D158: public page for a brief linked from a cold email. No sign-in, no tracking, not indexed.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Download } from "lucide-react";
+import { BriefBody } from "@/components/brief-body";
 import { adminDb } from "@/lib/admin-db";
-import { briefForToken, parseBrief } from "@/lib/brief-link";
-import { sourceLinks } from "@/lib/brief-links";
+import { briefForToken } from "@/lib/brief-link";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Brief", robots: { index: false, follow: false }, referrer: "no-referrer" };
-
-/** Links the addresses in the code-built sources list; every other address stays plain text (audit A7). */
-function linked(text: string): ReactNode[] {
-  return sourceLinks(text).map((part, i) =>
-    typeof part === "string" ? part : <a key={i} href={part.href} rel="noopener noreferrer nofollow" className="break-all underline">{part.href}</a>,
-  );
-}
 
 export default async function SharedBriefPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const brief = await briefForToken(adminDb(), token);
   if (!brief) notFound();
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-4 py-10 text-neutral-900">
-      <p className="text-sm text-neutral-600">
-        A brief for {brief.companyName}{brief.candidateName ? ` by ${brief.candidateName}` : ""}.
-        {brief.filePath && <> <a href={`/b/${token}/pdf`} className="underline">Download PDF</a></>}
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-14">
+      <p className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
+        <span>
+          A brief for {brief.companyName}{brief.candidateName ? ` by ${brief.candidateName}` : ""}.
+        </span>
+        {brief.filePath && (
+          <a href={`/b/${token}/pdf`} className="inline-flex items-center gap-1.5 font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+            <Download className="size-4" aria-hidden />
+            Download PDF
+          </a>
+        )}
       </p>
-      {parseBrief(brief.markdown).map((b, i) => {
-        if (b.kind === "h1") return <h1 key={i} className="text-2xl font-semibold">{b.text}</h1>;
-        if (b.kind === "h2") return <h2 key={i} className="pt-2 text-lg font-semibold">{b.text}</h2>;
-        if (b.kind === "p") return <p key={i} className="leading-relaxed">{linked(b.text)}</p>;
-        if (b.kind === "ol" || b.kind === "ul") {
-          const items = b.items.map((t, j) => <li key={j}>{linked(t)}</li>);
-          return b.kind === "ol" ? <ol key={i} className="list-decimal space-y-1 pl-6">{items}</ol> : <ul key={i} className="list-disc space-y-1 pl-6">{items}</ul>;
-        }
-        return (
-          <div key={i} className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead><tr>{b.head.map((h, j) => <th key={j} className="border border-neutral-300 p-2 text-left">{h}</th>)}</tr></thead>
-              <tbody>{b.rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k} className="border border-neutral-300 p-2 align-top">{linked(c)}</td>)}</tr>)}</tbody>
-            </table>
-          </div>
-        );
-      })}
+      <article className="mt-6 rounded-2xl border border-border bg-card px-5 py-8 shadow-xs sm:px-12 sm:py-12">
+        <BriefBody markdown={brief.markdown} />
+      </article>
     </main>
   );
 }

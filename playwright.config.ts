@@ -22,6 +22,13 @@ const env = {
 };
 Object.assign(process.env, env);
 
+// By default the site runs in development mode, where a page is built the first time it is opened. On a busy laptop
+// that first build can take longer than a test waits (2026-11-23: over a minute per page at a load of 20).
+// E2E_BUILD=1 builds the site once and serves the finished pages, so every page answers at once: `E2E_BUILD=1 pnpm e2e`.
+const WEB = process.env.E2E_BUILD
+  ? `pnpm --filter @app/web exec next build && pnpm --filter @app/web exec next start --port ${WEB_PORT}`
+  : `pnpm --filter @app/web exec next dev --port ${WEB_PORT}`;
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 10 * 60_000,
@@ -32,6 +39,6 @@ export default defineConfig({
   use: { baseURL: env.NEXT_PUBLIC_APP_URL, trace: "retain-on-failure", ...devices["Desktop Chrome"] },
   webServer: [
     { command: "pnpm dev:worker", url: "http://127.0.0.1:3901/health", env, reuseExistingServer: false, timeout: 120_000 },
-    { command: `pnpm --filter @app/web exec next dev --port ${WEB_PORT}`, url: `http://localhost:${WEB_PORT}/`, env, reuseExistingServer: false, timeout: 600_000 },
+    { command: WEB, url: `http://localhost:${WEB_PORT}/`, env, reuseExistingServer: false, timeout: 900_000 },
   ],
 });

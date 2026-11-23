@@ -9,7 +9,7 @@ import { errorReference } from "@/lib/error-reference";
 export function ErrorDetails({ error }: { error: (Error & { digest?: string }) | null | undefined }) {
   const path = typeof window === "undefined" ? "" : window.location.pathname;
   return (
-    <p className="mt-4 text-xs text-neutral-600" suppressHydrationWarning>
+    <p className="mt-4 text-xs leading-relaxed opacity-80" suppressHydrationWarning>
       If you write to us about this, include this line: <span className="break-words font-mono">{errorReference(error, path)}</span>
     </p>
   );

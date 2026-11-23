@@ -7,7 +7,7 @@ export default function PrivacyPage() {
       <SiteHeader />
       <main className="mx-auto max-w-2xl px-4 py-16">
         <DraftBanner what="legal review and final copy" />
-        <h1 className="text-3xl font-semibold">Privacy policy</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Privacy policy</h1>
         <h2 className="mt-8 text-xl font-semibold">What we collect</h2>
         <p className="mt-2">
           Your email address, your CV, your job preferences, the drafts you approve and the outcomes you report. If you connect

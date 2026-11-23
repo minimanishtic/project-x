@@ -1,7 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/client";
-import { Card, PageTitle, Source, StageTracker, StatusPill } from "@/components/ui";
+import { Download } from "lucide-react";
+import { ButtonLink, Callout, Card, CardTitle, PageTitle, Source, StageTracker, StatusPill } from "@/components/blocks";
+import { BriefBody } from "@/components/brief-body";
+import { CompanyNav } from "@/components/company-nav";
 import { AssignmentBody } from "@app/schemas";
 import { defendItChecklist } from "@/lib/edits";
 import { AssignmentEditor, Checklist } from "../../editors";
@@ -32,49 +34,61 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
   const claims = uc.company.brief?.claims ?? [];
   const shown = shownStatus(uc.status, heldCompanyIds(gates), id, { stopReason: uc.stopReason, campaignPaused: uc.campaignPaused });
   return (
-    <main className="space-y-4">
+    <main className="space-y-5">
       {["researching"].includes(uc.status) && <AutoRefresh />}
-      <PageTitle title={uc.company.name} sub={uc.company.domain} />
-      <StageTracker status={uc.status} />
-      <div className="flex flex-wrap gap-3 text-sm">
-        <StatusPill status={shown} />
-        <Link className="underline" href={`/app/company/${id}/roles`}>Roles and CV</Link>
-        <Link className="underline" href={`/app/company/${id}/outreach`}>Messages</Link>
+      <div>
+        <PageTitle title={uc.company.name} sub={uc.company.domain} back={{ href: "/app", label: "Dashboard" }}>
+          <StatusPill status={shown} />
+        </PageTitle>
+        <StageTracker status={uc.status} />
       </div>
+      <CompanyNav id={id} active="brief" />
       <Card>
-        <h2 className="font-semibold">What we found</h2>
-        {uc.company.brief?.limited_sources && <p className="text-xs text-amber-800">Limited sources: treat this brief with care.</p>}
-        <ul className="mt-2 space-y-1 text-sm">
-          {claims.map((c) => <li key={c.id}>{c.text} <Source url={c.source_url} date={c.observed_at} /></li>)}
-        </ul>
+        <CardTitle>What we found</CardTitle>
+        {uc.company.brief?.limited_sources && <Callout tone="needs" className="mt-3">Limited sources: treat this brief with care.</Callout>}
+        {claims.length === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">Nothing here yet. What we find about this company shows up here, each line with its source.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-border text-sm leading-relaxed">
+            {claims.map((c) => <li key={c.id} className="py-2.5 first:pt-0 last:pb-0">{c.text} <Source url={c.source_url} date={c.observed_at} /></li>)}
+          </ul>
+        )}
       </Card>
       <Card>
-        <h2 className="font-semibold">Your assignment</h2>
-        {!assignment && <p className="mt-2 text-sm text-neutral-700">{assignmentPlaceholder(shown)}</p>}
+        <CardTitle>Your assignment</CardTitle>
+        {!assignment && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{assignmentPlaceholder(shown)}</p>}
         {assignment && (
-          <div className="mt-2 space-y-3">
+          <div className="mt-4 space-y-5">
             {body?.review?.mixed_quality && (
-              <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-                <p className="font-medium">Mixed quality: this brief did not pass our review twice. Check these points before you use it.</p>
-                <ul className="mt-1 list-disc pl-5">{body.review.unresolved.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
-              </div>
+              <Callout tone="needs" title="Mixed quality: this brief did not pass our review twice. Check these points before you use it.">
+                <ul className="list-disc space-y-1 pl-5">{body.review.unresolved.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
+              </Callout>
             )}
-            <pre className="whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body?.markdown}</pre>
+            <div className="rounded-xl border border-border bg-background px-5 py-6 sm:px-8 sm:py-8">
+              <BriefBody markdown={body?.markdown ?? ""} inPage />
+            </div>
             {!!body?.review?.notes.length && (
               <div className="text-sm">
                 <h3 className="font-medium">Worth checking before you send (optional)</h3>
-                <ul className="mt-1 list-disc pl-5 text-neutral-700">{body.review.notes.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
+                <ul className="mt-2 list-disc space-y-1 pl-5 leading-relaxed text-muted-foreground">{body.review.notes.map((r) => <li key={r}>{reviewPoint(r)}</li>)}</ul>
               </div>
             )}
-            {pdf ? <a className="text-sm underline" href={pdf}>Download PDF</a> : <p className="text-sm text-blue-800">Running: updating the PDF.</p>}
+            {pdf ? (
+              <ButtonLink href={pdf} variant="outline" size="sm" external>
+                <Download aria-hidden />
+                Download PDF
+              </ButtonLink>
+            ) : (
+              <p role="status" className="text-sm text-running-foreground">Running: updating the PDF.</p>
+            )}
             {body?.note && (
               <div>
                 <h3 className="text-sm font-medium">Note to send with the brief</h3>
-                <pre className="mt-1 whitespace-pre-wrap rounded bg-neutral-50 p-3 text-sm">{body.note}</pre>
+                <p className="copy mt-2 rounded-lg border border-border bg-muted/50 p-4">{body.note}</p>
               </div>
             )}
             {body?.loom === "optional_user_recorded" && (
-              <p className="text-sm text-neutral-700">Optional: record a Loom of 2 minutes or less that walks through the gap next to the company&apos;s page. You record it; we do not.</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">Optional: record a Loom of 2 minutes or less that walks through the gap next to the company&apos;s page. You record it; we do not.</p>
             )}
             {g3 && body && <AssignmentEditor id={assignment.id} layout={body.layout} slots={body.slots} note={body.note} headings={body.headings} limits={body.limits} />}
           </div>
@@ -82,13 +96,12 @@ export default async function CompanyWorkspace({ params }: { params: Promise<{ i
       </Card>
       {assignment && body && (
         <Card>
-          <h2 className="font-semibold">Defend it</h2>
-          <p className="mt-1 text-sm text-neutral-700">Hiring managers will test this page. Check you can answer each point.</p>
-          <div className="mt-2"><Checklist items={defendItChecklist(body)} /></div>
+          <CardTitle sub="Hiring managers will test this page. Check you can answer each point.">Defend it</CardTitle>
+          <div className="mt-4"><Checklist items={defendItChecklist(body)} /></div>
         </Card>
       )}
       {g3 && assignment && (
-        <Card>
+        <Card className="border-needs-border">
           <ProblemDecision gateId={g3.id} problems={problems} selected={uc.selectedProblemId} version={assignment.version} />
         </Card>
       )}

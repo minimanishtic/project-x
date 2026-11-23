@@ -3,7 +3,7 @@
 // so this test puts a company at the last review step with LinkedIn drafts straight into the database.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { createAccount } from "./helpers";
+import { createAccount, shot } from "./helpers";
 
 const stamp = Date.now();
 const email = `e2e-note-${stamp}@test.local`;
@@ -35,6 +35,7 @@ test("LinkedIn invitations: free or Premium, a tick box for each note, and a too
   // First visit: the account is not known, so the page asks, and the invitation starts without its note.
   await page.goto(`/app/company/${uc}/outreach`);
   await expect(page.getByText("Is your LinkedIn account free or Premium?")).toBeVisible();
+  await shot(page, "17-linkedin-messages-to-approve");
   const box = page.getByRole("checkbox", { name: "Send this invitation with a note" });
   await expect(box).not.toBeChecked();
   await expect(page.getByText("This invitation goes without a note.")).toBeVisible();

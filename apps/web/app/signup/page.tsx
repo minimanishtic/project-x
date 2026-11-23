@@ -12,9 +12,9 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         <GoogleChoice next={next} />
         <PasswordForm mode="sign_up" next={next} />
       </div>
-      <p className="mt-8 text-sm text-neutral-700">
+      <p className="mt-8 text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link className="underline" href={`/login?next=${encodeURIComponent(next)}`}>
+        <Link className="link" href={`/login?next=${encodeURIComponent(next)}`}>
           Sign in
         </Link>
       </p>

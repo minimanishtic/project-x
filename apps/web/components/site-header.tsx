@@ -1,16 +1,24 @@
 import Link from "next/link";
-import { PRODUCT_NAME } from "@app/core/config";
+import { Wordmark } from "@/components/brand";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
+/** The top of every public page. */
 export function SiteHeader() {
   return (
-    <header className="border-b border-neutral-200">
-      <nav className="mx-auto flex max-w-4xl items-center justify-between px-4 py-4">
-        <Link href="/" className="font-semibold">
-          {PRODUCT_NAME}
-        </Link>
-        <div className="flex gap-4 text-sm">
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/login">Sign in</Link>
+    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
+      <nav aria-label="Main" className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+        <Wordmark />
+        <div className="flex items-center gap-1 text-sm sm:gap-2">
+          <Link href="/pricing" className={buttonVariants({ variant: "ghost" })}>
+            Pricing
+          </Link>
+          <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
+            Sign in
+          </Link>
+          <Link href="/signup" className={cn(buttonVariants(), "hidden sm:inline-flex")}>
+            Create account
+          </Link>
         </div>
       </nav>
     </header>
@@ -19,18 +27,23 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 border-t border-neutral-200">
-      <div className="mx-auto flex max-w-4xl gap-4 px-4 py-6 text-sm text-neutral-600">
-        <Link href="/terms">Terms</Link>
-        <Link href="/privacy">Privacy</Link>
+    <footer className="mt-24 border-t border-border">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:px-6">
+        <p>We never promise replies, interviews or offers. You approve every step.</p>
+        <div className="flex gap-5">
+          <Link href="/pricing" className="hover:text-foreground">Pricing</Link>
+          <Link href="/terms" className="hover:text-foreground">Terms</Link>
+          <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
+        </div>
       </div>
     </footer>
   );
 }
 
+/** Marks copy that is not final. Stays until the founder or a lawyer has signed the words off. */
 export function DraftBanner({ what }: { what: string }) {
   return (
-    <p className="mb-6 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    <p className="mb-8 inline-block rounded-full border border-needs-border bg-needs px-3 py-1 text-xs font-medium text-needs-foreground">
       DRAFT: needs {what}. Not final copy.
     </p>
   );
