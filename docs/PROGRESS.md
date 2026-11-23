@@ -597,7 +597,7 @@ Cost: $0.17 (Claude: writer 4 calls $0.0757, reviewer 6 calls $0.0918). About $0
 Needs from Manish before next phase: his test at Gate 5; his word on the wordings and defaults (Q70); the hosted email templates.
 
 ## D238: LinkedIn asks "did they accept" before a reply: 2026-11-22
-Status: built and tested locally; not deployed (waits for Manish's word)
+Status: complete; on staging since 2026-11-23; waits for Manish's second test pass
 Built:
 - `apps/web/lib/linkedin-flow.ts`: `linkedInStep`, the order of steps after an invitation is marked sent (did they accept, the message with the brief, a reply, the one follow-up).
 - `apps/web/lib/outreach.ts`: `markReply` keeps the message with the brief when a reply comes before it went out, unless the reply is a no; `confirmFollowUp` lets that message be shown after a reply; two refusals say "invitation" for LinkedIn.
@@ -609,6 +609,7 @@ Exit checks:
 - `pnpm e2e`: 6 passed. The pages were looked at in screenshots at 1280 and 390 px.
 - What Manish's test on staging showed, from the database: gate decided 18:50:58 UTC, run resumed 18:51:10, invitation marked sent 18:52:05, reply 18:53:39, at which point the old rule cancelled the message with the brief and the follow-up.
 Deviations from SPEC/PLAN: SPEC 13 says a reply cancels pending follow-ups; on LinkedIn the message with the brief is now kept (D238).
-Not verified: anything on staging (not deployed). No evals run: nothing under `engines/` or `packages/agents` changed.
+- Deployed 2026-11-23 on Manish's word: secret scan of the four unpushed commits (no hits), push, CI run 45125175750 on 86fcb53: success, `scripts/deploy-staging.sh site`: dpl_5eJHCsxw3gDhP6hFjKABqXG6yZhi READY. `/` and `/login` answer 200; `/app` and `/app/pipeline` redirect to sign-in.
+Not verified: the new pages on staging in a browser (I cannot sign in there). No evals run: nothing under `engines/` or `packages/agents` changed.
 Cost: none.
-Needs from Manish before next phase: his word to push and deploy the site; then his second test pass on Mixpanel.
+Needs from Manish before next phase: his second test pass on Mixpanel.

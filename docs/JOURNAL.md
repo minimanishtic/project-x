@@ -1,11 +1,12 @@
 # JOURNAL: session log
 Append-only, newest entry at the top. One entry per session, 10 lines at most. Point to D-numbers and Q-numbers instead of restating them.
 
-## 2026-11-22 · Manish's Gate 5 test on staging; LinkedIn asks "did they accept" before a reply (D238)
+## 2026-11-22 to 2026-11-23 · Manish's Gate 5 test on staging; LinkedIn asks "did they accept" before a reply (D238), deployed
 - Did: Manish ran the Gate 5 test on staging for Rillet (2026-11-21 18:50 to 18:54 UTC): tick box and Premium saved, one person approved and one skipped, the run resumed in 12 seconds, "I sent it", then "interested". Every step did what it was built to do, and the test showed a gap (Q71): the reply buttons appeared straight after the invitation, and the reply cancelled the message with the brief unsent. On his word ("build q71") D238 was built test-first.
 - Changed: apps/web/lib/linkedin-flow.ts (`linkedInStep`), apps/web/lib/outreach.ts (`markReply` keeps the message with the brief unless the reply is a no; `confirmFollowUp` allows it after a reply), apps/web/app/app/linkedin-next.tsx (one block for both pages), the company's messages page, Pipeline, a "They said no" link; e2e/linkedin-after-sent.spec.ts. No migration, no worker change. `pnpm verify`: 533 unit, 260 integration; `pnpm e2e`: 6 passed.
 - Learned: the database tests run under the vitest project `rls`, not `integration`. A new page flow is cheapest to check with a seeded browser test plus screenshots; this one passed first time after the unit and database tests were in place. One unrelated database test (engine release, a count with a time filter) failed once in a full run and passed alone twice and in the rerun; cause not proven.
-- Next: Manish's word to push and deploy the site; then his second pass on Mixpanel in the real order (approve, "I sent it", "They accepted", "I sent it" on the message, reply). Open: Q70, Q69, the hosted sign-in templates. Left from the test: the sent date shows the UTC date; a reply cannot be undone; a skipped person cannot be brought back.
+- Deployed 2026-11-23 on his word ("deploy"): secret scan of four commits (no hits), push, CI green on 86fcb53 (run 45125175750), site dpl_5eJHCsxw3gDhP6hFjKABqXG6yZhi; the worker and the database did not change. Staging data was as he left it: Mixpanel untouched at Gate 5, Rillet in tracking.
+- Next: his second pass on Mixpanel in the real order (approve, "I sent it", "They accepted", "I sent it" on the message, reply). Open: Q70, Q69, the hosted sign-in templates. Left from the test: the sent date shows the UTC date; a reply cannot be undone; a skipped person cannot be brought back.
 - Spend: none.
 
 ## 2026-11-21 · Audit fixes deployed to staging; pricing decided; money flow space; road-to-launch page; sign-in error on staging unexplained; invitation notes as fixed wording and the user's choice (D217 to D237)

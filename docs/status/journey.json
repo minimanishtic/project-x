@@ -1,11 +1,11 @@
 {
-  "as_of": "2026-11-22",
+  "as_of": "2026-11-23",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "You ran the review test for Rillet on the test site and each step worked. It showed one gap: the page asked for a reply straight after the invitation, and recording one threw away the message that carries your brief. That is fixed and tested on my side: the page now asks \"Did they accept?\" first, then shows the message with the brief, then asks for a reply. It goes on the test site when you say \"deploy\". Next: your second pass with Mixpanel; then the sign-in email setting; then one paid test run.",
+  "now": "The test site now asks \"Did they accept?\" after a LinkedIn invitation, then shows the message with your brief, and only then asks for a reply. A reply recorded early no longer throws the brief message away. Next: your second pass with Mixpanel; then the sign-in email setting; then one paid test run.",
   "needs": [
     {
-      "ask": "Say \"deploy\" to put the new order of steps on the test site",
-      "detail": "Only the site changes. Then use Mixpanel: approve one person, press \"I sent it\", press \"They accepted: show the message\", press \"I sent it\" on that message, then record a reply. Also still untested: editing a note and opening the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+      "ask": "Run the second pass on the test site, with Mixpanel",
+      "detail": "Approve one person, press \"I sent it\", press \"They accepted: show the message\", press \"I sent it\" on that message, then record a reply. Also still untested: editing a note and opening the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
     },
     {
       "ask": "Say if the note wordings and the defaults are right",
@@ -311,7 +311,7 @@
           "who": "Manish",
           "when": "",
           "ref": "V9",
-          "note": "First pass done on 21 Nov with Rillet: tick box, Premium, approve, 'I sent it' and a reply all worked, and it found the gap fixed in the task below. Second pass with Mixpanel after the deploy: 'They accepted', the message with the brief, a reply; also editing a note and the brief link."
+          "note": "First pass done on 21 Nov with Rillet: tick box, Premium, approve, 'I sent it' and a reply all worked, and it found the gap fixed in the task below. Second pass with Mixpanel now: 'They accepted', the message with the brief, a reply; also editing a note and the brief link."
         },
         {
           "name": "Connection notes that do not announce the brief",
@@ -333,12 +333,12 @@
         },
         {
           "name": "LinkedIn: ask \"did they accept\" before asking for a reply",
-          "status": "doing",
+          "status": "done",
           "size": 1,
-          "who": "Both",
-          "when": "",
+          "who": "Claude",
+          "when": "23 Nov",
           "ref": "D238, Q71",
-          "note": "Built and tested on my side. After an invitation the page asks whether they accepted, then shows the message with your brief, and asks for a reply only after that. A reply recorded early no longer throws the brief message away. Waits for your \"deploy\"."
+          "note": "On the test site. After an invitation the page asks whether they accepted, then shows the message with your brief, and asks for a reply only after that. A reply recorded early no longer throws the brief message away. Seen in a browser on my side only on the local copy."
         },
         {
           "name": "Free health check of the new worker",
