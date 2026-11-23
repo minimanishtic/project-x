@@ -1,11 +1,11 @@
 {
   "as_of": "2026-11-23",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The test site asks \"Did they accept?\" after a LinkedIn invitation, and your second pass showed that step working. The two things that pass found are fixed on the test site: people keep their place on the page, and after you approve the page says it is saving and updates by itself. Next: finish the pass with Mixpanel; then the sign-in email setting; then one paid test run.",
+  "now": "Your review test is done on both companies. On the test site the last step now works in the right order: invitation, \"They accepted\", the message with your brief, then a reply. Next, your calls: the paid end-to-end test run, the sign-in email setting, and the note wordings.",
   "needs": [
     {
-      "ask": "Finish the second pass with Mixpanel",
-      "detail": "Under the first person: \"They accepted: show the message\", then \"I sent it\" on that message, then a reply. For the second person: \"I sent it\", then \"They said no\". Also still untested: editing a note and opening the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+      "ask": "Say whether the paid end-to-end test run can go ahead",
+      "detail": "The review steps now work on the test site. The run goes through sign-in, test payment, CV, shortlist, research, review and messages on the new code, and costs real vendor money; I will give you the cost limit to approve first."
     },
     {
       "ask": "Say if the note wordings and the defaults are right",
@@ -306,12 +306,12 @@
         },
         {
           "name": "Your review of the last step for Rillet and Mixpanel",
-          "status": "doing",
+          "status": "done",
           "size": 1,
           "who": "Manish",
-          "when": "",
+          "when": "23 Nov",
           "ref": "V9",
-          "note": "First pass done on 21 Nov with Rillet: tick box, Premium, approve, 'I sent it' and a reply all worked, and it found the gap fixed in the task below. Second pass with Mixpanel now: 'They accepted', the message with the brief, a reply; also editing a note and the brief link."
+          "note": "Done on both companies. Rillet on 21 Nov found the reply gap; Mixpanel on 23 Nov went through in the right order for both people: invitation, 'They accepted', the message with the brief, a reply. Not tried on the test site: 'They said no', editing a note, the brief link."
         },
         {
           "name": "Connection notes that do not announce the brief",
