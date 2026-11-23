@@ -23,6 +23,11 @@ export async function waitingGates(db: Db, campaignId: string) {
   return data ?? [];
 }
 
+/** The newest gate of one kind for a company, whatever its status. Used to tell "decided, not applied yet". */
+export async function latestGate(db: Db, userCompanyId: string, kind: string): Promise<{ status: string; decided_at: string | null } | null> {
+  return must(await db.from("gates").select("status, decided_at").eq("user_company_id", userCompanyId).eq("kind", kind).order("created_at", { ascending: false }).limit(1).maybeSingle(), "gates read");
+}
+
 export interface OwnedCompany {
   id: string;
   status: string;
@@ -120,7 +125,10 @@ export async function outreachFor(db: Db, userId: string, uc: OwnedCompany) {
     .select("id, kind, status, subject, body, sent_at, reply_type, eligible_at, followup_confirmed_at, contact_id, send_via, send_error, channel, review_json, with_note, contacts!inner(name, title, email, linkedin_url)")
     .eq("user_company_id", uc.id)
     .eq("released_to_user", true)
-    .order("kind"), "outreach_messages read");
+    // A fixed order of people: without one, a card moved on the page whenever its message was updated ("I sent it").
+    .order("kind")
+    .order("created_at")
+    .order("id"), "outreach_messages read");
   const reveal = EMAIL_VISIBLE_STATUSES.includes(uc.status);
   return (data ?? []).map((m) => {
     const c = m.contacts as unknown as { name: string; title: string; email: string | null; linkedin_url: string | null };

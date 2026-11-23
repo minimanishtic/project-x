@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
-import { CopyButton } from "@/components/client";
+import { AutoRefresh, CopyButton } from "@/components/client";
 import { Card, PageTitle } from "@/components/ui";
 import { LINKEDIN_NOTE_MAX_CHARS, briefUrl, noteIncluded } from "@app/core";
 import { serverEnv } from "@app/core/env";
 import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
-import { gmailConnected, otherPeopleFor, outreachFor, ownedCompany, waitingGates } from "@/lib/data";
+import { approvalState } from "@/lib/approval-state";
+import { gmailConnected, latestGate, otherPeopleFor, outreachFor, ownedCompany, waitingGates } from "@/lib/data";
 import { linkedInPlanFor } from "@/lib/linkedin-note";
 import { EmailsDecision, SendTools } from "../../../gate-actions";
 import { EmailEditor, LinkedInEditor } from "../../../editors";
@@ -20,13 +21,16 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
   const db = adminDb();
   const uc = await ownedCompany(db, user.id, id);
   if (!uc) notFound();
-  const [msgs, gates, gmail, tokenRow, others, plan] = await Promise.all([
+  const [msgs, gates, gmail, tokenRow, others, plan, lastG5] = await Promise.all([
     outreachFor(db, user.id, uc), waitingGates(db, uc.campaignId), serverEnv().GMAIL_SEND_ENABLED ? gmailConnected(db, user.id) : false, // D167
     db.from("user_companies").select("brief_token").eq("id", id).maybeSingle(),
     otherPeopleFor(db, uc),
     linkedInPlanFor(db, user.id),
+    latestGate(db, id, "g5"),
   ]);
   const g5 = gates.find((g) => g.kind === "g5" && g.user_company_id === id);
+  // The approval is saved at once and applied by the background run some seconds later; say so in between.
+  const approval = approvalState(uc.status, lastG5, new Date());
   // D158: the brief goes as a link inside the first email; this is the same page the recipient sees.
   const link = tokenRow.data?.brief_token ? briefUrl(serverEnv().NEXT_PUBLIC_APP_URL, tokenRow.data.brief_token) : null;
   const initials = msgs.filter((m) => m.kind === "initial");
@@ -38,6 +42,17 @@ export default async function OutreachPage({ params }: { params: Promise<{ id: s
     <main className="space-y-4">
       <PageTitle title={`${linkedin ? "LinkedIn messages" : "Emails"} for ${uc.company.name}`} sub={linkedin ? linkedinSub : emailSub} />
       {initials.length === 0 && <Card><p className="text-sm text-neutral-700">No messages ready yet, or our team is reviewing them.</p></Card>}
+      {approval === "applying" && (
+        <Card>
+          <p role="status" className="text-sm text-neutral-700">Saving your approval. This takes a few seconds, and the page updates by itself.</p>
+          <AutoRefresh seconds={3} />
+        </Card>
+      )}
+      {approval === "slow" && (
+        <Card>
+          <p role="status" className="text-sm text-neutral-700">Your approval is saved, but the next step has not started yet. Reload this page in a minute.</p>
+        </Card>
+      )}
       {/* D237: the note on an invitation is the user's choice; a free account has only a few notes a month. */}
       {linkedin && <Card><LinkedInPlanChoice plan={plan} /></Card>}
       {initials.map((m) => {

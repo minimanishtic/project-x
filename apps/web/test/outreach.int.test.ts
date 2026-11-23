@@ -249,6 +249,24 @@ describe("LinkedIn messages sent by hand (D211)", () => {
     expect((await editMessage(db, owner, p.message, { subject: "", body: "y".repeat(301) })).status).toBe(200);
   });
 
+  // Found in Manish's test on staging (2026-11-23): the two people on the page swapped places after "I sent it",
+  // because the list had no order within a kind and the database returns an updated row in a different place.
+  it("lists people in the order their messages were written, whatever was updated last", async () => {
+    const first = await person("ada");
+    const second = await person("ben");
+    // Written earlier, stored later: only an explicit order puts "ada" first.
+    await pgc.query(`update outreach_messages set created_at = created_at - interval '1 hour' where id = any($1)`, [[second.note, second.message, second.followUp]]);
+    await pgc.query(`update outreach_messages set created_at = created_at - interval '2 hours' where id = any($1)`, [[first.note, first.message, first.followUp]]);
+    await pgc.query(`update user_companies set status='await_g5' where id=$1`, [ucId]);
+    const order = async () => (await outreachFor(db, owner, (await ownedCompany(db, owner, ucId))!)).filter((m) => m.kind === "initial" && [first.note, second.note].includes(m.id)).map((m) => m.contact.name);
+    expect(await order()).toEqual(["ada", "ben"]);
+    expect((await markSent(db, owner, first.note, now)).status).toBe(200);
+    expect(await order()).toEqual(["ada", "ben"]);
+    expect((await markSent(db, owner, second.note, now)).status).toBe(200);
+    await pgc.query(`update outreach_messages set body = 'edited' where id=$1`, [first.note]);
+    expect(await order()).toEqual(["ada", "ben"]);
+  });
+
   it("returns the reviewer's verdict with the first message, and ignores a malformed one (D214)", async () => {
     const p = await person("ines");
     const review = { mixed_quality: true, unresolved: ["[facts] a count is not in the evidence"], notes: ["[style] thin introduction"] };

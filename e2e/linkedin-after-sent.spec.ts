@@ -100,3 +100,41 @@ test("LinkedIn after the invitation: did they accept, the message with the brief
   await db.query(`delete from companies where id=$1`, [company]);
   await db.end();
 });
+
+// Found in Manish's test on staging (2026-11-23): after "Approve" the page looked unchanged until a manual reload,
+// because a background run applies the approval some seconds later.
+test("after approving, the page says it is saving and shows the next buttons by itself", async ({ page }) => {
+  const mail = `e2e-apply-${stamp}@test.local`;
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(mail);
+  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await expect(page.getByRole("status")).toContainText(`Check ${mail}`);
+  await page.goto(await signInLink(mail));
+  await expect(page).toHaveURL(/\/onboarding/);
+
+  const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
+  await db.connect();
+  const one = async (sql: string, args: unknown[]) => (await db.query(sql, args)).rows[0].id as string;
+  const userId = await one(`select user_id as id from profiles where email=$1`, [mail]);
+  const campaign = await one(`insert into campaigns (user_id, state) values ($1,'active') returning id`, [userId]);
+  const company = await one(`insert into companies (domain, name) values ($1,'Acme Analytics') returning id`, [`e2e-apply-${stamp}.test`]);
+  const uc = await one(`insert into user_companies (campaign_id, company_id, status) values ($1,$2,'await_g5') returning id`, [campaign, company]);
+  const contact = await one(`insert into contacts (company_id, name, title, source, source_ref, linkedin_url) values ($1,'Dana Reyes','Head of Product Marketing','linkedin',$2,$3) returning id`, [company, `linkedin.com/in/dana-apply-${stamp}`, `https://www.linkedin.com/in/dana-apply-${stamp}`]);
+  const note = await one(`insert into outreach_messages (user_company_id, contact_id, kind, channel, body, status, released_to_user, with_note) values ($1,$2,'initial','linkedin','Hi Dana, I would like to connect.','draft',true,true) returning id`, [uc, contact]);
+  // The state right after the user pressed "Approve": the decision is saved, the run has not applied it yet.
+  await db.query(`insert into gates (campaign_id, user_company_id, kind, token_id, status, ready_at, decided_at, decision_json) values ($1,$2,'g5',$3,'decided',now(),now(),$4)`, [campaign, uc, `e2e-apply-${stamp}`, JSON.stringify({ kind: "g5", messages: [{ messageId: note, action: "approve" }] })]);
+
+  await page.goto(`/app/company/${uc}/outreach`);
+  await expect(page.getByRole("status").filter({ hasText: "Saving your approval." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "I sent it" })).toHaveCount(0);
+
+  // The run applies the approval; the page shows the button without a reload.
+  await db.query(`update outreach_messages set status='approved' where id=$1`, [note]);
+  await db.query(`update user_companies set status='tracking' where id=$1`, [uc]);
+  await expect(page.getByRole("button", { name: "I sent it" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Saving your approval.")).toHaveCount(0);
+
+  await db.query(`delete from auth.users where email=$1`, [mail]);
+  await db.query(`delete from companies where id=$1`, [company]);
+  await db.end();
+});
