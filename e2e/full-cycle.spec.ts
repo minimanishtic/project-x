@@ -1,7 +1,7 @@
 // BUILD_PLAN 2.9: sign up, pay (local test mode), Gates 1 to 5, mark sent, mark reply. Real browser, real local
 // Supabase (GoTrue + Mailpit + Postgres + Storage), local worker with the offline demo model.
 import { expect, test, type Page } from "@playwright/test";
-import { signInLink } from "./helpers";
+import { createAccount } from "./helpers";
 import pg from "pg";
 import { syntheticPdf } from "../packages/docs/test/fixtures";
 
@@ -28,13 +28,8 @@ async function clickAndWait(page: Page, button: string | RegExp, api: RegExp) {
 }
 
 test("full cycle in the browser", async ({ page }) => {
-  // Sign up with a magic link.
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("status")).toContainText(`Check ${email}`);
-  await page.goto(await signInLink(email));
-  await expect(page).toHaveURL(/\/onboarding/);
+  // Sign up with an email and a password: no email step (D239).
+  await createAccount(page, email);
 
   // This e2e user skips the concierge hold (tested separately), so drafts reach the browser without an admin.
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });

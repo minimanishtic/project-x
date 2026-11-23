@@ -15,7 +15,7 @@ export default function HomePage() {
           Nothing is sent without you.
         </p>
         <div className="mt-8 flex gap-3">
-          <Link href="/login" className="rounded bg-neutral-900 px-5 py-3 text-white">
+          <Link href="/signup" className="rounded bg-neutral-900 px-5 py-3 text-white">
             Start
           </Link>
           <Link href="/pricing" className="rounded border border-neutral-300 px-5 py-3">

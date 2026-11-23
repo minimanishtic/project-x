@@ -155,7 +155,7 @@ Pin exact versions at install. Verify current docs before use.
 | UI | Tailwind CSS + shadcn/ui (D9) | Components copied into repo |
 | Forms | react-hook-form + zod | Shared schemas |
 | Rich edit | Tiptap | Edits saved as diffs |
-| Auth | Supabase Auth: email magic link (Phase 0); Google sign-in added in Phase 2 once the domain exists (D22) | |
+| Auth | Supabase Auth: Google sign-in, or email and password with no confirmation email at sign-up; the only email is the one that sets a new password (D239, which replaced D22, D176 and the sign-in link of D235) | Google needs an OAuth client per environment; email verification from inside the product comes later |
 | DB | Supabase Postgres with RLS; Supabase CLI for migrations | |
 | Files | Supabase Storage, private buckets, signed URLs | |
 | Secrets (user tokens) | Supabase Vault [3P-4] | |

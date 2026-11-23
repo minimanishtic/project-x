@@ -1,0 +1,15 @@
+<!--
+  Sent when someone asks to set a new password (the only email left in sign-in, D239).
+  The link goes to our own /auth/callback, which checks the token on the server (verifyOtp with token_hash) and then
+  opens the page that asks for the new password. A link built this way works in any browser (D235).
+  {{ .RedirectTo }} is the address the app passes when it asks for the email; it always ends in "?next=...".
+  https://supabase.com/docs/guides/auth/passwords (PKCE flow, "Update reset password email"; read 2026-11-23)
+-->
+<html>
+  <body>
+    <h2>Set a new password</h2>
+    <p>Open this link to choose a new password. It works once and expires after an hour.</p>
+    <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery">Set a new password</a></p>
+    <p>If you did not ask for this, you can ignore this email. Your password stays as it is.</p>
+  </body>
+</html>

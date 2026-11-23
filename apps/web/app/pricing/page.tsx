@@ -24,7 +24,7 @@ export default function PricingPage() {
           <p className="mt-6 text-sm text-neutral-600">
             Pay by Visa or Mastercard. Available for jobs in the US. We do not guarantee interviews or job offers.
           </p>
-          <Link href="/login" className="mt-6 inline-block rounded bg-neutral-900 px-5 py-3 text-white">
+          <Link href="/signup" className="mt-6 inline-block rounded bg-neutral-900 px-5 py-3 text-white">
             Start
           </Link>
         </div>

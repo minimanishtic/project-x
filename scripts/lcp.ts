@@ -1,27 +1,13 @@
 // Phase 3 exit check: mobile LCP on key pages (target 2.5 s). Runs against a production build (`next start`).
 // Lighthouse-like mobile conditions through Chrome DevTools Protocol: Moto G-class viewport, 4x CPU slowdown,
-// 150 ms RTT, 1.6 Mbps down. Signs in through the real magic link flow (Mailpit), so authenticated pages are measured.
+// 150 ms RTT, 1.6 Mbps down. Signs in with the browser tests' password, so authenticated pages are measured.
 // Usage: pnpm lcp [--email <existing user>] (defaults to the most recent e2e user, who has a full cycle of data).
 import { chromium, devices } from "@playwright/test";
 import pg from "pg";
+import { E2E_PASSWORD } from "../e2e/helpers";
 
 const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3200";
-const mailpit = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
 const arg = process.argv.indexOf("--email");
-
-async function magicLink(to: string, after: number): Promise<string> {
-  for (let i = 0; i < 60; i++) {
-    const list = (await (await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json()) as { messages?: { ID: string; Created: string }[] };
-    const m = list.messages?.find((x) => Date.parse(x.Created) >= after);
-    if (m) {
-      const msg = (await (await fetch(`${mailpit}/api/v1/message/${m.ID}`)).json()) as { Text?: string; HTML?: string };
-      const link = `${msg.Text}\n${msg.HTML}`.match(/https?:\/\/[^\s"'<>]+\/auth\/v1\/verify[^\s"'<>]+/)?.[0];
-      if (link) return link.replace(/&amp;/g, "&");
-    }
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  throw new Error("no magic link email");
-}
 
 async function main() {
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
@@ -35,11 +21,10 @@ async function main() {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices["Moto G4"] });
   const page = await ctx.newPage();
-  const t0 = Date.now() - 1000;
   await page.goto(`${base}/login`);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await page.goto(await magicLink(email, t0));
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/(app|onboarding)/);
 
   const cdp = await ctx.newCDPSession(page);

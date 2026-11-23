@@ -3,7 +3,7 @@
 // so this test puts a company at the last review step with LinkedIn drafts straight into the database.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { signInLink } from "./helpers";
+import { createAccount } from "./helpers";
 
 const stamp = Date.now();
 const email = `e2e-note-${stamp}@test.local`;
@@ -14,12 +14,7 @@ test("LinkedIn invitations: free or Premium, a tick box for each note, and a too
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   page.on("response", (r) => { if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("status")).toContainText(`Check ${email}`);
-  await page.goto(await signInLink(email));
-  await expect(page).toHaveURL(/\/onboarding/);
+  await createAccount(page, email);
 
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
   await db.connect();

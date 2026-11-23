@@ -630,3 +630,21 @@ Deviations from SPEC/PLAN: none.
 Not verified: the two fixes in a browser on staging (I cannot sign in there); the "Saving your approval" state cannot show there until another company reaches the last review step. The rest of his pass (they accepted, the message with the brief, a reply, "They said no") had not been done when this was written.
 Cost: none.
 Needs from Manish before next phase: the rest of his pass.
+
+## D239: sign-in with Google, or email and password; D240: the note wordings stand: 2026-11-23
+Status: built and committed; not pushed, not deployed. Google stays switched off until Manish creates its OAuth client.
+Built:
+- `apps/web/lib/login.ts`: `passwordSignIn`, `passwordSignUp`, `requestPasswordReset`, `setNewPassword`, `loginErrorMessage`; the email-link request is gone. `packages/schemas/src/auth.ts`: `NewPassword` (8 to 72 characters).
+- Pages: `/login` (sign in), `/signup` (new account; the home and pricing buttons go here), `/login/forgot`, `/auth/new-password`; `apps/web/app/login/actions.ts`, `password-form.tsx`, `auth-page.tsx`. A refused attempt keeps what was typed.
+- `supabase/templates/recovery.html` and its config block; the unused sign-in link template is removed; local minimum password length 8; local sign-in rate limit raised to 300 per 5 minutes (CI runs the database tests and the browser tests against one stack).
+- `engines/pmm` 0.5.17: the note wordings Manish did not write are no longer DRAFT (source line only).
+- Docs: D239, D240, D241; Q70 and Q72 answered; SPEC auth row; BUILD_PLAN 0.6 and I6 notes.
+Exit checks:
+- Seen failing first: 25 of 31 unit tests (functions missing); the database test before the stack was reloaded (default "Reset your password" email with a /auth/v1/verify link; a 7 character password accepted).
+- `pnpm exec vitest run --project rls supabase/tests/auth.test.ts`: 5 passed. A new account is signed in at once and nothing is emailed; a second account on the address, a wrong password and a short password are refused (user_already_exists, invalid_credentials, weak_password); the reset link goes to our callback with type=recovery, works from a second client, once.
+- `pnpm verify`: 551 unit, 265 integration, exit 0. `pnpm evals --function pmm --mode demo`: 370/370; product: 330/330.
+- Browser tests: `e2e/sign-in.spec.ts` 5 passed (new account lands on onboarding with no email; sign out and use another account; a second account on one address is turned away; "did you mean gmail.com?"; forgot password with the link opened in another browser; the new-password page without a link). Full suite once: 8 passed, 1 failed ("after approving, the page says it is saving": the button did not appear within its 20 second limit while the laptop was busy; it passed alone in 21 seconds; the limit is now the usual 60). The full suite has not been run again since that change.
+Deviations from SPEC/PLAN: SPEC's auth row said email link, then Google once the domain exists; changed to match D239.
+Not verified: Google sign-in against Google (no OAuth client exists); anything on staging; the page shown when the hosted project still asks for email confirmation (covered by a unit test only). The first browser run had two failures that were the test's own: it matched the empty alert element Next.js keeps on every page.
+Cost: none.
+Needs from Manish before next phase: on the hosted Supabase project, "Confirm email" off and minimum password length 8; the "Reset Password" email template; a Google OAuth client and NEXT_PUBLIC_GOOGLE_SIGNIN=true on the site; then his word to deploy.

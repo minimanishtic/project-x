@@ -3,7 +3,7 @@
 // review step with LinkedIn messages for three people straight into the database.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
-import { signInLink } from "./helpers";
+import { createAccount } from "./helpers";
 
 const stamp = Date.now();
 const email = `e2e-next-${stamp}@test.local`;
@@ -14,12 +14,7 @@ test("LinkedIn after the invitation: did they accept, the message with the brief
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
   page.on("response", (r) => { if (r.status() >= 500) problems.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
 
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("status")).toContainText(`Check ${email}`);
-  await page.goto(await signInLink(email));
-  await expect(page).toHaveURL(/\/onboarding/);
+  await createAccount(page, email);
 
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
   await db.connect();
@@ -105,12 +100,7 @@ test("LinkedIn after the invitation: did they accept, the message with the brief
 // because a background run applies the approval some seconds later.
 test("after approving, the page says it is saving and shows the next buttons by itself", async ({ page }) => {
   const mail = `e2e-apply-${stamp}@test.local`;
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(mail);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("status")).toContainText(`Check ${mail}`);
-  await page.goto(await signInLink(mail));
-  await expect(page).toHaveURL(/\/onboarding/);
+  await createAccount(page, mail);
 
   const db = new pg.Client({ connectionString: process.env.SUPABASE_DB_URL });
   await db.connect();
@@ -131,7 +121,9 @@ test("after approving, the page says it is saving and shows the next buttons by 
   // The run applies the approval; the page shows the button without a reload.
   await db.query(`update outreach_messages set status='approved' where id=$1`, [note]);
   await db.query(`update user_companies set status='tracking' where id=$1`, [uc]);
-  await expect(page.getByRole("button", { name: "I sent it" })).toBeVisible({ timeout: 20_000 });
+  // No tight time limit: the page refreshes every 3 seconds, but on a busy laptop one refresh of the dev server can
+  // take far longer (2026-11-23: missed a 20 second limit once in a full run, passed alone).
+  await expect(page.getByRole("button", { name: "I sent it" })).toBeVisible();
   await expect(page.getByText("Saving your approval.")).toHaveCount(0);
 
   await db.query(`delete from auth.users where email=$1`, [mail]);

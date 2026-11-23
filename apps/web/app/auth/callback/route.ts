@@ -1,4 +1,6 @@
-// Magic-link landing route. Handles the PKCE `code` flow (default email template) and the `token_hash` flow.
+// Where Google sign-in and the links in our emails land (set a new password; confirm an address when the project asks
+// for that). Handles the PKCE `code` flow (Google, and Supabase's default email templates) and the `token_hash` flow
+// (our own templates, which work in any browser, D235). Then moves on to `next`.
 // Based on the official Supabase examples (examples/auth/nextjs-full/app/auth/confirm/route.ts, 2026-10-04).
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";

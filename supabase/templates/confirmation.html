@@ -1,4 +1,6 @@
 <!--
+  Sent only when the project is set to confirm an address before the first sign-in ("Confirm email" on). With it off,
+  which is what D239 asks for, a new account is signed in at once and this email is never sent.
   The link goes to our own /auth/callback, which checks the token on the server (verifyOtp with token_hash).
   A link built this way works in any browser: the phone, another Chrome profile, a private window. Supabase's
   default link ({{ .ConfirmationURL }}) only completes in the browser that asked for it (D235).
@@ -7,9 +9,9 @@
 -->
 <html>
   <body>
-    <h2>Your sign-in link</h2>
-    <p>Open this link to sign in. It works once and expires after an hour.</p>
-    <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Sign in</a></p>
-    <p>If you did not ask for this, you can ignore this email.</p>
+    <h2>Confirm your email</h2>
+    <p>Open this link to confirm your address and sign in. It works once and expires after an hour.</p>
+    <p><a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email">Confirm and sign in</a></p>
+    <p>If you did not make an account, you can ignore this email.</p>
   </body>
 </html>
