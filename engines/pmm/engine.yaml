@@ -14,7 +14,7 @@
 # conflicts unless Manish decides otherwise (D107). Source conflicts Q27 to Q33 were decided by Manish (D108 to D114).
 
 function: pmm
-version: 0.5.16
+version: 0.5.17
 status: draft
 
 selection_rubric:
@@ -468,7 +468,7 @@ linkedin_outreach:
     recruiter_variants:
       - "Hi {first_name}, {sender} here. I work in {field} and follow what {company} is building. I would like to have you in my network."
       - "Hi {first_name}, I am {sender}, {role}. I follow {company} and would like to connect."
-    source: "Founder ruling 2026-11-21 (D237): the invitation only has to be accepted, so the note says who the sender is and gives a warm, neutral reason, with no claim about the company. The first wording is Manish's own; the others follow its pattern and are DRAFT until he has read them. Evidence: docs/research/linkedin-note-evidence-2026-11-21.md (notes with almost no ask were accepted most; blank invitations were accepted about as often as ones with a note)."
+    source: "Founder ruling 2026-11-21 (D237): the invitation only has to be accepted, so the note says who the sender is and gives a warm, neutral reason, with no claim about the company. The first wording is Manish's own; the others follow its pattern and stand as written by his ruling of 2026-11-23 (D240). Evidence: docs/research/linkedin-note-evidence-2026-11-21.md (notes with almost no ask were accepted most; blank invitations were accepted about as often as ones with a note)."
 
 cv_rules:
   allowed_edits:

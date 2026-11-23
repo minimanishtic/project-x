@@ -1,5 +1,8 @@
 # PMM engine changelog
 
+## 0.5.17 (2026-11-23, D240)
+- `linkedin_outreach.note`: the wordings Manish did not write are no longer DRAFT. His ruling on Q70 ("go ahead as you think is best"): the three wordings for leads, the two for recruiters and the defaults by account stand as built. Only the source line changed; nothing that is sent changes.
+
 ## 0.5.16 (2026-11-21, D237)
 - New `linkedin_outreach.note`: the note on the invitation is fixed wording filled in by code (sender, their current title, the field, the person's first name, the company). No model writes it, so it makes no claim about the company. Manish's ruling after reading the 0.5.15 notes, which stated findings ("reviewers call the start steep"): the invitation only has to be accepted. The first wording is his; the others are DRAFT. Recruiters get wording that does not presume a shared field.
 - The connection-note rule left `linkedin_outreach.rules`, and the note line left the template: the writer (a18-v3) and the reviewer (a13-v12) now handle the message and the follow-up only.
