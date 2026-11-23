@@ -613,3 +613,19 @@ Deviations from SPEC/PLAN: SPEC 13 says a reply cancels pending follow-ups; on L
 Not verified: the new pages on staging in a browser (I cannot sign in there). No evals run: nothing under `engines/` or `packages/agents` changed.
 Cost: none.
 Needs from Manish before next phase: his second test pass on Mixpanel.
+
+## Fixes from Manish's second test pass (Mixpanel): 2026-11-23
+Status: built and tested locally; not deployed (waits for Manish's word, after he finishes the pass)
+Built:
+- `apps/web/lib/data.ts`: `outreachFor` orders by kind, created_at, id, so people keep their place on the messages page; `latestGate`.
+- `apps/web/lib/approval-state.ts`: `approvalState` (none, applying, slow); the messages page shows "Saving your approval" with self-refresh while the background run applies the approval.
+- Tests: one more in `apps/web/test/outreach.int.test.ts`, `apps/web/test/approval-state.test.ts` (3), a second test in `e2e/linkedin-after-sent.spec.ts`.
+Exit checks:
+- From the staging database: gate decided 07:28:17 UTC, run resumed 07:28:28, messages approved 07:28:29; one "I sent it" at 07:29:44, for the first person's invitation; the decision listed the people in the opposite order to the page after the click.
+- Seen failing first: `expected [ 'ben', 'ada' ] to deeply equal [ 'ada', 'ben' ]`; the browser test could not find "Saving your approval.".
+- `pnpm verify`: 536 unit, 261 integration. `pnpm e2e`: 7 passed.
+- D238 on staging, by Manish's account and his pasted page: after "I sent it" the card shows "Did they accept your invitation?", "They accepted: show the message" and "They said no", and no reply buttons.
+Deviations from SPEC/PLAN: none.
+Not verified: these two fixes on staging (not deployed). The rest of his pass (they accepted, the message with the brief, a reply, "They said no") had not been done when this was written.
+Cost: none.
+Needs from Manish before next phase: the rest of his pass; then his word to deploy.

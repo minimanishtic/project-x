@@ -1,11 +1,11 @@
 {
   "as_of": "2026-11-23",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The test site now asks \"Did they accept?\" after a LinkedIn invitation, then shows the message with your brief, and only then asks for a reply. A reply recorded early no longer throws the brief message away. Next: your second pass with Mixpanel; then the sign-in email setting; then one paid test run.",
+  "now": "The test site asks \"Did they accept?\" after a LinkedIn invitation, and your second pass showed that step working. The pass also found two things, both fixed and tested on my side: the two people swapped places on the page after a click, and the page looked unchanged for some seconds after you approved. They go on the test site when you say \"deploy\". Next: finish the pass with Mixpanel; then the sign-in email setting; then one paid test run.",
   "needs": [
     {
-      "ask": "Run the second pass on the test site, with Mixpanel",
-      "detail": "Approve one person, press \"I sent it\", press \"They accepted: show the message\", press \"I sent it\" on that message, then record a reply. Also still untested: editing a note and opening the brief link. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
+      "ask": "Finish the second pass with Mixpanel, then say \"deploy\"",
+      "detail": "Under the first person: \"They accepted: show the message\", then \"I sent it\" on that message, then a reply. For the second person: \"I sent it\", then \"They said no\". Then \"deploy\" puts the two fixes from this pass on the test site. Do not send anything on LinkedIn, do not cancel the subscription, do not sign out."
     },
     {
       "ask": "Say if the note wordings and the defaults are right",
@@ -339,6 +339,15 @@
           "when": "23 Nov",
           "ref": "D238, Q71",
           "note": "On the test site. After an invitation the page asks whether they accepted, then shows the message with your brief, and asks for a reply only after that. A reply recorded early no longer throws the brief message away. Seen in a browser on my side only on the local copy."
+        },
+        {
+          "name": "Fixes from your second pass: people keep their place on the page; the page says it is saving your approval",
+          "status": "doing",
+          "size": 1,
+          "who": "Both",
+          "when": "",
+          "ref": "",
+          "note": "Built and tested on my side. The cards no longer swap places after a click, and after you approve the page says it is saving and shows the next buttons by itself. Waits for your \"deploy\"."
         },
         {
           "name": "Free health check of the new worker",
