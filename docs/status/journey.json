@@ -1,11 +1,11 @@
 {
   "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The new sign-in and the new look of every page are on the test site, and Google sign-in works: you signed in with it on 24 Nov and landed in your existing account. Next: the paid test run, on your yes to its cost.",
+  "now": "The paid test run is starting. Your old test account is deleted, the worker passed its health check, and you sign up again as the fictional candidate. Run 1 takes one company through every step; then one more, then two together.",
   "needs": [
     {
-      "ask": "Say yes to the paid test run and its cost",
-      "detail": "About $15 for two companies, by the cost model (small samples). The worker stops at $15 of Claude spend. It goes through sign-up, test payment, CV, shortlist, research, review and messages on the new code."
+      "ask": "Sign up again and start the search as the fictional candidate",
+      "detail": "Continue with Google, pay in test mode, upload the test CV, set the preferences and start. At the shortlist approve one company and skip the rest. Steps are in the chat of 24 Nov."
     },
     {
       "ask": "If the first sign-in error comes back",
@@ -378,12 +378,12 @@
         },
         {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
-          "status": "todo",
+          "status": "doing",
           "size": 2,
           "who": "Both",
           "when": "",
           "ref": "V10",
-          "note": "Next, on your yes to the cost: about $15 for two companies by the cost model (D242)."
+          "note": "In three steps (D244): one company, one more after fixes, then two together. About $18 to $21.50 in all by the cost model. The old test account was deleted with the product's own delete on 24 Nov, and the worker passed its health check."
         },
         {
           "name": "Re-measure every cost after the run and update the money page",

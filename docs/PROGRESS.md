@@ -695,3 +695,16 @@ Not verified: a Google sign-in end to end; whether an existing account made with
 Cost: none.
 - Done by Manish at 07:44:59 UTC: "Continue with Google" with his test account landed on his existing dashboard (his screenshot: Rillet and Mixpanel, 5 messages sent, 3 replies, on the new pages). From the staging database: that user now has the sign-in methods email and google, last sign-in 07:45:01 UTC, and there are still two accounts, so the Google sign-in was joined to the existing account. This closes two of the items under "Not verified" above.
 Needs from Manish before next phase: his yes to the paid run.
+
+## V10 preparation: account deletion run on staging, health check: 2026-11-24
+Status: complete; the paid run can start
+Built: nothing new.
+Exit checks:
+- Manish pressed "Delete my account" for the minimanishtic test account at 08:25:30 UTC (D243). Step 1 seen in the staging database: deletion_requested_at set, the search closed, one "account.deletion_requested" row.
+- `account-deletion` started by hand from the Trigger.dev test page (run run_06h0pctdfqc8aqk32lghbe1da2, worker 20261124.1): completed in about 9 seconds, output lists one deleted user. Afterwards in the database: 1 account, 1 profile, 1 subscription, 1 search (12 companies) left; 0 files under the deleted user's folders; audit row "account.deleted" at 08:37:21 UTC with files_removed 3, agent_runs_cleared 84, audit_rows_cleared 26; 5 contact_touches kept; the usage ledger still totals $25.90. First real run of account deletion on staging.
+- `research-diagnostic` on worker 20261124.1 (run run_06h0pd3gdcge2g61evmfqm2va2, 1 minute 32 seconds): 13 passed, 0 failed. Apify token accepted, $91.49 of its monthly limit left, two actor runs at $0.0001 each; Wayback, SEC EDGAR and Hacker News answer; Claude key accepted; limits $15 of Claude per search and $3 of Apify per company.
+- Anthropic balance by Manish's paste: $96.58.
+Deviations from SPEC/PLAN: none.
+Not verified: Razorpay's own record that the deleted account's test subscription is cancelled (the job cancels before it deletes and stops on a failure; it completed).
+Cost: about $0.0002 of Apify for the health check.
+Needs from Manish before next phase: sign up again with Google as the fictional candidate and start the search (D244).
