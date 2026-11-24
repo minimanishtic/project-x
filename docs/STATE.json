@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-24T12:50:00Z",
+  "updated_at": "2026-11-24T12:27:00Z",
   "updated_by_session": "2026-11-23 to 2026-11-24: sign-in (D239), engine 0.5.17 (D240) and the designed frontend (D241) deployed to staging; Google sign-in switched on and used; the minimanishtic test account deleted and signed up again (D243); the paid run (V10, D244) started and stopped at the CV step (FB4); the CV step fixed locally on Manish's go (D245, commit dd26493), not pushed and not deployed (Claude Code)",
   "branch": "build/v1",
   "last_commit": "see git log; origin/build/v1 is at 0a0eb26 and CI is green on it (run 45336208609). The staging site and worker run 0a0eb26. Local and not pushed: docs commits since 0a0eb26 and dd26493 (the CV fix, D245: verify, evals and the browser tests pass locally)",
