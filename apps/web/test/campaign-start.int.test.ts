@@ -40,6 +40,21 @@ describe("starting a cycle (audit W2)", () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  it("does not start while a newly uploaded CV is still being read (FB4)", async () => {
+    // The preferences step is open while the CV is read in the background, so "Start" can be reached before the
+    // reading is done. A search started now would run on the old CV and have it replaced under it.
+    const before = (await pgc.query(`select cv_status from profiles where user_id=$1`, [userId])).rows[0].cv_status;
+    await pgc.query(`update profiles set cv_status='parsing' where user_id=$1`, [userId]);
+    try {
+      const start = vi.fn(async () => "run_1");
+      expect(await startCycle(db, userId, { start, budgetUsd: 30 })).toEqual({ status: 409, body: { error: "We are still reading your CV. Start when it is done." } });
+      expect(start).not.toHaveBeenCalled();
+      expect(await campaigns()).toEqual([]);
+    } finally {
+      await pgc.query(`update profiles set cv_status=$2 where user_id=$1`, [userId, before]);
+    }
+  });
+
   it("refuses a second cycle while one is open", async () => {
     await startCycle(db, userId, { start: async () => "run_1", budgetUsd: 30 });
     const start = vi.fn(async () => "run_2");

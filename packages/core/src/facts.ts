@@ -77,14 +77,45 @@ export function digitCodes(text: string): string[] {
   return (text.match(/(?<![A-Za-z0-9])[A-Za-z]+\d[A-Za-z0-9]*/g) ?? []).map((c) => c.toLowerCase());
 }
 
+/**
+ * The words of a text for comparing wording: lower case, punctuation dropped. A full stop or an apostrophe stays only
+ * inside a word ("2.7%", "fy'25", "acme.io"), never at its edge, so a quoted phrase or the last word of a sentence is
+ * the same word as the bare one (FB4, 2026-11-24: a real CV failed on a phrase in curly quotation marks and on a
+ * year written FY’23 before a full stop).
+ */
+export function matchWords(s: string): string[] {
+  return s
+    .toLowerCase()
+    .replace(/[‘’]/g, "'")
+    .replace(/[^a-z0-9%$.']+/g, " ")
+    .split(" ")
+    .map((w) => w.replace(/^[.']+|[.']+$/g, ""))
+    .filter(Boolean);
+}
+
 export function normaliseText(s: string): string {
-  return s.toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^a-z0-9%$.'"]+/g, " ").trim();
+  return matchWords(s).join(" ");
+}
+
+/**
+ * The words a source text offers. Besides its own words: the two halves of a word a PDF layout glued to a number
+ * ("2017Founding", "Team2016"), and the whole of a word broken over two lines with a hyphen ("stake-" / "holder").
+ * Only the source side gets these extras; a short code such as "FY24" or "5th" is never split.
+ */
+function sourceWords(source: string): Set<string> {
+  const words = new Set(matchWords(source));
+  for (const w of [...words]) {
+    const glued = /^(\d[\d.,]*)([a-z][a-z']{2,})$/.exec(w) ?? /^([a-z][a-z']{2,})(\d[\d.,%]*)$/.exec(w);
+    if (glued) words.add(glued[1]!).add(glued[2]!);
+  }
+  for (const m of source.toLowerCase().matchAll(/([a-z]+)-[ \t]*\n[ \t]*([a-z]+)/g)) words.add(`${m[1]}${m[2]}`);
+  return words;
 }
 
 /** Share of the candidate's word tokens that appear in the source (bag of words). */
 export function tokenCoverage(candidate: string, source: string): number {
-  const src = new Set(normaliseText(source).split(" "));
-  const words = normaliseText(candidate).split(" ").filter((w) => w.length > 2);
+  const src = sourceWords(source);
+  const words = matchWords(candidate).filter((w) => w.length > 2);
   if (words.length === 0) return 1;
   return words.filter((w) => src.has(w)).length / words.length;
 }

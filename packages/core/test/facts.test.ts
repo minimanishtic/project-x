@@ -51,3 +51,48 @@ describe("facts", () => {
     expect(tokenCoverage("Invented quantum blockchain", "I led checkout")).toBe(0);
   });
 });
+
+// FB4 (2026-11-24): a real CV was rejected because the comparison kept punctuation glued to words. Made-up lines with
+// the same patterns; the wording check must find a word whatever punctuation sits around it, and nothing more.
+describe("tokenCoverage: punctuation around a word does not hide it", () => {
+  it("finds words the CV puts in quotation marks, curly or straight", () => {
+    const source = "\u201cTop Performer\u201d in annual reviews for two years running.";
+    expect(tokenCoverage("Top Performer in annual reviews for two years running", source)).toBe(1);
+    expect(tokenCoverage('"Top Performer" in annual reviews', 'Named "Top Performer" in annual reviews')).toBe(1);
+    expect(tokenCoverage("Top Performer in annual reviews", "Named 'Top Performer' in annual reviews")).toBe(1);
+  });
+
+  it("finds the last word of a sentence with or without its full stop", () => {
+    const source = "Rated above target in FY\u201922 & FY\u201923. Led the launch of Atlas.";
+    expect(tokenCoverage("Rated above target in FY'22 & FY'23", source)).toBe(1);
+    expect(tokenCoverage("Led the launch of Atlas", source)).toBe(1);
+    expect(tokenCoverage("Rated above target in FY'22 & FY'23.", "Rated above target in FY'22 & FY'23")).toBe(1);
+  });
+
+  it("keeps a full stop or an apostrophe that sits inside a word", () => {
+    expect(tokenCoverage("Lifted trial conversion to 2.7%", "Lifted trial conversion to 27%")).toBeLessThan(1);
+    expect(tokenCoverage("Rated above target in FY'24", "Rated above target in FY'22 & FY'23.")).toBeLessThan(1);
+    expect(tokenCoverage("Ran growth for examplesoft.io", "Ran growth for Examplesoft.io, Pune")).toBe(1);
+  });
+
+  it("finds a word that a PDF layout glued to a number, in either order", () => {
+    expect(tokenCoverage("Founding Engineer", "Mar 2015 - Dec 2016Founding Engineer | Examplesoft, Pune")).toBe(1);
+    expect(tokenCoverage("Founding Engineer", "Founding Engineer2015 - 2016 | Examplesoft, Pune")).toBe(1);
+  });
+
+  it("does not split short codes that carry a digit", () => {
+    // "FY24" in the parse must be in the CV as "FY24": "FY" and "24" somewhere else are not enough.
+    expect(tokenCoverage("FY24 plan", "The plan for FY 24")).toBe(0.5);
+    expect(tokenCoverage("FY24 plan", "The FY24 plan")).toBe(1);
+  });
+
+  it("finds a word the CV breaks over two lines with a hyphen", () => {
+    expect(tokenCoverage("Owned stakeholder management", "Owned stake-\nholder management across teams")).toBe(1);
+  });
+
+  it("still counts a word that is not in the CV as missing", () => {
+    expect(tokenCoverage("Won a national award for innovation", "\u201cTop Performer\u201d in annual reviews.")).toBe(0);
+    // top, performer and reviews are there; "global" is not ("in" is too short to count).
+    expect(tokenCoverage("Top Performer in global reviews", "\u201cTop Performer\u201d in annual reviews.")).toBe(0.75);
+  });
+});

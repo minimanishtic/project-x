@@ -3,7 +3,7 @@
 // drops waiting runs (their gates then fail to resume with a visible error). Staging and production use Trigger.dev.
 import { serverEnv } from "@app/core/env";
 import { createServiceClient } from "@app/integrations/db";
-import { parseCv } from "./cv";
+import { cvReadingCrashed, parseCv } from "./cv";
 import { renderAssignment } from "./render";
 import { buildDeps, llmFor, notifyDeps } from "./deps";
 import { sendDraftsReady } from "./notify";
@@ -103,7 +103,7 @@ export const localRunner = {
     const env = serverEnv();
     const db = createServiceClient(env);
     const llm = llmFor(env, db, { mode: env.FIXTURE_MODE, fixtures: new FixtureStore(), ledger: new DbLedger(db) });
-    background(`parse-cv:${userId}`, () => parseCv({ db, llm }, userId, path));
+    background(`parse-cv:${userId}`, () => parseCv({ db, llm }, userId, path), (e) => cvReadingCrashed({ db }, userId, path, e));
   },
   renderAssignment(assignmentId: string): void {
     assertLocal();

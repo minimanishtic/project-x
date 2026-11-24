@@ -14,6 +14,7 @@ import { adminDb } from "@/lib/admin-db";
 import { requireUser } from "@/lib/auth";
 import { hasActiveSubscription } from "@/lib/billing";
 import { currentCampaign } from "@/lib/data";
+import { setupSteps } from "@/lib/onboarding";
 import { cn } from "@/lib/utils";
 import { TimezoneCapture } from "../app/settings/settings-client";
 import { CvEditor, CvUpload, PayButton, PreferencesForm, StartButton, Waitlist } from "./onboarding-steps";
@@ -40,7 +41,8 @@ export default async function Onboarding() {
   const fn = LAUNCH_FUNCTION;
   const lanes = engineLanes(loadBundledEngine(fn).config);
 
-  const hasCv = !!cv && p?.cv_status === "parsed";
+  // The CV is read in the background (FB4, D245): preferences open once the file is uploaded; only Start waits.
+  const steps = setupSteps({ paid, cvStatus: p?.cv_status ?? null, hasCv: !!cv, hasPrefs });
   return (
     <div className="min-h-screen">
       <header className="border-b border-border bg-background">
@@ -68,16 +70,22 @@ export default async function Onboarding() {
           <p className="mt-3 text-xs text-muted-foreground">$99 a month. We do not guarantee interviews or job offers.</p>
         </Step>
 
-        <Step n={2} title="Your CV" state={!paid ? "locked" : hasCv ? "done" : "current"} locked="After you subscribe.">
-          {p?.cv_status === "parsing" && (
+        <Step n={2} title="Your CV" state={steps.cv.state} locked="After you subscribe.">
+          {steps.cv.view === "reading" && (
             <AutoRefresh>
-              <Callout tone="running" role="status">Running: reading your CV. This takes under a minute.</Callout>
+              <Callout tone="running" role="status" title="Uploaded">We are reading your CV in the background. Go on to your preferences below.</Callout>
             </AutoRefresh>
           )}
-          {p?.cv_status === "failed" && <Callout tone="failed" role="alert">{p.cv_error}</Callout>}
-          {(!cv || p?.cv_status === "failed") && p?.cv_status !== "parsing" && <div className="mt-3"><CvUpload /></div>}
-          {cv && p?.cv_status === "parsed" && (
+          {steps.cv.view === "failed" && <Callout tone="failed" role="alert">{p?.cv_error}</Callout>}
+          {(steps.cv.view === "upload" || steps.cv.view === "failed") && <div className="mt-3"><CvUpload /></div>}
+          {cv && steps.cv.view === "read" && (
             <div className="text-sm">
+              {/* Parts the reader could not match to the file were left out; the worker wrote which (lib: trigger/src/cv.ts). */}
+              {p?.cv_error && (
+                <Callout tone="needs" role="status" className="mb-3">
+                  {p.cv_error} If a part matters, upload the file again or try it as a Word (.docx) file.
+                </Callout>
+              )}
               <div className="rounded-lg border border-border bg-muted/40 p-4">
                 <p className="font-medium">{cv.name}{cv.headline ? `, ${cv.headline}` : ""}</p>
                 <ul className="mt-3 space-y-3">
@@ -96,13 +104,13 @@ export default async function Onboarding() {
           )}
         </Step>
 
-        <Step n={3} title="Function and preferences" state={!(paid && cv) ? "locked" : hasPrefs ? "done" : "current"} locked="After we have read your CV.">
+        <Step n={3} title="Function and preferences" state={steps.preferences.state} locked={steps.preferences.locked}>
           <p className="text-sm text-muted-foreground">Function: product marketing and demand generation, US B2B SaaS.</p>
           <div className="mt-2"><Waitlist /></div>
           <div className="mt-5 border-t border-border pt-5"><PreferencesForm initial={prefs} fn={fn} lanes={lanes} /></div>
         </Step>
 
-        <Step n={4} title="Start" state={!(paid && cv && hasPrefs) ? "locked" : "current"} locked="After you save your preferences.">
+        <Step n={4} title="Start" state={steps.start.state} locked={steps.start.locked}>
           <p className="text-sm leading-relaxed text-muted-foreground">You will confirm your profile once more, then we start finding companies. {PRODUCT_NAME} never sends outreach. Only you do.</p>
           <div className="mt-4"><StartButton /></div>
         </Step>

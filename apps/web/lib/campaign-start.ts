@@ -17,7 +17,10 @@ type Result = { status: 201; body: { campaignId: string; runId: string } } | { s
 
 export async function startCycle(db: Db, userId: string, deps: StartCycleDeps): Promise<Result> {
   const log = deps.log ?? ((e: unknown) => console.error("cycle start: run not started", e instanceof Error ? e.name : "error"));
-  const profile = found(await db.from("profiles").select("cv_json").eq("user_id", userId).single(), "profiles read");
+  const profile = found(await db.from("profiles").select("cv_json, cv_status").eq("user_id", userId).single(), "profiles read");
+  // The CV is read in the background while the user fills in preferences (FB4, D245), so "Start" can be reached before
+  // the reading is done. A search started now would run on the old CV, which the reading then replaces under it.
+  if (profile?.cv_status === "parsing") return { status: 409, body: { error: "We are still reading your CV. Start when it is done." } };
   if (!profile?.cv_json) return { status: 409, body: { error: "Upload your CV first." } };
   // Gate 1 runs inside the workflow; payment is checked after Gate 1. Starting is allowed only when paid (SPEC 8).
   if (!(await hasActiveSubscription(db, userId))) return { status: 402, body: { error: "Start your subscription first." } };
