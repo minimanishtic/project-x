@@ -693,4 +693,5 @@ Exit checks:
 Deviations from SPEC/PLAN: none.
 Not verified: a Google sign-in end to end; whether an existing account made with an email link is joined to a Google sign-in on the same address; whether asking for a "Forgot password?" email still works with "OTP and magic link sign-in" off; the minimum password length on the hosted project.
 Cost: none.
-Needs from Manish before next phase: one try of "Continue with Google" on staging; his yes to the paid run.
+- Done by Manish at 07:44:59 UTC: "Continue with Google" with his test account landed on his existing dashboard (his screenshot: Rillet and Mixpanel, 5 messages sent, 3 replies, on the new pages). From the staging database: that user now has the sign-in methods email and google, last sign-in 07:45:01 UTC, and there are still two accounts, so the Google sign-in was joined to the existing account. This closes two of the items under "Not verified" above.
+Needs from Manish before next phase: his yes to the paid run.

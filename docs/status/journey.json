@@ -1,12 +1,8 @@
 {
   "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The new sign-in and the new look of every page are on the test site. Google sign-in is switched on since 24 Nov and has not been tried yet. Next: one try of \"Continue with Google\" by you, then the paid test run on your yes to its cost.",
+  "now": "The new sign-in and the new look of every page are on the test site, and Google sign-in works: you signed in with it on 24 Nov and landed in your existing account. Next: the paid test run, on your yes to its cost.",
   "needs": [
-    {
-      "ask": "Try \"Continue with Google\" on the test site",
-      "detail": "Use one of your existing accounts; that Gmail must be on your Google app's list of test users. You should land in your existing account with its companies. Tell me what you see."
-    },
     {
       "ask": "Say yes to the paid test run and its cost",
       "detail": "About $15 for two companies, by the cost model (small samples). The worker stops at $15 of Claude spend. It goes through sign-up, test payment, CV, shortlist, research, review and messages on the new code."
@@ -355,12 +351,12 @@
         },
         {
           "name": "Sign in with Google, or email and password, with no link",
-          "status": "doing",
+          "status": "done",
           "size": 2,
           "who": "Both",
-          "when": "",
+          "when": "24 Nov",
           "ref": "D239, Q72",
-          "note": "On the test site since 24 Nov, with the Google button switched on the same day. Still to do: one real Google sign-in by you. \"Confirm email\" is still on in the test database, so a new email account gets one confirmation email first."
+          "note": "On the test site. You signed in with Google on 24 Nov and landed in your existing account. \"Confirm email\" is still on in the test database, so a new email-and-password account gets one confirmation email first."
         },
         {
           "name": "A designed look and navigation on every page a user sees",
