@@ -1,19 +1,15 @@
 {
-  "as_of": "2026-11-23",
+  "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "Sign-in is rebuilt (Google, or email and password, with no link) and every page a user sees has a designed look. Both are built and tested on this laptop and are not on the test site yet. Next: your Google setup, your word to deploy, then your walk-through of the new pages. The paid test run comes after that.",
+  "now": "The new sign-in (Google, or email and password, with no link) and the new look of every page are on the test site since 24 Nov. You judged the look good for the test; design changes wait until after the paid test and hosting. Next: your Google setup, then the paid test run on your yes to its cost.",
   "needs": [
     {
       "ask": "Set up Google sign-in, and change two settings in the test database",
-      "detail": "Create a Google sign-in app (steps are in the chat of 23 Nov and in decision D239), paste its two values into Supabase, turn off \"Confirm email\" and set the minimum password length to 8. Until then the test site has no Google button, and a new email account gets a confirmation email first."
+      "detail": "Create a Google sign-in app (steps are in the chat of 24 Nov and in decision D239), paste its two values into Supabase, turn off \"Confirm email\" and set the minimum password length to 8. Until then the test site has no Google button, and a new email account gets a confirmation email first. Do not sign out on the test site before this is done."
     },
     {
-      "ask": "Say \"deploy\" to put the new sign-in and the new pages on the test site",
-      "detail": "Nothing changes on the test site until you say so. Do not sign out there before Google is set up: the old email link is gone in the new version, and \"Forgot password?\" is the only other way back in."
-    },
-    {
-      "ask": "Walk through the new pages and tell me what to improve",
-      "detail": "Pictures of every page at desktop and phone width are in the folder preview/frontend-2026-11-23 on this laptop. Colours, type and corners can change in one place."
+      "ask": "Say yes to the paid test run and its cost",
+      "detail": "About $15 for two companies, by the cost model (small samples). The worker stops at $15 of Claude spend. It goes through sign-up, test payment, CV, shortlist, research, review and messages on the new code."
     },
     {
       "ask": "If the first sign-in error comes back",
@@ -25,7 +21,6 @@
     }
   ],
   "later_needs": [
-    "Your yes on the cost of one paid test run, after your walk-through of the new pages (D241).",
     "Whether to update the brief document to the two plans (Q69).",
     "A name and a domain, once the prototype has worked end to end (D229).",
     "Legal copy: terms, privacy, refunds.",
@@ -365,25 +360,25 @@
           "who": "Both",
           "when": "",
           "ref": "D239, Q72",
-          "note": "Built and tested on this laptop: a new account is signed in at once; \"Forgot password?\" is the one email left. Not on the test site yet. Google needs your sign-in app; the test database needs two settings changed."
+          "note": "On the test site since 24 Nov: a new account is signed in at once; \"Forgot password?\" is the one email left. Still to do: Google needs your sign-in app, and the test database needs two settings changed."
         },
         {
           "name": "A designed look and navigation on every page a user sees",
-          "status": "doing",
+          "status": "done",
           "size": 3,
           "who": "Claude",
-          "when": "",
+          "when": "24 Nov",
           "ref": "D241",
-          "note": "Built and tested on this laptop: every page from the home page to settings, at desktop and phone width. Not on the test site yet. Admin pages keep the old look."
+          "note": "On the test site since 24 Nov: every page from the home page to settings, at desktop and phone width. Admin pages keep the old look."
         },
         {
-          "name": "Your walk-through of the new pages",
-          "status": "todo",
+          "name": "Your look at the new pages",
+          "status": "done",
           "size": 1,
           "who": "Manish",
-          "when": "",
-          "ref": "D241",
-          "note": "After the deploy. Before the paid run."
+          "when": "24 Nov",
+          "ref": "D242",
+          "note": "You judged the look good for the test from the pictures. Design changes wait until after the paid test and hosting."
         },
         {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
@@ -392,7 +387,7 @@
           "who": "Both",
           "when": "",
           "ref": "V10",
-          "note": "After the new pages are on the test site and you have walked through them (your call, 23 Nov, D241). Needs your yes on the cost."
+          "note": "Next, on your yes to the cost: about $15 for two companies by the cost model (D242)."
         },
         {
           "name": "Re-measure every cost after the run and update the money page",
@@ -591,6 +586,15 @@
           "when": "",
           "ref": "I10, Q42",
           "note": "The test subscription should renew about 26 Nov. A support ticket is open."
+        },
+        {
+          "name": "Revisit the frontend design with you",
+          "status": "todo",
+          "size": 2,
+          "who": "Both",
+          "when": "",
+          "ref": "D242",
+          "note": "After the paid test has succeeded and the site is on its own address."
         }
       ]
     },

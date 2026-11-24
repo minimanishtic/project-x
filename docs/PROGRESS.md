@@ -666,3 +666,16 @@ Deviations from SPEC/PLAN: SPEC section 6 lists react-hook-form and Tiptap; neit
 Not verified: the pages on staging; Google's button against Google; CI on the new commits (not pushed); the top-level error page and the not-found page in a browser; dark mode does not exist.
 Cost: none.
 Needs from Manish before next phase: his word to deploy, then his walk-through of the pages.
+
+## D239, D240 and D241 on staging: 2026-11-24
+Status: complete; on staging since 2026-11-24 06:05 UTC on Manish's word ("yes go ahead and deploy")
+Built: nothing new. Deployed commit 0a0eb26: the new sign-in, engine 0.5.17, the designed frontend.
+Exit checks:
+- Secret scan of the seven unpushed commits (4,653 added lines): two hits, both the made-up password in `apps/web/test/login.test.ts`; no env file in the change.
+- Push f46ff39..0a0eb26. CI run 45336208609: success in 7m40s (554 unit, 265 integration, `pnpm build`, `E2E_BUILD=1 pnpm e2e`: 9 passed in 1.5 minutes). The first CI run on the new sign-in, the new pages and the built-site mode.
+- `scripts/deploy-staging.sh worker`: version 20261124.1 (before: 20261121.3). `scripts/deploy-staging.sh site`: dpl_6y176wQzA6xxFxyAAVXhRbihoKNT READY (before: dpl_8EZf8WTWWYuJuCS7DJge1YXcCvfb at f46ff39). No migration.
+- On https://project-x-staging-rose.vercel.app: `/`, `/pricing`, `/login`, `/signup`, `/login/forgot`, `/terms` answer 200; `/app`, `/app/pipeline`, `/onboarding` redirect to sign-in; `/auth/new-password` redirects to `/login/forgot`; an unknown address answers 404. `/login` shows "Sign in to Project X" and "Forgot password?" and no "Email me a sign-in link"; no Google button (the switch is off until Manish's OAuth client exists). Vercel reports no runtime errors in the hour after the deploy.
+Deviations from SPEC/PLAN: D242: the frontend is accepted for the paid test as it stands; the design is revisited after the paid test and hosting.
+Not verified: any signed-in page on staging (I cannot sign in there); a sign-up or a password reset on staging (the hosted project still has "Confirm email" on and its default templates); Google sign-in; the health check on worker 20261124.1 (not run).
+Cost: none.
+Needs from Manish before next phase: the Google OAuth client and the two Supabase settings (D239); his yes to the paid end-to-end run (V10) and its cost.
