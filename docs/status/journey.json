@@ -1,11 +1,11 @@
 {
   "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The new sign-in (Google, or email and password, with no link) and the new look of every page are on the test site since 24 Nov. You judged the look good for the test; design changes wait until after the paid test and hosting. Next: your Google setup, then the paid test run on your yes to its cost.",
+  "now": "The new sign-in and the new look of every page are on the test site. Google sign-in is switched on since 24 Nov and has not been tried yet. Next: one try of \"Continue with Google\" by you, then the paid test run on your yes to its cost.",
   "needs": [
     {
-      "ask": "Set up Google sign-in, and change two settings in the test database",
-      "detail": "Create a Google sign-in app (steps are in the chat of 24 Nov and in decision D239), paste its two values into Supabase, turn off \"Confirm email\" and set the minimum password length to 8. Until then the test site has no Google button, and a new email account gets a confirmation email first. Do not sign out on the test site before this is done."
+      "ask": "Try \"Continue with Google\" on the test site",
+      "detail": "Use one of your existing accounts; that Gmail must be on your Google app's list of test users. You should land in your existing account with its companies. Tell me what you see."
     },
     {
       "ask": "Say yes to the paid test run and its cost",
@@ -360,7 +360,7 @@
           "who": "Both",
           "when": "",
           "ref": "D239, Q72",
-          "note": "On the test site since 24 Nov: a new account is signed in at once; \"Forgot password?\" is the one email left. Still to do: Google needs your sign-in app, and the test database needs two settings changed."
+          "note": "On the test site since 24 Nov, with the Google button switched on the same day. Still to do: one real Google sign-in by you. \"Confirm email\" is still on in the test database, so a new email account gets one confirmation email first."
         },
         {
           "name": "A designed look and navigation on every page a user sees",

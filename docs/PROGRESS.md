@@ -679,3 +679,18 @@ Deviations from SPEC/PLAN: D242: the frontend is accepted for the paid test as i
 Not verified: any signed-in page on staging (I cannot sign in there); a sign-up or a password reset on staging (the hosted project still has "Confirm email" on and its default templates); Google sign-in; the health check on worker 20261124.1 (not run).
 Cost: none.
 Needs from Manish before next phase: the Google OAuth client and the two Supabase settings (D239); his yes to the paid end-to-end run (V10) and its cost.
+
+## Google sign-in switched on for staging: 2026-11-24
+Status: the button is live; a real Google sign-in has not been done by anyone yet
+Built: nothing new. `NEXT_PUBLIC_GOOGLE_SIGNIN=true` added to the Vercel project's Production settings (a plain switch, not a key) and the same deployment rebuilt, after Manish said his Google setup was complete (step C of the steps given to him).
+Exit checks:
+- `vercel redeploy` of dpl_6y176wQzA6xxFxyAAVXhRbihoKNT: dpl_25zQBc4BHW5Tu2X2TGnP3YPXMKhf Ready, aliased to https://project-x-staging-rose.vercel.app. Same commit (0a0eb26).
+- `/login` and `/signup` on staging show "Continue with Google".
+- Supabase's `/auth/v1/authorize?provider=google` answers 302 to accounts.google.com with a client id and redirect_uri https://jhgplzqribwkdljmieli.supabase.co/auth/v1/callback, scopes "email profile".
+- Supabase's public `/auth/v1/settings`: providers email and google on, sign-ups allowed, `mailer_autoconfirm` false ("Confirm email" is still on).
+- After Manish turned off "OTP and magic link sign-in" in the dashboard: made-up links of type signup, recovery, magiclink and email sent to `/auth/v1/verify` are all refused the usual way (otp_expired, "Email link is invalid or has expired"), not as disabled.
+- Earlier the same day, after he added a second owner to the Supabase organization: a made-up brief lookup through the site answered 200 and a made-up reset link was refused as otp_expired, both seen in the project's API log with the site's keys accepted; 1,369 successful worker requests in 24 hours.
+Deviations from SPEC/PLAN: none.
+Not verified: a Google sign-in end to end; whether an existing account made with an email link is joined to a Google sign-in on the same address; whether asking for a "Forgot password?" email still works with "OTP and magic link sign-in" off; the minimum password length on the hosted project.
+Cost: none.
+Needs from Manish before next phase: one try of "Continue with Google" on staging; his yes to the paid run.
