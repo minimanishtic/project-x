@@ -708,3 +708,23 @@ Deviations from SPEC/PLAN: none.
 Not verified: Razorpay's own record that the deleted account's test subscription is cancelled (the job cancels before it deletes and stops on a failure; it completed).
 Cost: about $0.0002 of Apify for the health check.
 Needs from Manish before next phase: sign up again with Google as the fictional candidate and start the search (D244).
+
+## FB4, the CV step (D245): 2026-11-24
+Status: complete locally (commit dd26493); not pushed, not deployed
+Built:
+- The word check is fair to punctuation, hyphenated line breaks and a word glued to a number: `packages/core/src/facts.ts` (`matchWords`, `tokenCoverage`).
+- PDF text joined by position on the page: `packages/docs/src/ingest.ts` (`pageText`, `separator`), with a made-up two-column PDF in `packages/docs/test/fixtures.ts`.
+- A line that fails twice is left out and the CV is kept: `dropUnverified` in `packages/agents/src/a1-profile-parser.ts`.
+- What is saved and said: `trigger/src/cv.ts` (`leftOutMessage`, `CV_READING_FAILED`, `cvReadingCrashed`), `trigger/src/tasks/cv.ts` (team alert, onFailure).
+- The page: `apps/web/lib/onboarding.ts` (`setupSteps`), `apps/web/app/onboarding/page.tsx`; the guard in `apps/web/lib/campaign-start.ts`.
+Exit checks:
+- `pnpm verify`: typecheck and lint clean; 584 unit tests and 274 integration tests passed (30 and 9 more than before).
+- `pnpm evals --function pmm --mode demo`: 370/370 checks passed, 0 pipeline errors (evals/reports/2026-11-24-12-16-pmm-demo.md).
+- `E2E_BUILD=1 pnpm e2e`: 11 passed in 2.8 minutes, two of them new (e2e/cv-background.spec.ts); those two were run again after a wording change: 2 passed.
+- Manish's file, read locally with the product's own code (read-only, nothing stored): year glued to a job title in 3 places before, 0 after; the three lines the check rejected on staging now score 1.00 with no number missing; 3 years that were hidden inside glued words are visible to the numbers check again.
+- The two fictional CVs (fixtures/cv/pmm-senior.pdf, pmm-launch.pdf) give exactly the same text as before, so recorded fixtures and evals are untouched.
+Deviations from SPEC/PLAN: profiles.cv_error is also used, with status "parsed", for the note about parts left out (D245); no migration.
+Not verified: the real model reading his real file after the fix (needs the deploy and his upload); that a team alert from the worker arrives (whether N8N_ALERT_WEBHOOK_URL is set on the staging worker is not checked); Trigger.dev calling onFailure for this task in practice. The server log line "The destination stream closed early" appears in the browser run during the full-cycle test; the last green CI run before this change (45336208609) has it too.
+Open questions: Q75 (which CV the paid run uses), Q76 (where "keep the CV" ends and "fail the reading" begins).
+Cost: $0 (no model or vendor call).
+Needs from Manish before next phase: his word to push and deploy the worker and the site to staging; then he uploads again and run 1 continues.

@@ -86,7 +86,21 @@ Cue for the fix:
 - Either way, add a test that the user ends on our page with the subscription shown as active.
 
 ## FB4. CV upload: a real CV was rejected, and the user waits with nothing to do
-Status: open. Diagnosed 2026-11-24; fix waits for his go. This blocks the paid run.
+Status: built 2026-11-24 on his go (D245), not yet deployed. Deploy needs his word; then he uploads again.
+
+What was built (each with tests):
+- The word check ignores punctuation at the edge of a word, accepts a word broken over two lines with a hyphen, and
+  finds a word glued to a number. Thresholds and the numbers check are unchanged. `packages/core/src/facts.ts`.
+- PDF text is joined by position on the page (new line or space where the page has one). His file: 3 glued
+  year-and-title spots before, 0 after; the two fictional CVs come out identical. `packages/docs/src/ingest.ts`.
+- A line that still fails after the second try is left out and the CV is kept (at least one job and half of the
+  bullets must remain, Q76); the user sees which parts. `dropUnverified` in `packages/agents/src/a1-profile-parser.ts`.
+- Preferences open as soon as the file is uploaded; only Start waits for the reading; a search cannot start while a
+  CV is being read. `apps/web/lib/onboarding.ts`, `apps/web/lib/campaign-start.ts`, `apps/web/app/onboarding/page.tsx`.
+- Messages by whose problem it is, no "a person will check it", a team alert without CV text, and a crashed reading
+  no longer stays on "reading". `trigger/src/cv.ts`, `trigger/src/tasks/cv.ts`.
+Not done: the reading still takes 30 to 75 seconds (it is one or two model calls); it is only out of the user's way.
+Not verified: the real model on his real file after the fix (needs the deploy and his upload).
 
 What he saw: after choosing the file, "Running: reading your CV" for about 50 seconds, then "We could not read your CV
 reliably. A person will check it, or upload a cleaner file."

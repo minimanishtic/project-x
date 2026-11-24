@@ -1,15 +1,15 @@
 {
   "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The paid test run started and stopped at the CV step. Sign-up with Google and the test payment worked. Your own CV was wrongly rejected by the product's reading check; the cause is found and the fix waits for your go. Your four notes from the run are written down in docs/IMPROVEMENTS.md.",
+  "now": "The CV step is fixed and tested on this laptop: real CVs are no longer rejected for punctuation or layout, the upload is confirmed at once, and the CV is read in the background while you fill in preferences. It is not on the test site yet. It needs your word to deploy, then you upload again and the paid run continues.",
   "needs": [
     {
-      "ask": "Say go for the CV fix",
-      "detail": "The reading check compares words too literally (quotation marks, full stops, two PDF columns joined). The fix also confirms the upload at once and reads the CV in the background while you fill in preferences."
+      "ask": "Say the word to deploy the CV fix to the test site",
+      "detail": "Worker and site, no database change. Then upload a CV again and the paid run goes on from there."
     },
     {
       "ask": "Say which CV the test run should use",
-      "detail": "The fictional product marketing CV, or your own. Yours found a real fault, but it is not a product marketing CV, so the shortlist and brief could not be judged as a PMM would."
+      "detail": "The fictional product marketing CV, or your own. Yours is the proof that the fix works; the fictional one lets you judge the shortlist and brief as a PMM would."
     },
     {
       "ask": "Later: the landing page and what a new user sees before paying",
@@ -386,12 +386,12 @@
         },
         {
           "name": "CV step: stop rejecting real CVs, confirm the upload at once, read in the background",
-          "status": "todo",
+          "status": "doing",
           "size": 2,
           "who": "Claude",
           "when": "",
           "ref": "FB4",
-          "note": "Found in the paid run on 24 Nov with your own CV. Cause known; waits for your go."
+          "note": "Built and tested on 24 Nov (D245). Waits for your word to deploy, then your upload on the test site."
         },
         {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
