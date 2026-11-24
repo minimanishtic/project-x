@@ -26,6 +26,7 @@
     "Razorpay ticket 21372582 (Q42): renewal not yet observed"
   ],
   "waiting_on_manish": [
+    "Which login opens the Supabase account that holds organization Project-X (project PMM, jhgplzqribwkdljmieli): on 2026-11-24 the dashboard told him he has no access. It is the account he made on 2026-10-24 between 16:37 and 17:27 UTC, separate from the GitHub sign-in account on his main Gmail (organization minimanishtic, overdue invoices) and from a third account (projects Relecare Database and linkedin-comment-radar). Its email was never written down; no sign-up email from Supabase reached his main Gmail in that hour, so it is on another address or another GitHub user. Without it the Google provider, \"Confirm email\" and the email template cannot be set (the Supabase connector has no tool for sign-in settings). Record the email here once known",
     "Google sign-in: create the OAuth client (Google Cloud console, Web application; JavaScript origin https://project-x-staging-rose.vercel.app; redirect URI https://jhgplzqribwkdljmieli.supabase.co/auth/v1/callback; Testing status with his two Gmail addresses as test users) and paste the Client ID and Client Secret into Supabase (Authentication, Sign In / Providers, Google)",
     "Hosted Supabase settings (D239): \"Confirm email\" off; minimum password length 8; the \"Reset Password\" email template (his paste, or his go for Claude Code to paste it through his browser)",
     "His yes to the paid end-to-end run (V10) and its cost: about $15 for two companies by the cost model",
