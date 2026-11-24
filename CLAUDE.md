@@ -12,6 +12,7 @@ These rules are always in force. Details live in `docs/`. Keep this file short.
 - `docs/DECISIONS.md`: every decision with date, reason and alternative.
 - `docs/PROGRESS.md`: task status and phase reports (create it if missing).
 - `docs/QUESTIONS.md`: open questions for Manish (create it if missing).
+- `docs/IMPROVEMENTS.md`: what Manish noticed while using the product, each with a cue for the fix. Add to it whenever he gives feedback; read it before planning an improvement sprint.
 - If code and docs disagree, stop that task, log it in QUESTIONS.md, and move to another task. Never silently pick.
 
 ## Working loop (session routine; replaces the 2026-10-04 autopilot, D102)

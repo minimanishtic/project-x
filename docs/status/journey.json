@@ -1,11 +1,19 @@
 {
   "as_of": "2026-11-24",
   "launch": "Launch means the first paying user on the live site.",
-  "now": "The paid test run is starting. Your old test account is deleted, the worker passed its health check, and you sign up again as the fictional candidate. Run 1 takes one company through every step; then one more, then two together.",
+  "now": "The paid test run started and stopped at the CV step. Sign-up with Google and the test payment worked. Your own CV was wrongly rejected by the product's reading check; the cause is found and the fix waits for your go. Your four notes from the run are written down in docs/IMPROVEMENTS.md.",
   "needs": [
     {
-      "ask": "Sign up again and start the search as the fictional candidate",
-      "detail": "Continue with Google, pay in test mode, upload the test CV, set the preferences and start. At the shortlist approve one company and skip the rest. Steps are in the chat of 24 Nov."
+      "ask": "Say go for the CV fix",
+      "detail": "The reading check compares words too literally (quotation marks, full stops, two PDF columns joined). The fix also confirms the upload at once and reads the CV in the background while you fill in preferences."
+    },
+    {
+      "ask": "Say which CV the test run should use",
+      "detail": "The fictional product marketing CV, or your own. Yours found a real fault, but it is not a product marketing CV, so the shortlist and brief could not be judged as a PMM would."
+    },
+    {
+      "ask": "Later: the landing page and what a new user sees before paying",
+      "detail": "Your notes change two earlier rulings (the \"Start for $99/month\" page, and paying before the CV). They are questions Q73 and Q74, for the improvement sprint."
     },
     {
       "ask": "If the first sign-in error comes back",
@@ -377,13 +385,22 @@
           "note": "You judged the look good for the test from the pictures. Design changes wait until after the paid test and hosting."
         },
         {
+          "name": "CV step: stop rejecting real CVs, confirm the upload at once, read in the background",
+          "status": "todo",
+          "size": 2,
+          "who": "Claude",
+          "when": "",
+          "ref": "FB4",
+          "note": "Found in the paid run on 24 Nov with your own CV. Cause known; waits for your go."
+        },
+        {
           "name": "One paid run on the new code: sign in, pay (test), CV, shortlist, research, review, messages, cancel",
           "status": "doing",
           "size": 2,
           "who": "Both",
           "when": "",
           "ref": "V10",
-          "note": "In three steps (D244): one company, one more after fixes, then two together. About $18 to $21.50 in all by the cost model. The old test account was deleted with the product's own delete on 24 Nov, and the worker passed its health check."
+          "note": "Started 24 Nov and stopped at the CV step. Sign-up with Google and the test payment worked. Continues after the CV fix. Plan (D244): one company, one more after fixes, then two together."
         },
         {
           "name": "Re-measure every cost after the run and update the money page",
@@ -488,13 +505,31 @@
       "summary": "What a new visitor sees and signs up through.",
       "tasks": [
         {
-          "name": "Landing page with 'Start for $99/month'",
+          "name": "After paying, bring the user back to the product",
+          "status": "todo",
+          "size": 1,
+          "who": "Claude",
+          "when": "",
+          "ref": "FB3",
+          "note": "Today the user ends on Razorpay's page with no way back."
+        },
+        {
+          "name": "Let a new user look around the product before paying",
+          "status": "todo",
+          "size": 3,
+          "who": "Both",
+          "when": "",
+          "ref": "FB2, Q74",
+          "note": "Your call first: what an unpaid account may see and do. Reverses the pay-first order."
+        },
+        {
+          "name": "Landing page: the problem first, a demo video, no price button",
           "status": "todo",
           "size": 2,
           "who": "Both",
           "when": "",
-          "ref": "C4",
-          "note": "Claude builds; you approve the wording."
+          "ref": "C4, FB1, Q73",
+          "note": "Your direction of 24 Nov. Claude drafts the copy with sourced figures; you approve the wording and supply the video."
         },
         {
           "name": "Refund and cancellation page",
